@@ -792,7 +792,8 @@ What it taught the exporter:
 With armips (`SKYTEMPLE_ARMIPS_EXEC` naming armips.exe), `--more-actors`
 applies SkyTemple's ActorAndLevelLoader to the copy: the actor table
 moves to `BALANCE/actor_list.bin`, and every Pokémon of the film without
-an actor of its own gets a new actor there (`NPC_DW386`, ...), none of
+an actor of its own gets a new actor there (`NPC_DW_PIKACHU`, `NPC_DW_PIKACHU_2`,
+...: its species' name; the fast copy's spare ones keep `NPC_DW386`...), none of
 the story's changed. Past the 45 free ones the exporter names them
 `ACTOR_NPC_FREE045`, ... (without the option `patch_rom.py` refuses them).
 **Seen**: 48 species in two scenes of 24 from a cold boot (at most 21 of each can have loaded, as found later), the last ones

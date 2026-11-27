@@ -59,7 +59,8 @@ Explorers of Sky ROM, and write the patched copy.
   ActorAndLevelLoader patch (assembled by armips: `SKYTEMPLE_ARMIPS_EXEC`
   names armips.exe) moves the game's actor table to
   `BALANCE/actor_list.bin`; each Pokémon without an actor then gets a new
-  actor there (`NPC_DW<n>`), none of the story's touched. Beyond 45 the
+  actor there (`NPC_DW_PIKACHU`, `NPC_DW_PIKACHU_2` for a second; one of an earlier run
+  of that name and species used again), none of the story's touched. Beyond 45 the
   exporter names them `ACTOR_NPC_FREE<n>`, which only this option casts.
   A ROM that has ActorAndLevelLoader already (any SkyTemple hack that
   added actors or levels) is always cast this way, option or not: the game
@@ -214,9 +215,39 @@ def cast(config, scenes):
     return {renamed.get(name, name): species for name, species in wanted.items()}
 
 
-def more_actors(rom, config, scenes):
-    """SkyTemple's ActorAndLevelLoader, then a new actor of its own for each
-    Pokémon without one, renamed in the scripts. Returns {actor: species}."""
+ACTOR_NAME = 32  # (actor_list.bin's names: any length, nul-ended; the game reads only ids. Kept short.)
+
+
+def species_labels(rom, config, names):
+    """A species' name as an actor's name is written (`PIKACHU`, `MR_MIME`,
+    `NIDORAN_F`): the name given (`names`, by the film's actor: a Pokémon
+    put in, its export's line), else the ROM's own (its English names, read here), else its
+    number."""
+    import unicodedata
+    known = []
+    with contextlib.suppress(Exception):
+        data = config.string_index_data
+        language = next((one for one in data.languages if one.name == 'English'), data.languages[0])
+        strings = FileType.STR.deserialize(rom.getFileByName(f'MESSAGE/{language.filename}'), string_encoding=config.string_encoding)
+        block = data.string_blocks['Pokemon Names']
+        known = strings.strings[block.begin:block.end]
+
+    def label(species, actor=None):
+        name = names.get(actor)
+        if not name and known:
+            # (Past the names, an entry of the second gender: its species' name.)
+            name = known[species] if species < len(known) else known[species - 600] if 600 <= species < 600 + len(known) else ''
+        name = (name or '').replace('♀', ' F').replace('♂', ' M')
+        name = unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode()
+        name = re.sub(r'[^A-Z0-9]+', '_', name.upper()).strip('_')
+        return (name or str(species))[:ACTOR_NAME - len('NPC_DW_') - 3]
+    return label
+
+
+def more_actors(rom, config, scenes, names=None):
+    """SkyTemple's ActorAndLevelLoader, then an actor of its own for each
+    Pokémon without one (`NPC_DW_<SPECIES>`), renamed in the scripts.
+    `names`: the names of the Pokémon put in, by the film's actor. Returns {actor: species}."""
     from skytemple_files.patch.patches import Patcher
     patcher = Patcher(rom, config)
     if not patcher.is_applied('ActorAndLevelLoader'):
@@ -234,9 +265,23 @@ def more_actors(rom, config, scenes):
                 if wanted.setdefault(name, int(fields['species'])) != int(fields['species']):
                     raise SystemExit(f'{name}: two species in one film')
     renamed = {}
+    labels = species_labels(rom, config, names or {})
+    existing = {entry.name: entry for entry in actors.list}
+    taken = set()
     for name, species in wanted.items():
-        new = f'NPC_DW{len(actors.list):03d}'
-        actors.list.append(Pmd2ScriptEntity(len(actors.list), species, new, like.type, like.unk3, like.unk4))
+        # NPC_DW_PIKACHU, NPC_DW_PIKACHU_2 for a second; one put in before
+        # (an earlier run) of that name and species is used again.
+        stem, count = f'NPC_DW_{labels(species, name)}', 1
+        while True:
+            new = stem if count == 1 else f'{stem}_{count}'
+            had = existing.get(new)
+            if new not in taken and (had is None or had.entid == species):
+                break
+            count += 1
+        if had is None:
+            actors.list.append(Pmd2ScriptEntity(len(actors.list), species, new, like.type, like.unk3, like.unk4))
+            existing[new] = actors.list[-1]
+        taken.add(new)
         renamed[name] = new
     rom.setFileByName(path, FileType.SIR0.serialize(FileType.SIR0.wrap_obj(actors)))
     with config.script_data.modify() as storage:
@@ -283,6 +328,8 @@ def put_monsters(rom, config, scenes, monsters):
             if asked not in given:
                 continue
             fields['species'] = str(given[asked])
+            # (Its actor named after it, even drawn as the stand-in.)
+            fields['named'] = names[asked]
             if given[asked] == STAND_IN:
                 said = re.compile(rf'message_Set(?:Face|Actor)\(ACTOR_{name}\b[^;]*\);(\s*)message_(Talk|Monologue)\("')
                 text = said.sub(lambda m: f'message_ResetActor();{m.group(1)}message_{m.group(2)}(" {names[asked]}:', text)
@@ -687,8 +734,9 @@ def main():
         print('  the ROM has ActorAndLevelLoader: each Pokémon gets an actor of its own in BALANCE/actor_list.bin (as --more-actors)')
         extra = True
     if extra:
-        for name, species in more_actors(rom, config, scenes + boss).items():
-            print(f'ACTOR_{name}: species {species} (a new actor)')
+        put_in = {name: fields['named'] for scene in scenes + boss for name, fields in scene.actors if 'named' in fields}
+        for name, species in more_actors(rom, config, scenes + boss, put_in).items():
+            print(f'ACTOR_{name}: species {species} (its own actor, BALANCE/actor_list.bin)')
     for name, species in ({} if extra else cast(config, scenes + boss)).items():
         actor = config.script_data.level_entities__by_name[name]
         poke = set_species(rom, config, region, actor.id, species)
