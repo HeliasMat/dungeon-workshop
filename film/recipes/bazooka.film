@@ -105,9 +105,10 @@ define _launch who:pokemon target:pokemon
   wait 2f
 end
 
-# The rocket blows up on it: the game's explosion, a short flash, a soft shake.
+# The rocket blows up on it: the game's big fireball (Egg Bomb's), a short
+# flash, a soft shake.
 define _blast target:word
-  effect Explosion on target
+  effect Egg Bomb on target
   particles sparks target 24 orange
   particles sparks target 12 yellow
   sound impact
