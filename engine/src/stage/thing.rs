@@ -224,7 +224,13 @@ impl Stage {
                     // face seen; facing us, across its shoulders behind its head;
                     // looking away, over its back.)
                     _ if actor.habits.wielded => {
-                        let side = if facing.x > 0.3 { 1.0 } else if facing.x < -0.3 { -1.0 } else { 0.0 };
+                        let side = if facing.x > 0.3 {
+                            1.0
+                        } else if facing.x < -0.3 {
+                            -1.0
+                        } else {
+                            0.0
+                        };
                         actor.flipped = side < 0.0;
                         let grips = body.map_or(SHOULDER, |body| -body.hands().y - GRIPS_BELOW).max(0.0);
                         let behind = if facing.y > -0.3 { -1.0 } else { 1.0 };

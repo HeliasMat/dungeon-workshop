@@ -387,8 +387,10 @@ impl Writer<'_> {
         // (What it was exported for: patch_rom.py --skytemple checks it against the ROM's patches.)
         let _ = writeln!(out, "// ds-export patches {}", if self.patches.applied().is_empty() { "-".to_string() } else { self.patches.applied().join(",") });
         if self.patches.hack {
-            out.push_str("// ds-export skytemple
-");
+            out.push_str(
+                "// ds-export skytemple
+",
+            );
         }
         let last = self.block();
         out.push_str(&self.item_lines_for_patch().0);

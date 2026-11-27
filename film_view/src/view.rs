@@ -48,6 +48,12 @@ pub fn aim(film: &mut Film, words: &[String], number: usize) -> Option<Vec<Strin
     if words.len() == 1 && film.actor(&words[0]).is_some() {
         return Some(vec![plain(&words[0])]);
     }
+    // (A point found as it plays, a recipe's `{rocket.x} {rocket.y}`.)
+    if let [x, y] = words
+        && [x, y].iter().all(|word| word.starts_with('{') && word.ends_with('}'))
+    {
+        return Some(fields!["@", x, y]);
+    }
     match point_said(film, words, number) {
         Some(Aim::At(x, y)) => Some(fields!["@", x, y]),
         Some(Aim::Found(spot)) => {

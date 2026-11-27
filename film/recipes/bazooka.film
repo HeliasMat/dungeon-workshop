@@ -65,7 +65,10 @@ define fire who:pokemon at target:pokemon miss
   wait 4f
   rocket go {target.x + 70 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {target.y - 4} 8f 1
   wait 8f
-  _blast rocket
+  effect Egg Bomb at {rocket.x} {rocket.y} &
+  _bang
+  wait 10f
+  effect Mud Bomb at {rocket.x} {rocket.y} &
   gone rocket
   target emote shock
   wait 30f
@@ -81,7 +84,6 @@ define fire who:pokemon at target:pokemon
   gone rocket
   target recoil who 14
   target colour 120 120 120 0
-  particles smoke target 10 grey
   wait 30f
   target uncolour 90f
   wait 20f
@@ -106,13 +108,17 @@ define _launch who:pokemon target:pokemon
 end
 
 # The rocket blows up on it: the game's big fireball (Egg Bomb's), a short
-# flash, a soft shake.
+# flash, a soft shake, then Mud Bomb's thick grey smoke.
 define _blast target:word
-  effect Egg Bomb on target
-  particles sparks target 24 orange
-  particles sparks target 12 yellow
+  effect Egg Bomb on target &
+  _bang
+  wait 10f
+  effect Mud Bomb on target &
+end
+
+# What goes with every blast: its sound, a short flash, a soft shake.
+define _bang
   sound impact
   flash white 4f
   shake soft 0.4s
-  particles smoke target 16 grey
 end
