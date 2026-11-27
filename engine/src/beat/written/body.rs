@@ -170,6 +170,8 @@ mod tests {
             BodyBeat::Carry { what: thing, by: None, hands: false },
             BodyBeat::Ride { who: hero, on: Some(krabby), high: 16.0, beside: -2.0 },
             BodyBeat::Ride { who: hero, on: None, high: 16.0, beside: 0.0 },
+            BodyBeat::Wield { what: thing, by: Some(hero) },
+            BodyBeat::Wield { what: thing, by: None },
             BodyBeat::Give { what: thing, from: hero, to: krabby, frames: Frames(30.0), keeps: true },
             BodyBeat::Give { what: thing, from: hero, to: krabby, frames: Frames(24.0), keeps: false },
             BodyBeat::ThingName { who: thing, name: "a fishing rod".to_string() },

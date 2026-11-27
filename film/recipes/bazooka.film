@@ -1,0 +1,117 @@
+# The recipes of the bazooka: shouldered (`pikachu shoulder bazooka`), the
+# crosshair on the target (`pikachu aim at meowth`), the shot (`pikachu fire
+# at meowth`). The bazooka is `bazooka`, the crosshair `crosshair` (pictures
+# of `library/images/`), the rocket `rocket` while it flies. The small
+# gestures of the library's own, never written in a film: `who _launch
+# target` (the recoil, the smoke, the rocket out of the muzzle), `_blast
+# target` (the explosion on whoever it hits).
+
+# He swings a bazooka (or any long picture of ours drawn pointing right) onto his far shoulder: it points the way he faces and turns with him. `fire` shoots from `bazooka`.
+define shoulder who:pokemon what:word
+  who hold what
+  wield what who
+  sound item
+  who jump 3 8f &
+  particles dust who 6 sand
+  wait 16f
+end
+
+# He aims at the target: the crosshair comes onto the target, drifts, then locks on, blinking white, with a beep. It follows the target while it moves.
+define aim who:pokemon at target:pokemon
+  who face target
+  who hold crosshair
+  wield crosshair off
+  crosshair shadow off
+  prop crosshair z 40
+  crosshair attach target -10 -15
+  sound click
+  wait 9f
+  crosshair attach target 7 -3
+  sound click
+  wait 9f
+  crosshair attach target -4 -12
+  sound click
+  wait 9f
+  crosshair attach target 2 -7
+  wait 7f
+  crosshair attach target 0 -8
+  repeat 3
+    prop crosshair flash white flash_amount 1
+    sound click
+    wait 4f
+    prop crosshair flash none
+    wait 4f
+  end
+  sound alert
+  wait 20f
+end
+
+# He lowers his aim: the crosshair goes off the target.
+define aim who:pokemon off
+  prop crosshair flash white flash_amount 1
+  sound click
+  wait 6f
+  gone crosshair
+end
+
+# He fires and the target dodges at the last moment: the rocket flies on past and blows up behind.
+define fire who:pokemon at target:pokemon miss
+  who _launch target
+  rocket go {target.x - 6 * (who.x - target.x) / max(abs(who.x - target.x), 1)} {target.y} 10f 1
+  wait 6f
+  gone crosshair
+  target jump 10 10f &
+  target go {target.x} {target.y + 26} 10f 1
+  wait 4f
+  rocket go {target.x + 70 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {target.y - 4} 8f 1
+  wait 8f
+  _blast rocket
+  gone rocket
+  target emote shock
+  wait 30f
+end
+
+# He fires: the recoil, smoke at the muzzle, the rocket flies straight to the target trailing smoke, and blows up on it. The target is knocked back, sooty.
+define fire who:pokemon at target:pokemon
+  who _launch target
+  rocket go {target.x} {target.y} 12f 1
+  wait rocket
+  gone crosshair
+  _blast target
+  gone rocket
+  target recoil who 14
+  target colour 120 120 120 0
+  particles smoke target 10 grey
+  wait 30f
+  target uncolour 90f
+  wait 20f
+end
+
+# The shot out of the muzzle: he slides back, smoke, the rocket out, pointing at the target.
+define _launch who:pokemon target:pokemon
+  who face target
+  who hold rocket
+  wield rocket off
+  rocket shadow off
+  prop rocket height 8
+  if target.x < who.x
+    prop rocket flip_x on
+  end
+  rocket go {bazooka.x + 20 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {bazooka.y} 1f 1
+  sound jolt
+  particles smoke @ {bazooka.x + 20 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {bazooka.y - 10} 10 grey
+  who go {who.x - 6 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {who.y} 4f 1
+  emit smoke rocket 40 grey
+  wait 2f
+end
+
+# The rocket blows up on it: the game's explosion, a short flash, a soft shake.
+define _blast target:word
+  effect Explosion on target
+  particles sparks target 24 orange
+  particles sparks target 12 yellow
+  sound impact
+  flash white 4f
+  shake soft
+  particles smoke target 16 grey
+end

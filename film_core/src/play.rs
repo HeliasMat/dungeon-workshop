@@ -261,6 +261,9 @@ fn engine_plays(film: &mut Film, line: &Line, first: &str, fitting: &Fitting) {
     let walker = (time == crate::time::WordTime::Until).then(|| bound.word("who").or(line.rest.first().map(String::as_str)).map(plain)).flatten();
     // (Its words typed by what its form read them as, made into its beat.)
     film.engine_command(first, &line.rest, Some(&bound));
+    if line.verb == "gone" {
+        crate::groups::things::gone_from_scene(film, &line.rest);
+    }
     // (A move waits for its end, unless the line ends with `&`; a sound,
     // sparks, a shake, a face go on by themselves.)
     if let Some(frames) = lasts {

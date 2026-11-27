@@ -84,6 +84,18 @@ pub fn thing_apart(film: &mut Film, thing: &Thing) -> String {
     code
 }
 
+/// `gone rocket`: a thing gone is no longer one of the scene's, and the
+/// next one put takes its name again (a rocket shot, then another, both
+/// `rocket`).
+pub fn gone_from_scene(film: &mut Film, words: &[String]) {
+    for word in words {
+        let key = plain(word);
+        if let Some(at) = film.things.stuff.iter().rposition(|stuff| stuff.word == key) {
+            film.things.stuff.remove(at);
+        }
+    }
+}
+
 /// One more of a thing, put where the words say and still there.
 fn set_down(film: &mut Film, thing: &Thing, words: &[String], number: usize) -> String {
     let code = thing_out(film, thing);

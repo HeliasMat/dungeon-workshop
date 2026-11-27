@@ -130,7 +130,17 @@ impl Stage {
             }
             BodyBeat::Carry { what, by, hands } => {
                 self.with(what, |actor| {
-                    (actor.habits.carried_by, actor.habits.held) = (by, hands && by.is_some());
+                    (actor.habits.carried_by, actor.habits.held, actor.habits.wielded) = (by, hands && by.is_some(), false);
+                    if by.is_none() {
+                        actor.air.height = 0.0;
+                    }
+                });
+                self.handing.retain(|handing| handing.what != what);
+            }
+            BodyBeat::Wield { what, by } => {
+                self.with(what, |actor| {
+                    (actor.habits.carried_by, actor.habits.held, actor.habits.wielded) = (by, false, by.is_some());
+                    actor.habits.rides = None;
                     if by.is_none() {
                         actor.air.height = 0.0;
                     }
@@ -138,7 +148,7 @@ impl Stage {
                 self.handing.retain(|handing| handing.what != what);
             }
             BodyBeat::Ride { who, on, high, beside } => self.with(who, |actor| {
-                (actor.habits.carried_by, actor.habits.held) = (on, false);
+                (actor.habits.carried_by, actor.habits.held, actor.habits.wielded) = (on, false, false);
                 actor.habits.rides = on.map(|_| (high, beside));
                 actor.habits.mount_faced = None;
                 if on.is_none() {

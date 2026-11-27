@@ -93,6 +93,7 @@ impl Actor {
                 held: false,
                 rides: None,
                 mount_faced: None,
+                wielded: false,
                 vanishes: false,
                 wander: None,
                 orbit: None,

@@ -133,11 +133,12 @@ const GROUPS: [film_core::verbs::Group; 26] = [
 
 /// The library's recipes, a file a theme: what the groups' words lean on
 /// (`film/recipes/`), each by the name a film gives it.
-const LIBRARY: [(&str, &str); 4] = [
+const LIBRARY: [(&str, &str); 5] = [
     ("gestures", include_str!("../recipes/gestures.film")),
     ("contact", include_str!("../recipes/contact.film")),
     ("fights", include_str!("../recipes/fights.film")),
     ("fishing/line", include_str!("../recipes/fishing/line.film")),
+    ("bazooka", include_str!("../recipes/bazooka.film")),
 ];
 
 /// The language: every group of its words, in their order, and the library's recipes.

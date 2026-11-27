@@ -31,6 +31,7 @@ declare! {
     "recoil" => Recoil { who: Who, from: Who, distance: f32 = 16.0 },
     "stop" => Stop(who: Who),
     "ride" => Ride { who: Who, on: OrOff<Who>, high: f32 = 16.0, beside: f32 = 0.0 },
+    "wield" => Wield { what: Who, by: OrOff<Who> },
     "give" => Give { what: Who, from: Who, to: Who, frames: Frames = Frames(30.0), keeps: Keeps },
     "disguise" => Disguise { who: Who, like: OrOff<Who> },
     "mimic" => Mimic { who: Who, like: OrOff<Who> },
@@ -211,6 +212,11 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         "views",
         &["who:code rest...", "who:code off"],
         "the only directions they are drawn in (a variant, `views down` in its table): when stopped, they go back to it on their own; lines do not turn them; a `turn`, `face`, `lookat` in the film turns them until their next walk or `pose <who> idle`; `film/` writes it on its own",
+    ),
+    Form::new(
+        "wield",
+        &["item:word who:code", "item:word off"],
+        "a long thing (a picture of ours drawn pointing right: a bazooka) on their far shoulder, its grips by their hands, and it follows them everywhere: pointing the way they face, turned over when they face left, across their shoulders behind the head when they face us, over their back when they look away / put down where it is",
     ),
 ];
 

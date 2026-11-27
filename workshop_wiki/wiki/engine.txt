@@ -477,3 +477,10 @@ scene: beach pikachu piplup
 pikachu turnby 2
 pikachu: Hmm?
 pikachu turnby -2
+
+== wield
+> A long thing of ours (drawn pointing right) on someone's far shoulder, following them: pointing the way they face, turned over to the left, across the shoulders facing us, over the back looking away. off: put down where it is.
+scene: beach pikachu meowth
+put object bazooka 200 200
+wield bazooka pikachu
+pikachu face left

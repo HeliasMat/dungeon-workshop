@@ -153,6 +153,9 @@ pub const OTHERS: &[Other] = &[
     syntax("Story", "seen()", "seen(name)").ds_close("a scene's own variable, $LOCALn += 1 at the moment", "counted in the scene only"),
     syntax("Story", "#id", "who: text #id").ds_direct("nothing: an id for translators"),
     syntax("Story", "keep", "keep flag = value").ds_close("a scene's own variable ($LOCALn)", "kept in the scene only, not past it"),
+    recipe("Objects", "shoulder", "who shoulder bazooka").ds_none("a picture of ours on someone's shoulder: Sky's scenes have no such object").ds_fix("“hold” an item"),
+    recipe("Objects", "aim", "who aim at target|off").ds_none("a crosshair of ours over someone: Sky's scenes have no such object").ds_fix("“face” and an emote"),
+    recipe("Objects", "fire", "who fire at target [miss]").ds_none("a rocket of ours in flight: Sky's scenes have no such object").ds_fix("“attack” with a move"),
     recipe("Fishing", "reel", "who reel [catch what|snap|lose]").ds_none("Sky has no fishing"),
     command(ADVANCED, "layer", "who layer front|behind").ds_work("Sky draws its actors by their height on the screen; an attribute to set"),
     recipe(ADVANCED, "ghost", "who ghost").ds_none("Sky's actors have no see-through").ds_fix("“appear … fade” or “vanish”"),
@@ -339,7 +342,6 @@ pub const REPLACED: &[(&str, &str)] = &[
     ("recruit", "who join [team]"),
     ("new_recruit", "who join [team]"),
     ("stat", "who status stat up|down"),
-    ("aim", ""),
     ("reload", ""),
     // Time
     ("waitall", "wait all"),

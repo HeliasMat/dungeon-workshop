@@ -138,6 +138,7 @@ impl Beat {
             | Beat::Data(DataBeat::Sees { who, other, .. }) => vec![(Named, who), (Named, other)],
             Beat::Body(
                 BodyBeat::Carry { what: who, by: other, .. }
+                | BodyBeat::Wield { what: who, by: other }
                 | BodyBeat::Ride { who, on: other, .. }
                 | BodyBeat::Disguise { who, like: other }
                 | BodyBeat::Mimic { who, like: other },

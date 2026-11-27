@@ -43,3 +43,29 @@ put object chest right_of pikachu
 open chest
 close chest
 
+== shoulder
+> Someone swings a bazooka onto their far shoulder: it points the way they face and turns with them, their face seen in front of it.
+scene: beach pikachu meowth
+pikachu put left
+meowth put right
+pikachu shoulder bazooka
+pikachu (determined): Ready.
+
+== aim
+> Someone aims at a target: the crosshair comes onto it, drifts, then locks on, blinking white, with a beep; it follows the target if it moves. off: it goes away.
+scene: beach pikachu meowth
+pikachu put left
+meowth put right
+pikachu shoulder bazooka
+pikachu aim at meowth
+meowth (worried): Uh oh.
+
+== fire
+> Someone fires the bazooka at a target: recoil, smoke, the rocket flies to it and blows up; the target is knocked back, sooty. miss: it hops aside, the rocket blows up behind it.
+scene: beach pikachu meowth
+pikachu put left
+meowth put right
+pikachu shoulder bazooka
+pikachu aim at meowth
+pikachu fire at meowth miss
+meowth (surprised): Missed me!

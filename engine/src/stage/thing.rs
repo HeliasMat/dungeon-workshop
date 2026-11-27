@@ -13,6 +13,11 @@ const BEFORE: f32 = 11.0;
 const APART: f32 = 7.0;
 /// How far below its hands what it holds is drawn from: held by its middle.
 const HELD_BELOW: f32 = 6.0;
+/// What is on someone's shoulder (`wield`): its foot (its grips) so far
+/// below its hands (or so high, its hands unknown), so far before it.
+const GRIPS_BELOW: f32 = 1.0;
+const SHOULDER: f32 = 5.0;
+const WIELDED_AHEAD: f32 = 3.0;
 
 /// How far over its head one sits on someone's head, as a film seats him.
 const ON_HEAD: f32 = 4.0;
@@ -214,6 +219,17 @@ impl Stage {
             self.with(what, |actor| {
                 let facing = facing(direction);
                 let (there, high) = match (actor.habits.rides, actor.habits.held) {
+                    // (On its far shoulder, its grips by its hands, pointing the
+                    // way it faces, turned over to the left: drawn behind it, its
+                    // face seen; facing us, across its shoulders behind its head;
+                    // looking away, over its back.)
+                    _ if actor.habits.wielded => {
+                        let side = if facing.x > 0.3 { 1.0 } else if facing.x < -0.3 { -1.0 } else { 0.0 };
+                        actor.flipped = side < 0.0;
+                        let grips = body.map_or(SHOULDER, |body| -body.hands().y - GRIPS_BELOW).max(0.0);
+                        let behind = if facing.y > -0.3 { -1.0 } else { 1.0 };
+                        (at + Vec2::new(side * WIELDED_AHEAD, behind), grips)
+                    }
                     // (On its back, so far behind its middle, on whichever side it
                     // faces. Facing us, its back is behind its
                     // neck: drawn behind it, higher on it; facing away, before it.)

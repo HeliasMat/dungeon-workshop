@@ -168,6 +168,8 @@ pub(crate) struct Habits {
     /// The way its mount faced when last seen: a mount that turns on the
     /// spot turns its rider with it.
     pub(crate) mount_faced: Option<u16>,
+    /// It is on the shoulder of who carries it (see `BodyBeat::Wield`).
+    pub(crate) wielded: bool,
     /// It leaves the stage once it gets where it goes (a thing given).
     pub(crate) vanishes: bool,
     /// It wanders about a point, never further from it than that.

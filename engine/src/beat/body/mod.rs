@@ -180,6 +180,14 @@ pub enum BodyBeat {
         by: Option<Who>,
         hands: bool,
     },
+    /// A long thing (a bazooka) on someone's shoulder, wherever it goes:
+    /// pointing the way it faces, turned over when it faces left, across
+    /// its shoulders behind its head when it faces us, over its back when
+    /// it looks away (none: put down where it is).
+    Wield {
+        what: Who,
+        by: Option<Who>,
+    },
     /// Someone on another's back, wherever it goes, up and down with it:
     /// that high over its feet, that far to its side (none: left where it is).
     Ride {
