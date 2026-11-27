@@ -68,12 +68,15 @@ pub fn held_by(film: &Film, who: &str, key: Option<&str>) -> Option<usize> {
 }
 
 /// What is in someone's hands: the thing, taken out if it is not yet; one
-/// lying there, taken up.
+/// lying there, taken up. Said by a word of its own (`grenade2`), only the
+/// one of that word is taken up: another lying there stays where it is.
 pub fn in_hands(film: &mut Film, who: &str, thing: &Thing) -> String {
     if let Some(at) = held_by(film, who, Some(&thing.key)) {
         return film.things.stuff[at].code.clone();
     }
-    if let Some(at) = film.things.stuff.iter().rposition(|stuff| stuff.key == thing.key && stuff.owner.is_none()) {
+    let own_word = thing.said != thing.key;
+    let lying = film.things.stuff.iter().rposition(|stuff| stuff.key == thing.key && stuff.owner.is_none() && (!own_word || stuff.word == thing.said));
+    if let Some(at) = lying {
         return take_up(film, who, at);
     }
     let code = thing_out(film, thing);
