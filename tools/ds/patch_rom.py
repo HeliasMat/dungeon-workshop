@@ -3,6 +3,20 @@ Explorers of Sky ROM, and write the patched copy.
 
     python tools/ds/patch_rom.py <rom> <film.exps> --boot <out.nds> [--more-actors] [--patch out.bps]
     python tools/ds/patch_rom.py <rom> <film.exps> <MAP/scene> <out.nds> [--more-actors] [--patch out.bps]
+    python tools/ds/patch_rom.py <rom> <film.exps> --skytemple <LEVEL|-> <name> [--even-if-open]
+
+- `--skytemple LEVEL name`: for a hack made with SkyTemple. The ROM itself
+  is written (a copy of it kept first, `<rom>.before_<name>_<time>.nds`):
+  the film is a named acting scene of that level (`SCRIPT/<LEVEL>/<name>.ssa`
+  and `.ssb`, an entry in the level's `.lsd`, as SkyTemple adds one;
+  `name01`, `name02`... for a film of several scenes), its source where
+  SkyTemple's script editor reads it (`<rom>.skytemple/SCRIPT/<LEVEL>/`:
+  `<name>.exps`, its source map `.exps.sm`, the ssb's `.ssb.sha256`), so
+  SkyTemple shows our script, comments and all. Nothing else of the story
+  is touched: no event plays it, no going back to the title after it; the
+  line to put in an event of one's own is printed. `-`: the level of the
+  film's first scene. Refused while SkyTemple seems to have the ROM open
+  (`--even-if-open` if it is closed).
 
 - `--boot`: the film plays as soon as a new game starts (after the title,
   before the personality quiz), then the game goes back to the title. Each
@@ -391,6 +405,94 @@ def edit_unionall(rom, config, edit):
     rom.setFileByName(path, compile_script(config, edit(source), 'unionall.exps'))
 
 
+def skytemple_open(rom_path):
+    """Why the ROM may be open in SkyTemple now (None: it seems closed).
+    SkyTemple reads the ROM into memory and holds no lock on it: what can
+    be seen is the ROM not writable, or SkyTemple running."""
+    try:
+        with open(rom_path, 'r+b'):
+            pass
+    except OSError as error:
+        return f'the ROM cannot be written ({error.strerror})'
+    if os.name == 'nt':
+        import subprocess
+        listed = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq skytemple.exe', '/NH'], capture_output=True, text=True, errors='replace').stdout
+        if 'skytemple.exe' in listed.lower():
+            return 'SkyTemple is running'
+    return None
+
+
+def acting_names(name, count):
+    """The acting scenes' names: `name` for a film of one scene, else
+    `name01`, `name02`... (SkyTemple's rule: 1 to 8 characters, lower case)."""
+    name = name.lower()
+    if not re.fullmatch(r'[a-z0-9_]{1,8}', name):
+        raise SystemExit(f'{name}: a scene name is 1 to 8 letters, digits or _ (SkyTemple\'s rule)')
+    if count == 1:
+        return [name]
+    if len(name) > 6:
+        raise SystemExit(f'{name}: the film has {count} scenes, named {name[:6]}01...: 6 characters at most')
+    return [f'{name}{number:02d}' for number in range(1, count + 1)]
+
+
+OURS = 'exported by `scene_player export-ds`'
+
+
+def put_skytemple(rom, config, scenes, level, name, rom_path, film_path):
+    """Each scene of the film as a named acting scene of `level`, the way
+    SkyTemple adds one (its `.ssa`, `.ssb`, an entry in the level's `.lsd`),
+    and its source where SkyTemple's script editor reads it
+    (`<rom>.skytemple/SCRIPT/<level>/<name>.exps`, its source map and the
+    ssb's sha256, written by the function returned, once the ROM is). The
+    lines that play them."""
+    import hashlib
+    from skytemple_files.common.project_file_manager import ProjectFileManager
+    place = level.removeprefix('LEVEL_')
+    if place not in {one.name for one in config.script_data.level_list}:
+        raise SystemExit(f'{level}: no such level in this ROM')
+    project = ProjectFileManager(rom_path)
+    film = os.path.basename(film_path)
+    plays, sources = [], []
+    for number, (scene, scene_name) in enumerate(zip(scenes, acting_names(name, len(scenes))), 1):
+        base = f'SCRIPT/{place}/{scene_name}'
+        if rom.filenames.idOf(base + '.ssb') is not None:
+            # (Put in by this before: written over. Else a scene of the game's or the author's.)
+            exps = os.path.join(project.dir(), project.explorerscript_get_path_for_ssb(base + '.ssb'))
+            with contextlib.suppress(OSError), open(exps, encoding='utf-8') as file:
+                if OURS in file.read():
+                    exps = None
+            if exps is not None:
+                raise SystemExit(f'{base}: a scene already there, not put in by this: choose another name')
+        if scene.level.removeprefix('LEVEL_') != place:
+            print(f'  scene {number}: its place is {scene.level}; on {level} it shows it (back_SetGround), the camera kept to {level}\'s size')
+        head = [f'// Scene {number} of {len(scenes)} of {film}, put in by tools/ds/patch_rom.py --skytemple ({OURS}).',
+                f"// Played by: supervision_ExecuteActingSub(LEVEL_{place}, '{scene_name.upper()}', 0);",
+                '// The `// ds-export` lines are notes: who stands where in the layout (.ssa), already written.']
+        source = '\n'.join(head + scene.lines) + '\n'
+        string_codec.init()
+        ssb, source_map = ScriptCompiler(config).compile_explorerscript(source, f'{base}.exps')
+        data = FileType.SSB.serialize(ssb, config)
+        put_file(rom, base + '.ssa', new_layout(config, scene.actors, scene.performers, scene.objects))
+        put_file(rom, base + '.ssb', data)
+        lsd_path = f'SCRIPT/{place}/{place.lower()}.lsd'
+        lsd = FileType.LSD.deserialize(rom.getFileByName(lsd_path)) if rom.filenames.idOf(lsd_path) is not None else FileType.LSD.new()
+        # (In upper case, as the game's own entries.)
+        if scene_name.upper() not in (entry.upper() for entry in lsd.entries):
+            lsd.entries.append(scene_name.upper())
+        put_file(rom, lsd_path, FileType.LSD.serialize(lsd))
+        sources.append((base + '.ssb', source, source_map, hashlib.sha256(data).hexdigest()))
+        plays.append(f"supervision_ExecuteActingSub(LEVEL_{place}, '{scene_name.upper()}', 0);")
+        print(f'  scene {number}: {base} ({len(scene.actors)} actors)')
+
+    def save_sources():
+        # (Once the ROM is written: SkyTemple shows a source only while its hash is the ROM's ssb's.)
+        for ssb_path, source, source_map, digest in sources:
+            project.explorerscript_save(ssb_path, source, source_map)
+            project.explorerscript_save_hash(ssb_path, digest)
+            print(f'  {os.path.join(project.dir(), project.explorerscript_get_path_for_ssb(ssb_path))}: its source for SkyTemple')
+    return plays, save_sources
+
+
 def boss_place(scenes):
     """Where the boss scenes are played: the film's last place, around
     where its view was (else Beach Cave Pit's, where Sky's first boss talks)."""
@@ -424,12 +526,30 @@ def main():
     boss_first = '--boss' in args
     if boss_first:
         args.remove('--boss')
+    skytemple = None
+    if '--skytemple' in args:
+        at = args.index('--skytemple')
+        skytemple = tuple(args[at + 1:at + 3])
+        del args[at:at + 3]
+        even_if_open = '--even-if-open' in args
+        if even_if_open:
+            args.remove('--even-if-open')
+        if boot or dungeon_json or len(skytemple) != 2:
+            raise SystemExit('--skytemple LEVEL NAME: alone (no --boot, no --dungeon)')
+        # (SkyTemple's ROMs have the actor list: the film's Pokémon get actors of their own there.)
+        extra = True
     if dungeon_json and not boot:
         raise SystemExit('--dungeon: with --boot only')
-    if len(args) != (3 if boot else 4):
+    if len(args) != (2 if skytemple else 3 if boot else 4):
         print(__doc__)
         return 2
     rom_path, film_path, out = args[0], args[1], args[-1]
+    if skytemple:
+        rom_path = out = os.path.abspath(rom_path)
+        why = skytemple_open(rom_path)
+        if why and not even_if_open:
+            raise SystemExit(f'{why}: close the ROM in SkyTemple first (else what it saves later undoes this), '
+                             'then run this again (--even-if-open if it is closed)')
     with open(rom_path, 'rb') as file:
         original = file.read()
     rom = NintendoDSRom(original)
@@ -473,7 +593,12 @@ def main():
         print(f'ACTOR_{name}: species {species} (for a savestate: emu.py "1:{poke}")')
     for scene in scenes:
         object_names(config, scene)
-    if boot:
+    save_sources = None
+    if skytemple:
+        level = skytemple[0] if skytemple[0] != '-' else scenes[0].level
+        plays, save_sources = put_skytemple(rom, config, scenes, 'LEVEL_' + level.removeprefix('LEVEL_'), skytemple[1], rom_path, film_path)
+        what = 'is in it as acting scenes; play them from an event of yours'
+    elif boot:
         plays = add_scenes(rom, config, scenes, film_path)
         if dungeon_json:
             fight = [line.strip() for line in add_scenes(rom, config, boss, 'dungeon.py', 'dwboss')]
@@ -510,8 +635,20 @@ def main():
 
             edit_unionall(rom, config, edit)
         what = f'replaces {args[2]}'
+    if skytemple:
+        import shutil
+        import time
+        backup = f'{os.path.splitext(rom_path)[0]}.before_{skytemple[1].lower()}_{time.strftime("%Y%m%d-%H%M%S")}.nds'
+        shutil.copyfile(rom_path, backup)
+        print(f'{backup}: the ROM as it was')
     rom.saveToFile(out)
     print(f'{out}: the film ({len(scenes)} scenes) {what}')
+    if save_sources:
+        save_sources()
+        print('In an event of yours (in SkyTemple, its script under Script Scenes), where the film plays:')
+        for line in plays:
+            print(f'    {line}')
+        print('The film ends on a black screen (the last fade): your event fades in again (screen_FadeIn) and goes on.')
     if patch:
         with open(out, 'rb') as file:
             target = file.read()
