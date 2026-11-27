@@ -61,6 +61,10 @@ Explorers of Sky ROM, and write the patched copy.
   `BALANCE/actor_list.bin`; each Pokémon without an actor then gets a new
   actor there (`NPC_DW<n>`), none of the story's touched. Beyond 45 the
   exporter names them `ACTOR_NPC_FREE<n>`, which only this option casts.
+  A ROM that has ActorAndLevelLoader already (any SkyTemple hack that
+  added actors or levels) is always cast this way, option or not: the game
+  reads its actors from the list then, and a species written in arm9's old
+  table would never be seen (no armips needed).
 - A scene in a decor of the Workshop's (`// ds-export map LEVEL_DECOR_<n> ...`,
   its pictures and walls beside the export): made a map of the game's and
   put on a level the story never plays (`tools/ds/decor_map.py`), the
@@ -214,10 +218,11 @@ def more_actors(rom, config, scenes):
     """SkyTemple's ActorAndLevelLoader, then a new actor of its own for each
     Pokémon without one, renamed in the scripts. Returns {actor: species}."""
     from skytemple_files.patch.patches import Patcher
-    if not os.environ.get('SKYTEMPLE_ARMIPS_EXEC'):
-        raise SystemExit('--more-actors: set SKYTEMPLE_ARMIPS_EXEC to armips.exe (SkyTemple assembles its patch with it)')
     patcher = Patcher(rom, config)
     if not patcher.is_applied('ActorAndLevelLoader'):
+        if not os.environ.get('SKYTEMPLE_ARMIPS_EXEC'):
+            raise SystemExit('ActorAndLevelLoader: set SKYTEMPLE_ARMIPS_EXEC to armips.exe (SkyTemple assembles its patch with it)')
+        print('  ActorAndLevelLoader applied (the actor list, BALANCE/actor_list.bin)')
         patcher.apply('ActorAndLevelLoader')
     path = 'BALANCE/actor_list.bin'
     actors = FileType.SIR0.unwrap_obj(FileType.SIR0.deserialize(rom.getFileByName(path)), ActorListBin)
@@ -234,7 +239,8 @@ def more_actors(rom, config, scenes):
         actors.list.append(Pmd2ScriptEntity(len(actors.list), species, new, like.type, like.unk3, like.unk4))
         renamed[name] = new
     rom.setFileByName(path, FileType.SIR0.serialize(FileType.SIR0.wrap_obj(actors)))
-    config.script_data.level_entities = list(actors.list)
+    with config.script_data.modify() as storage:
+        storage.level_entities = list(actors.list)
     for scene in scenes:
         text = scene.source
         for old, new in renamed.items():
@@ -284,8 +290,19 @@ def put_monsters(rom, config, scenes, monsters):
     return {number for asked, number in given.items() if number != next(one.instead for one in monsters if one.species == asked)}
 
 
+def has_actor_list(rom, config):
+    """Whether the ROM has SkyTemple's ActorAndLevelLoader: the game then
+    reads its actors from `BALANCE/actor_list.bin`, and arm9's table is no
+    longer where they are."""
+    from skytemple_files.patch.patches import Patcher
+    return Patcher(rom, config).is_applied('ActorAndLevelLoader')
+
+
 def set_species(rom, config, region, actor_id, species):
-    """The actor of that number is now of that species, in the actor table."""
+    """The actor of that number is now of that species, in the actor table
+    of arm9 (a ROM without ActorAndLevelLoader only)."""
+    if has_actor_list(rom, config):
+        raise SystemExit('the ROM has ActorAndLevelLoader: its actors are in BALANCE/actor_list.bin, not in arm9')
     arm9 = bytearray(rom.arm9)
     at = ENTITIES[region] - rom.arm9RamAddress + actor_id * ENTRY + 2
     arm9[at:at + 2] = int(species).to_bytes(2, 'little')
@@ -665,6 +682,10 @@ def main():
     if monsters:
         added = put_monsters(rom, config, scenes + boss, monsters)
     check_species(known, scenes + boss, added)
+    if not extra and has_actor_list(rom, config):
+        # (The game reads its actors from the list then, not from arm9's table: a species changed there is never seen.)
+        print('  the ROM has ActorAndLevelLoader: each Pokémon gets an actor of its own in BALANCE/actor_list.bin (as --more-actors)')
+        extra = True
     if extra:
         for name, species in more_actors(rom, config, scenes + boss).items():
             print(f'ACTOR_{name}: species {species} (a new actor)')
