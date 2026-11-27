@@ -23,18 +23,18 @@ define aim who:pokemon at target:pokemon
   wield crosshair off
   crosshair shadow off
   prop crosshair z 40
-  crosshair attach target -10 -15
+  crosshair attach target -10 -13
   sound click
   wait 9f
-  crosshair attach target 7 -3
+  crosshair attach target 7 -1
   sound click
   wait 9f
-  crosshair attach target -4 -12
+  crosshair attach target -4 -10
   sound click
   wait 9f
-  crosshair attach target 2 -7
+  crosshair attach target 2 -5
   wait 7f
-  crosshair attach target 0 -8
+  crosshair attach target 0 -6
   repeat 3
     prop crosshair flash white flash_amount 1
     sound click
@@ -112,6 +112,6 @@ define _blast target:word
   particles sparks target 12 yellow
   sound impact
   flash white 4f
-  shake soft
+  shake soft 0.4s
   particles smoke target 16 grey
 end
