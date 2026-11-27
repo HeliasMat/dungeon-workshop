@@ -61,7 +61,7 @@ pikachu aim at meowth
 meowth (worried): Uh oh.
 
 == fire
-> Someone fires the bazooka at a target: recoil, smoke, the rocket flies to it and blows up; the target is knocked back, sooty. miss: it hops aside, the rocket blows up behind it.
+> Someone fires the bazooka at a target: recoil, a puff of black smoke at the muzzle, the rocket flies to it leaving a white puff and blows up; the target is knocked back, sooty. miss: it hops aside, the rocket blows up behind it. At a point (x y): the rocket flies there, level, and blows up where it lands.
 scene: beach pikachu meowth
 pikachu put left
 meowth put right
@@ -69,3 +69,5 @@ pikachu shoulder bazooka
 pikachu aim at meowth
 pikachu fire at meowth miss
 meowth (surprised): Missed me!
+pikachu fire at 420 170
+meowth (shouting): Stop that!

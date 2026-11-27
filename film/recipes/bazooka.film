@@ -1,10 +1,12 @@
 # The recipes of the bazooka: shouldered (`pikachu shoulder bazooka`), the
 # crosshair on the target (`pikachu aim at meowth`), the shot (`pikachu fire
-# at meowth`). The bazooka is `bazooka`, the crosshair `crosshair` (pictures
-# of `library/images/`), the rocket `rocket` while it flies. The small
-# gestures of the library's own, never written in a film: `who _launch
-# target` (the recoil, the smoke, the rocket out of the muzzle), `_blast
-# target` (the explosion on whoever it hits).
+# at meowth`, or at a point: `pikachu fire at 420 170`). The bazooka is
+# `bazooka`, the crosshair `crosshair` (pictures of `library/images/`), the
+# rocket `rocket` while it flies. The small gestures of the library's own,
+# never written in a film: `who _launch target` and `who _muzzle x` (the
+# recoil, the muzzle's puff, the rocket out), `_trail` (a puff left behind),
+# `_blast target` (the explosion on whoever it hits), `_bang`. Every puff and
+# blast is a move effect of the game, crisp pixels: no engine smoke.
 
 # He swings a bazooka (or any long picture of ours drawn pointing right) onto his far shoulder: it points the way he faces and turns with him. `fire` shoots from `bazooka`.
 define shoulder who:pokemon what:word
@@ -57,14 +59,18 @@ end
 # He fires and the target dodges at the last moment: the rocket flies on past and blows up behind.
 define fire who:pokemon at target:pokemon miss
   who _launch target
-  rocket go {target.x - 6 * (who.x - target.x) / max(abs(who.x - target.x), 1)} {target.y} 10f 1
-  wait 6f
+  rocket go {target.x - 6 * (who.x - target.x) / max(abs(who.x - target.x), 1)} {target.y} 10f 1 &
+  wait 5f
+  _trail
+  wait 11f
   gone crosshair
   target jump 10 10f &
   target go {target.x} {target.y + 26} 10f 1
   wait 4f
-  rocket go {target.x + 70 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {target.y - 4} 8f 1
-  wait 8f
+  rocket go {target.x + 70 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {target.y - 4} 8f 1 &
+  wait 3f
+  _trail
+  wait rocket
   effect Egg Bomb at {rocket.x} {rocket.y} &
   _bang
   wait 10f
@@ -74,10 +80,12 @@ define fire who:pokemon at target:pokemon miss
   wait 30f
 end
 
-# He fires: the recoil, smoke at the muzzle, the rocket flies straight to the target trailing smoke, and blows up on it. The target is knocked back, sooty.
+# He fires: the recoil, a puff of ink-black smoke at the muzzle, the rocket flies straight to the target leaving little white puffs, and blows up on it. The target is knocked back, sooty.
 define fire who:pokemon at target:pokemon
   who _launch target
-  rocket go {target.x} {target.y} 12f 1
+  rocket go {target.x} {target.y} 12f 1 &
+  wait 5f
+  _trail
   wait rocket
   gone crosshair
   _blast target
@@ -89,22 +97,63 @@ define fire who:pokemon at target:pokemon
   wait 20f
 end
 
-# The shot out of the muzzle: he slides back, smoke, the rocket out, pointing at the target.
+# He fires at a point of the place: the rocket flies there, level, and blows up where it lands. A sideways shot looks best; up or down, it flies there all the same.
+define fire who:pokemon at x:number y:number
+  if x < who.x
+    who face left
+  else
+    who face right
+  end
+  who _muzzle x
+  rocket go {x} {y} 10f 1 &
+  wait 4f
+  _trail
+  wait rocket
+  effect Egg Bomb at {x} {y} &
+  _bang
+  gone rocket
+  wait 10f
+  effect Mud Bomb at {x} {y} &
+end
+
+# The shot out of the muzzle, towards the target.
 define _launch who:pokemon target:pokemon
   who face target
-  who hold rocket
-  wield rocket off
-  rocket shadow off
-  prop rocket height 8
+  who _rocket_out
   if target.x < who.x
     prop rocket flip_x on
   end
   rocket go {bazooka.x + 20 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {bazooka.y} 1f 1
   sound jolt
-  particles smoke @ {bazooka.x + 20 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {bazooka.y - 10} 10 grey
+  effect Octazooka at {bazooka.x + 22 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {bazooka.y - 12} &
   who go {who.x - 6 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {who.y} 4f 1
-  emit smoke rocket 40 grey
   wait 2f
+end
+
+# The rocket in hand, out of the bazooka, level.
+define _rocket_out who:pokemon
+  who hold rocket
+  wield rocket off
+  rocket shadow off
+  prop rocket height 8
+end
+
+# The same towards a point's x, a number written in the film (a recipe's `{target.x}` is not known before it plays).
+define _muzzle who:pokemon x:number
+  who _rocket_out
+  if x < who.x
+    prop rocket flip_x on
+  end
+  rocket go {bazooka.x + 20 * (x - who.x) / max(abs(x - who.x), 1)} {bazooka.y} 1f 1
+  sound jolt
+  effect Octazooka at {bazooka.x + 22 * (x - who.x) / max(abs(x - who.x), 1)} {bazooka.y - 12} &
+  who go {who.x - 6 * (x - who.x) / max(abs(x - who.x), 1)} {who.y} 4f 1
+  wait 2f
+end
+
+# A little white puff of smoke left behind where the rocket is (the cloud Metronome shows).
+define _trail
+  effect Metronome at {rocket.x} {rocket.y + 4} &
 end
 
 # The rocket blows up on it: the game's big fireball (Egg Bomb's), a short
