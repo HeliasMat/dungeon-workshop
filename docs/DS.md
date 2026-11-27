@@ -352,6 +352,68 @@ The copies, the cache, its savestates and screenshots are your game's:
 never commit them (`target/` and the settings folder are out of the
 repository).
 
+## For SkyTemple
+
+A film can go into a hack you make with SkyTemple, as an acting scene that
+an event of yours plays. Nothing else of the story is touched.
+
+1. Close the ROM in SkyTemple. If SkyTemple saves later, it writes its own
+   copy over this change. `patch_rom.py` refuses to run while
+   `skytemple.exe` is running; add `--even-if-open` if the ROM is closed.
+2. Run:
+
+       python tools/ds/patch_rom.py <your hack.nds> library/films/<film>.film --skytemple <LEVEL> <name>
+
+   - `<LEVEL>` is the level whose scenes it joins, for example `D01P11A`
+     or `LEVEL_D01P11A`. `-` means the place of the film's first scene,
+     which is the safest choice: on another level the scene still shows
+     its own place, but the camera keeps that level's size.
+   - `<name>` follows SkyTemple's rule: 1 to 8 characters. A film with
+     several scenes gets `name01`, `name02` and so on, so `name` is 6
+     characters at most.
+   - The ROM is written in place. A copy of it is kept first, as
+     `<hack>.before_<name>_<time>.nds`.
+3. The film is exported for what your ROM has. `patch_rom.py` reads the
+   ROM's SkyTemple patches (`Patcher.is_applied`) and runs `scene_player
+   export-ds` with `DW_SKYTEMPLE=1 DW_PATCHES=only:<those>`. The export
+   goes to `target/ds/<film>.skytemple.exps` and leaves out:
+   - the title card, because your event frames the scene;
+   - GroundSpriteRoom: the scene's sprites must fit Sky's own 704 KB, so
+     scenes are split or the least-needed species dropped, as told;
+   - `[FACE:n]`, unless the ROM has ChangePortraitMidText;
+   - `[BS]...[BR]`, unless the ROM has BoldText;
+   - our special processes 64-67.
+
+   It prints what is lost and which patches to tick in SkyTemple
+   (Patches > ASM) to get some of it back; then run step 2 again. An
+   `.exps` you give is checked against the ROM's patches by its
+   `// ds-export patches` line, and refused if it needs more.
+4. The film goes into the ROM as SkyTemple would add it:
+   - `SCRIPT/<LEVEL>/<name>.ssa` and `.ssb`;
+   - an entry in the level's `.lsd`;
+   - its source in `<hack>.nds.skytemple/SCRIPT/<LEVEL>/`: `<name>.exps`,
+     its source map `<name>.exps.sm`, and `<name>.ssb.sha256`.
+
+   SkyTemple shows that `.exps` (our notes as comments, every placeholder
+   resolved) as long as its hash matches the ROM's `.ssb`. Edit it in
+   SkyTemple like any other script.
+5. Its Pokémon get actors of their own in `BALANCE/actor_list.bin`
+   (`NPC_DW_PIKACHU`, `NPC_DW_PIKACHU_2` for a second one), so none of
+   the story's actors is changed. If the ROM lacks ActorAndLevelLoader,
+   it is applied first; that needs armips (`SKYTEMPLE_ARMIPS_EXEC`;
+   SkyTemple's own is
+   `C:\Program Files\SkyTemple\_internal\skytemple_files\_resources\armips.exe`).
+6. Open the ROM in SkyTemple and add the printed line where the film
+   should play, in an event of yours:
+
+       supervision_ExecuteActingSub(LEVEL_D01P11A, 'NAME', 0);
+
+   The film ends on black and does not go back to the title, so after it
+   your event fades in again (`screen_FadeIn(1, 30);`) and goes on.
+
+Running it again with the same name writes over that scene. A scene of
+that name that this tool did not add is never written over.
+
 ## Patches
 
 The base is your ROM with the community's patches that help cutscenes,
