@@ -275,7 +275,9 @@ end
 ```
 
 - **A turn**: `user Move target [misses] [crit] [ko] [-30] [protect] [slow] [slowmo 30]
-  [intercepts d]`.
+  [intercepts d]`. A move that is not the game's but a recipe `<move>_move who target`
+  (`piplup Grenade zubat -40`, the recipe `grenade_move`) plays that recipe in place of the
+  move's animation; the fight tells it and lands the blow as for any move.
 - **The fight's words** (`hp`, `level`, `knows`, `hud`, `change`, `log`, `number of
   turns`, `random until the end`, `uses`, `throws`) exist only inside this block.
 - A fight plays on the film's own course, never alongside.

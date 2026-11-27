@@ -25,6 +25,19 @@ fn several_options_on_a_blow() {
 }
 
 #[test]
+fn a_recipe_is_a_move_of_ones_own() {
+    let (fight, written) = directed(&["krabby Grenade eevee -40"]);
+    let at = index_of(&fight, "act");
+    assert_eq!(fight[at + 3..at + 5], line(&["eevee", "-40"]));
+    let own = index_of(&fight, "own");
+    assert_eq!(fight[own + 2], "name:Grenade");
+    // (Its recipe, played under that label: the grenade thrown at eevee.)
+    let label = &fight[own + 1];
+    assert!(written.iter().any(|fields| starts(fields, &["label", label])), "{label}");
+    assert!(written.iter().any(|fields| fields[0] == "throw" && fields.iter().any(|field| field == "grenade")), "{written:?}");
+}
+
+#[test]
 fn a_blow_slowed_on_a_line_of_its_own() {
     let (fight, _) = directed(&["slowmo 1s", "krabby Bubble eevee"]);
     let at = index_of(&fight, "act");

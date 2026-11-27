@@ -5,7 +5,8 @@
 # grenade is `grenade` (a picture of `library/images/`); `grenade2`,
 # `grenade3`... are more of them, for a volley. The blast is the bazooka's:
 # the game's Egg Bomb fireball, `_bang` (a short flash, a soft shake), then
-# Mud Bomb's grey smoke. Crisp pixels: no engine smoke.
+# Mud Bomb's grey smoke. Crisp pixels: no engine smoke. `grenade_move who target`
+# is the same as a move of his own, for a directed fight.
 
 # He pulls the pin: the grenade in his hands, a click, a little start.
 define arm who:pokemon what:thing
@@ -36,4 +37,14 @@ define go_off what:thing
   wait 10f
   effect Mud Bomb at {what.x} {what.y} &
   gone what
+end
+
+# A move of his own, in a directed fight (`piplup Grenade zubat -40`): he pulls the pin and throws it at the target's feet, where it rolls a little, beeps and blows up; the target sooty a moment; the fight tells it and lands the blow.
+define grenade_move who:pokemon target:pokemon
+  who arm grenade
+  who throw grenade at target
+  grenade go {target.x + 9 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {target.y + 2} 10f 1
+  go_off grenade
+  target colour 120 120 120 0
+  target uncolour 120f &
 end

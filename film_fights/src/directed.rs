@@ -46,7 +46,14 @@ fn options_read(words: &[String]) -> (Vec<String>, Vec<String>, Vec<String>) {
 }
 
 /// A line of a directed fight: who, its move, on whom, how it went.
-fn act_read(film: &mut Film, sides: &Sides, args: &film_core::grammar::Bound, line: &str, number: usize, down: &mut BTreeSet<String>) -> Option<Vec<String>> {
+fn act_read(
+    film: &mut Film,
+    sides: &Sides,
+    args: &film_core::grammar::Bound,
+    (line, number): (&str, usize),
+    shown: Option<String>,
+    down: &mut BTreeSet<String>,
+) -> Option<Vec<String>> {
     let said = args.word("who").unwrap_or_default();
     let who = plain(said);
     let fighters: Vec<String> = sides.iter().flatten().cloned().collect();
@@ -74,8 +81,17 @@ fn act_read(film: &mut Film, sides: &Sides, args: &film_core::grammar::Bound, li
         film.wrong(number, format!("{who} cannot aim at {target}: not on the other side"));
         return None;
     }
-    let chosen = film.move_said(&words, number)?;
-    if let Ok(id) = chosen.parse::<u16>() {
+    // (A move of its own, a recipe shown in its place: it hits as the
+    // stand-in does, its name told.)
+    let own = match (words.as_slice(), shown) {
+        ([word], Some(label)) => word.strip_prefix("own:").map(|name| (label, name.replace('_', " "))),
+        _ => None,
+    };
+    let chosen = match &own {
+        Some(_) => film.move_said(&STAND_IN.split(' ').map(str::to_string).collect::<Vec<_>>(), number)?,
+        None => film.move_said(&words, number)?,
+    };
+    if let (Ok(id), None) = (chosen.parse::<u16>(), &own) {
         super::never_learnt(film, &who, id, number);
     }
     if down.contains(&who) {
@@ -96,8 +112,15 @@ fn act_read(film: &mut Film, sides: &Sides, args: &film_core::grammar::Bound, li
     act.extend(targets);
     act.extend(told);
     act.extend(more);
+    if let Some((label, name)) = own {
+        act.extend(fields!["own", label, format!("name:{name}")]);
+    }
     Some(act)
 }
+
+/// The move a move of one's own hits as: its type, its power when the turn
+/// says no damage (Egg Bomb's, whose fireball the grenade's blast shows).
+const STAND_IN: &str = "Egg Bomb";
 
 /// The moves of a line, in several words each or not: the longest first, or
 /// between `|`.
@@ -173,7 +196,7 @@ fn directed_block(film: &mut Film, sides: &mut Sides, lines: &[Instr]) -> (Vec<S
         };
         if speaker.is_some() {
             let label = format!("fight{}_said{}", film.kept::<Combat>().written + 1, film.kept::<Combat>().asides.len());
-            film.kept::<Combat>().asides.push((label.clone(), number, item.clone()));
+            film.kept::<Combat>().asides.push((label.clone(), number, vec![item.clone()]));
             acts.extend(fields!["scene", label]);
             continue;
         }
@@ -220,7 +243,13 @@ fn directed_block(film: &mut Film, sides: &mut Sides, lines: &[Instr]) -> (Vec<S
                 }
             }
             "*" => {
-                if let Some(act) = act_read(film, sides, &args, line, number, &mut down) {
+                // (A move of its own: what its recipe plays, apart, shown in place of the move.)
+                let shown = item.inner.clone().map(|lines| {
+                    let label = format!("fight{}_said{}", film.kept::<Combat>().written + 1, film.kept::<Combat>().asides.len());
+                    film.kept::<Combat>().asides.push((label.clone(), number, lines));
+                    label
+                });
+                if let Some(act) = act_read(film, sides, &args, (line, number), shown, &mut down) {
                     acts.extend(act);
                     acts.append(&mut slowing);
                 }

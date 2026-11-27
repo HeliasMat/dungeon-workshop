@@ -213,6 +213,7 @@ impl Staging {
             }
             Sight::Won { side, level } => self.won(*side, *level, battle),
             Sight::Passage(label) => self.steps.push_back(Step::Passage(label.clone())),
+            Sight::Shows(own) => self.shows = Some(own.clone()),
             Sight::Waits(frames) => add!(self, "t", frames),
             Sight::Says(text) => self.logged(text.clone()),
             Sight::Tempo(tempo) => {

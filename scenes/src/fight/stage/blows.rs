@@ -41,8 +41,30 @@ impl Staging {
         self.after_logged(delay, text);
     }
 
+    /// A move of the film's own: told by its name, its passage played in
+    /// place of the move, then it lands as a blow does.
+    fn shown_blow(&mut self, blow: &Blow, own: Own) {
+        let (who, target) = (blow.who, blow.landings[0].target);
+        add!(self, "face", who, target);
+        let text = format!("{} used [CS:M]{}[CR]!", self.named(who), own.name);
+        self.logged(text);
+        self.steps.push_back(Step::Passage(own.label));
+        for one in &blow.landings {
+            self.lands_on(blow, one, 0);
+        }
+        for (stat, up) in &blow.stats {
+            self.stat(who, *stat, *up);
+        }
+        let strikes = blow.landings.iter().map(|one| one.strikes.len()).max().unwrap_or(1).max(1) as i32;
+        add!(self, "t", 34 + (strikes - 1) * 14);
+    }
+
     /// A blow that strikes, from who gets ready to who falls.
     pub(crate) fn blow(&mut self, blow: &Blow) {
+        if let Some(own) = self.shows.take() {
+            self.shown_blow(blow, own);
+            return;
+        }
         let (who, wait, target) = (blow.who, !blow.beside, blow.landings[0].target);
         let id = blow.power.slot.id;
         let (start, aim) = (self.spot(who), self.spot(target));

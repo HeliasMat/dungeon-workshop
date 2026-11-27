@@ -197,6 +197,8 @@ pub struct Staging {
     /// the frames the next blow is slowed for.
     usual_tempo: Option<f32>,
     slow_hit: Option<i32>,
+    /// The next blow, a move of the film's own: shown by its passage.
+    shows: Option<Own>,
     /// Who stepped in, and where it comes from.
     stepped: HashMap<Who, Vec2>,
 }

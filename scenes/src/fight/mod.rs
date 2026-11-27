@@ -233,11 +233,21 @@ pub struct Act {
     pub slowed_hit: Option<i32>,
     /// Who steps in and takes it instead.
     pub taken_by: Option<Who>,
+    /// A move of the film's own: the passage shown in place of the move's
+    /// animation, and its name in the log (it hits as `power` does).
+    pub own: Option<Own>,
+}
+
+/// A move of the film's own: a passage (a recipe played) and its name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Own {
+    pub label: String,
+    pub name: String,
 }
 
 impl Act {
     pub fn of(who: Who, power: u16) -> Self {
-        Act { who, power, targets: Vec::new(), all: false, told: Told::Real, critical: false, slow: false, slowed_hit: None, taken_by: None }
+        Act { who, power, targets: Vec::new(), all: false, told: Told::Real, critical: false, slow: false, slowed_hit: None, taken_by: None, own: None }
     }
 }
 
@@ -475,6 +485,9 @@ pub enum Sight {
     },
     /// A passage of the film, by its label.
     Passage(String),
+    /// The next blow is a move of the film's own: shown by that passage,
+    /// told by that name.
+    Shows(Own),
     /// So many frames go by.
     Waits(i32),
     /// A line of the log, in a film's words.

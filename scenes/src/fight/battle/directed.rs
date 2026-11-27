@@ -178,6 +178,9 @@ impl Battle {
         if let Some(frames) = act.slowed_hit {
             out.push(Sight::SlowHit(frames));
         }
+        if let Some(own) = &act.own {
+            out.push(Sight::Shows(own.clone()));
+        }
         self.acts_on(me, act, known, aims, first, out);
         if act.slow {
             out.push(Sight::Tempo(1.0));

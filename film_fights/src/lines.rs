@@ -118,9 +118,11 @@ pub(super) fn passages(film: &mut Film, number: usize) -> Vec<String> {
         film.beat(emit::back());
         said.extend(fields!["when", who, share, label]);
     }
-    for (label, number, line) in std::mem::take(&mut film.kept::<Combat>().asides) {
+    for (label, number, lines) in std::mem::take(&mut film.kept::<Combat>().asides) {
         film.beat(emit::label(label.clone()));
-        film.play(&Instr { number, span: None, ..line });
+        for line in lines {
+            film.play(&Instr { number, span: None, ..line });
+        }
         film.beat(emit::back());
     }
     film.beat(emit::label(past));

@@ -102,3 +102,13 @@ meowth (worried): It's beeping.
 go_off grenade
 pikachu colour 110 110 110 0
 pikachu (dizzy): ...Oops.
+
+== grenade_move
+> A move of his own, in a directed fight: written as a move (piplup Grenade geodude -10), the fight tells it in its log, he pulls the pin and throws the grenade at the target's feet, it blows up, the target sooty a moment, and the blow lands as any move's (the number, not very effective on a Rock type, the K.O.).
+scene: beach piplup geodude
+piplup put left
+geodude put right
+fight directed piplup against geodude level 15
+  piplup Grenade geodude -10
+end
+geodude: ...Was that a move?

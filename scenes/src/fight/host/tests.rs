@@ -141,6 +141,19 @@ fn a_stated_fight_says_all_it_can() {
 }
 
 #[test]
+fn a_move_of_the_films_own_is_read_with_its_passage_and_name() {
+    let line: Vec<String> = ["fight", "directed", "side", "m1", "side", "m3", "act", "m1", "121", "m3", "-40", "own", "fight1_said0", "name:Egg Grenade"]
+        .map(str::to_string)
+        .to_vec();
+    let asked = Asked::read(&line).unwrap();
+    let Stated::Act(act) = &asked.direction.acts[0] else {
+        panic!("an act");
+    };
+    assert_eq!(act.own, Some(Own { label: "fight1_said0".to_string(), name: "Egg Grenade".to_string() }));
+    assert_eq!(act.told, Told::Takes(40));
+}
+
+#[test]
 fn a_line_said_between_two_blows_plays_and_the_fight_goes_on() {
     let text = "fight\tdirected\tseed\t3\tside\tm1\tside\tm2\twinner\tm1\tact\tm1\t154\tm2\t-1\tscene\tmoment\tact\tm1\t154\tm2\tko";
     assert_eq!(played(text, &["seen", "hp2", "done"]), [1, 0, 1]);

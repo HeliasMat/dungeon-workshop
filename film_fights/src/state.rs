@@ -11,8 +11,9 @@ pub struct Combat {
     /// (The most of each bar, in order.)
     pub bars: Vec<(String, i32)>,
     pub moments: Vec<(String, i32, Vec<film_core::ir::Instr>)>,
-    /// (The lines a directed fight has between two blows.)
-    pub asides: Vec<(String, usize, film_core::ir::Instr)>,
+    /// (The lines a directed fight has between two blows; those a move of
+    /// its own, a recipe, shows in place of the move.)
+    pub asides: Vec<(String, usize, Vec<film_core::ir::Instr>)>,
     /// (What each is worth, whatever fight it is in; it lasts, as `written`.)
     pub levels: BTreeMap<String, i32>,
     /// (How many fights wrote passages, to name them.)

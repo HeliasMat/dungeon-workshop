@@ -596,11 +596,54 @@ fn play_block(instr: &Instr, inner: &[Instr], depth: usize, recipes: &mut Recipe
         _ => {
             let mut block = read_on(film, instr);
             let mut held = Vec::new();
-            play(inner, depth, recipes, film, &mut held);
+            let directed = instr.verb() == Some("fight") && instr.words().first().is_some_and(|word| word == "directed");
+            for line in inner.iter().filter(|line| line.shape != Shape::Blank) {
+                match directed.then(|| own_move(line, depth, recipes, film)).flatten() {
+                    Some(made) => held.push(made),
+                    None => play_line(line, depth, recipes, film, &mut held),
+                }
+            }
             block.inner = Some(held);
             out.push(block);
         }
     }
+}
+
+/// The longest name of a move a directed fight's turn can give in words
+/// (`Egg Grenade Toss`).
+const OWN_MOVE_WORDS: usize = 3;
+
+/// A turn of a directed fight whose move is a recipe, not one of the game's
+/// (`piplup Grenade zubat -40`, the recipe `grenade_move who target`): its line
+/// kept for the fight, the move written `own:Grenade`, the recipe played
+/// for who and its first target (or who alone) held in it, to be shown in
+/// place of the move.
+fn own_move(line: &Instr, depth: usize, recipes: &mut Recipes, film: &mut Film) -> Option<Instr> {
+    let Shape::Word { verb: who, words, .. } = &line.shape else {
+        return None;
+    };
+    film.actor(who)?;
+    let recipe_of = |size: usize| plain(&format!("{}_move", words[..size].join("_")));
+    let size = (1..=OWN_MOVE_WORDS.min(words.len())).rev().find(|size| {
+        recipes.get(&recipe_of(*size)).is_some_and(|known| known.iter().any(Recipe::said_of_someone))
+            && !film.tables.moves.contains_key(&plain(&words[..*size].concat()))
+    })?;
+    let name = recipe_of(size);
+    let target = words.get(size).filter(|word| film.actor(word).is_some());
+    let mut called = vec![who.clone()];
+    called.extend(target.cloned());
+    let known = recipes.get(&name).cloned().unwrap_or_default();
+    let fits = |film: &mut Film, said: &[String]| known.iter().any(|recipe| given(film, recipe, said).is_ok());
+    if !fits(film, &called) {
+        called.truncate(1);
+    }
+    let call = Instr { span: None, ..Instr::word(line.number, &name, &called, true) };
+    let mut shown = Vec::new();
+    play_word(&call, &name, &called, true, depth + 1, recipes, film, &mut shown);
+    let mut turn = vec![format!("own:{}", words[..size].join("_"))];
+    turn.extend(words[size..].iter().cloned());
+    let shape = Shape::Word { verb: who.clone(), words: turn, wait: true };
+    Some(Instr { shape, inner: Some(shown), ..line.clone() })
 }
 
 /// `uses fishing`: the recipes of a file; `include intro`: all its lines,
