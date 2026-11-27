@@ -405,6 +405,84 @@ def edit_unionall(rom, config, edit):
     rom.setFileByName(path, compile_script(config, edit(source), 'unionall.exps'))
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+# What the export writes from the mega patch's SkyTemple patches, and what
+# else of ours a SkyTemple ROM never has (ChangePortraitMidText's `[FACE:n]`,
+# BoldText's `[BS]...[BR]`; the special processes 64-67, GroundSpriteRoom).
+TICKABLE = {'ChangePortraitMidText': 'a face changing within a line ([FACE:n]), not a box for each face',
+            'BoldText': 'bold words ([BS]...[BR])'}
+OURS_ONLY = {'set-portrait-monster': 'the face of one left out of a scene, beside his lines',
+             'set_textbox_transparency': 'a see-through box for a bubble',
+             'dynamic_actor': '`transform into`',
+             'GroundSpriteRoom': 'about 226 KB more for a scene\'s sprites (Sky\'s own 704 KB counted)'}
+
+
+def rom_patches(rom, config):
+    """The SkyTemple patches of the mega patch's list that the ROM has
+    (Patcher.is_applied); those of other kinds can't be seen in a ROM: not had."""
+    import tomllib
+    from skytemple_files.patch.patches import Patcher
+    with open(os.path.join(HERE, 'patches.toml'), 'rb') as file:
+        listed = tomllib.load(file)['patch']
+    patcher = Patcher(rom, config)
+    had = []
+    for one in listed:
+        if one.get('kind') != 'skytemple':
+            continue
+        with contextlib.suppress(Exception):
+            if patcher.is_applied(one['name']):
+                had.append(one['name'])
+    return had, patcher
+
+
+def export_for(rom, config, film_path, rom_path):
+    """The film exported for this ROM (`scene_player export-ds`, only the
+    patches it has, `DW_SKYTEMPLE`: no title card, no GroundSpriteRoom); an
+    export given checked to be one. Tells what SkyTemple's patches would
+    give back. The export's path."""
+    import subprocess
+    had, patcher = rom_patches(rom, config)
+    choice = 'only:' + ','.join(had)
+    print('  the ROM has: ' + (', '.join(had) or "none of the mega patch's"))
+    for name, gives in TICKABLE.items():
+        if name not in had:
+            with contextlib.suppress(Exception):
+                category = patcher.get(name).category.name_localized
+                print(f'  lost: {gives}; tick {name} in SkyTemple (Patches > ASM > {category}) and run this again for it')
+    for name, gives in OURS_ONLY.items():
+        print(f'  lost: {gives} ({name}: ours, not in SkyTemple)')
+    if film_path.endswith('.exps'):
+        with open(film_path, encoding='utf-8') as file:
+            lines = [line.split() for line in file if line.startswith('// ds-export ')]
+        made_for = next((words[3].split(',') for words in lines if words[2] == 'patches'), None)
+        hack = any(words[2:3] == ['skytemple'] for words in lines)
+        needs = [name for name in (made_for or []) if name != '-' and name not in had]
+        if made_for is None or not hack or needs:
+            why = f'it needs {", ".join(needs)}' if needs else 'it was not exported for a SkyTemple hack'
+            raise SystemExit(f'{film_path}: {why}. Give the film itself (patch_rom.py exports it for this ROM), '
+                             f'or export it so: DW_SKYTEMPLE=1 DW_PATCHES="{choice}" scene_player export-ds <film> --out {film_path}')
+        return film_path
+    import ground_sizes
+    if not os.path.isfile(ground_sizes.table_path()):
+        subprocess.run([sys.executable, os.path.join(HERE, 'ground_sizes.py'), rom_path], check=True)
+    program = os.path.join(ROOT, 'target', 'debug', 'scene_player' + ('.exe' if os.name == 'nt' else ''))
+    if not os.path.isfile(program):
+        raise SystemExit(f'{program}: not built (cargo build -p scene_player)')
+    stem = os.path.splitext(os.path.basename(film_path))[0]
+    out = os.path.join(ROOT, 'target', 'ds', f'{stem}.skytemple.exps')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    environment = dict(os.environ, DW_SKYTEMPLE='1', DW_PATCHES=choice)
+    done = subprocess.run([program, 'export-ds', os.path.abspath(film_path), '--out', out], cwd=ROOT, env=environment,
+                          capture_output=True, text=True, encoding='utf-8', errors='replace')
+    for line in (done.stdout + done.stderr).splitlines():
+        if line.strip():
+            print(f'  {line}')
+    if done.returncode != 0:
+        raise SystemExit('the export failed')
+    return out
+
+
 def skytemple_open(rom_path):
     """Why the ROM may be open in SkyTemple now (None: it seems closed).
     SkyTemple reads the ROM into memory and holds no lock on it: what can
@@ -555,6 +633,9 @@ def main():
     rom = NintendoDSRom(original)
     config = get_ppmdu_config_for_rom(rom)
     region = original[0xF:0x10].decode('ascii')
+    if skytemple:
+        # (Only what this ROM's patches support: SkyTemple hacks don't have our mega patch.)
+        film_path = export_for(rom, config, film_path, rom_path)
     if film_path == '-':
         scenes = []
         if not dungeon_json:

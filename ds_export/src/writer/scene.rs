@@ -384,6 +384,12 @@ impl Writer<'_> {
     pub(crate) fn finish(&mut self, film: &str) -> String {
         let mut out = String::new();
         let _ = writeln!(out, "// The film “{film}”, exported by `scene_player export-ds` for tools/ds/patch_rom.py.");
+        // (What it was exported for: patch_rom.py --skytemple checks it against the ROM's patches.)
+        let _ = writeln!(out, "// ds-export patches {}", if self.patches.applied().is_empty() { "-".to_string() } else { self.patches.applied().join(",") });
+        if self.patches.hack {
+            out.push_str("// ds-export skytemple
+");
+        }
         let last = self.block();
         out.push_str(&self.item_lines_for_patch().0);
         for block in self.blocks.iter().chain([&last]) {
@@ -832,8 +838,9 @@ impl Writer<'_> {
             let _ = writeln!(out, "// ds-export performer {SHOT} type {SHOT} x {} y {}", tiles(middle.0), tiles(middle.1));
         }
         let _ = writeln!(out, "def 0 {{");
-        // The title, as Sky shows its story's: alone on black, before the first scene.
-        if let Some(title) = self.title.as_ref().filter(|_| !self.titled) {
+        // The title, as Sky shows its story's: alone on black, before the first
+        // scene (not in someone's hack: their event frames the scene).
+        if let Some(title) = self.title.as_ref().filter(|_| !self.titled && !self.patches.hack) {
             self.titled = true;
             out.push_str("    sound_Stop();\n");
             let _ = writeln!(out, "    back_SetTitleBanner(56, \"{}\");", quoted(title));

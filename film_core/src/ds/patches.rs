@@ -4,7 +4,10 @@
 //! `only:A,B`; what they need with them), and the ids its special processes
 //! get (`ProcessSpecial(id, a, b)`: 64 on, in the list's order). An export
 //! for sharing (`DW_SHARE=1`, as `megapatch.py --share` makes the
-//! shareable patch) has only those with a stated licence.
+//! shareable patch) has only those with a stated licence. An export for
+//! someone's SkyTemple hack (`DW_SKYTEMPLE=1`, as `patch_rom.py
+//! --skytemple` exports with `only:` the patches that ROM has) never has
+//! GroundSpriteRoom (ours, never in such a ROM) nor the film's title card.
 
 /// The repository's list of patches.
 pub const PATCHES: &str = include_str!("../../../tools/ds/patches.toml");
@@ -18,6 +21,11 @@ pub const BOLD: &str = "BoldText";
 pub const PORTRAIT_ALONE: &str = "set-portrait-monster";
 pub const SEE_THROUGH: &str = "set_textbox_transparency";
 pub const DYNAMIC_ACTOR: &str = "dynamic_actor";
+
+/// Whether the export is for someone's SkyTemple hack (`DW_SKYTEMPLE` set).
+pub fn for_skytemple() -> bool {
+    std::env::var("DW_SKYTEMPLE").is_ok_and(|value| !value.is_empty() && value != "0")
+}
 
 /// One patch of the list, as far as choosing it goes.
 struct Entry {
@@ -36,6 +44,9 @@ pub struct Patches {
     processes: Vec<(String, u16)>,
     /// The patches left out because the base is for sharing.
     unshared: Vec<String>,
+    /// For someone's SkyTemple hack: the scene is played from their event
+    /// (no title card), in a ROM without our c-of-time hook.
+    pub hack: bool,
 }
 
 fn find<'a>(all: &'a [Entry], name: &str) -> Option<&'a Entry> {
@@ -114,14 +125,27 @@ impl Patches {
             order.retain(|name| shareable(name));
         }
         let processes = order.iter().filter(|name| by_name(name).is_some_and(|entry| entry.kind == "sp")).cloned().zip(FIRST_PROCESS..).collect();
-        Patches { applied: order, processes, unshared }
+        Patches { applied: order, processes, unshared, hack: false }
+    }
+
+    /// For someone's SkyTemple hack: GroundSpriteRoom off whatever the choice.
+    pub fn for_hack(mut self) -> Patches {
+        self.applied.retain(|name| name != super::room::HOOK);
+        self.hack = true;
+        self
+    }
+
+    /// The patches, in the order they are applied.
+    pub fn applied(&self) -> &[String] {
+        &self.applied
     }
 
     /// The export's base now: the repository's list, `DW_PATCHES`, and
     /// `DW_SHARE` (set: for sharing).
     pub fn current() -> Patches {
         let share = std::env::var("DW_SHARE").is_ok_and(|value| !value.is_empty() && value != "0");
-        Patches::read(PATCHES, &std::env::var("DW_PATCHES").unwrap_or_default(), share)
+        let patches = Patches::read(PATCHES, &std::env::var("DW_PATCHES").unwrap_or_default(), share);
+        if for_skytemple() { patches.for_hack() } else { patches }
     }
 
     /// Whether the base has that patch.
@@ -174,5 +198,12 @@ mod tests {
         assert_eq!([PORTRAIT_ALONE, "set_text_SE", SEE_THROUGH, DYNAMIC_ACTOR].map(|name| patches.process(name)), [Some(64), Some(65), Some(66), Some(67)]);
         assert!(patches.has(FACE_MID_TEXT) && patches.has(BOLD) && patches.has("GroundSpriteRoom"));
         assert!(Patches::none().process(PORTRAIT_ALONE).is_none());
+    }
+
+    #[test]
+    fn a_hack_s_export_never_has_the_hook() {
+        let hack = Patches::read(PATCHES, "only:ActorAndLevelLoader,ChangePortraitMidText,GroundSpriteRoom", false).for_hack();
+        assert!(hack.hack && hack.has(FACE_MID_TEXT) && !hack.has(super::super::room::HOOK) && !hack.has(BOLD));
+        assert!(hack.process(SEE_THROUGH).is_none());
     }
 }
