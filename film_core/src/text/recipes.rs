@@ -516,6 +516,13 @@ fn play_line(instr: &Instr, depth: usize, recipes: &mut Recipes, film: &mut Film
         play_block(instr, inner, depth, recipes, film, out);
         return;
     }
+    // (`floe = prinplup`: known as someone from here on, for the recipes
+    // that ask for someone, `floe shoulder bazooka`; the scenes give it again.)
+    if let Shape::Naming { name, species } = &instr.shape
+        && let Some(code) = film.actor(species)
+    {
+        film.give_name(plain(name), code);
+    }
     let Shape::Word { verb, words, wait } = &instr.shape else {
         out.push(read_on(film, instr));
         return;

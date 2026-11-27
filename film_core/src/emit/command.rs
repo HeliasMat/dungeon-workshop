@@ -104,7 +104,10 @@ impl Film {
                 .then(|| {
                     (1..=3).rev().filter(|long| at + long <= words.len()).find_map(|long| {
                         let key = plain(&words[at..at + long].concat());
-                        self.things.stuff.iter().rfind(|stuff| stuff.key == key).map(|stuff| (stuff.code.clone(), long))
+                        // (By its own word first: `grenade2`, the second one.)
+                        let stuff =
+                            self.things.stuff.iter().rfind(|stuff| stuff.word == key).or_else(|| self.things.stuff.iter().rfind(|stuff| stuff.key == key));
+                        stuff.map(|stuff| (stuff.code.clone(), long))
                     })
                 })
                 .flatten();

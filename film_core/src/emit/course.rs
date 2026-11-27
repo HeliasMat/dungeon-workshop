@@ -82,6 +82,8 @@ impl Film {
         };
         // (Mega evolved: his mega form's portrait, his own name.)
         let shown = shown.or_else(|| self.staging.megas.contains(speaker).then(|| format!("{{name:{code}}}")));
+        // (A name the film gives, `floe = prinplup`: shown as his own.)
+        let shown = shown.or_else(|| self.nicknames.contains(speaker).then(|| self.called(speaker)));
         let face = face.parse::<u16>().ok().or_else(|| POKEMON.face(face));
         let text = self.names_in(text).replace("\\n", "\n");
         self.beat(say(engine::speaker(Some(&code)), face, text, shown, Some(frames as f32)));

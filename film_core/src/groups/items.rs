@@ -220,14 +220,17 @@ fn thrown(film: &mut Film, line: &Line) {
     };
     let code = in_hands(film, &who, &thing);
     set_owner(film, &code, None);
-    film.face(&who, &target);
-    hold(film, &code, None, true);
     let shot = line.args.has("straight");
     let (height, frames) = if shot { (SHOT_HEIGHT, SHOT) } else { (FLIGHT_HEIGHT, FLIGHT) };
-    // (`throw Apple at left_of piplup`: at a place, where it lands and stays.)
-    if film.other(&target).is_none() && line.args.has("at") {
+    // (`throw Apple at left_of piplup`, `at 320 200`: at a place, where it
+    // lands and stays; he turns to it first.)
+    let pixels = line.args.words("target").len() == 2 && line.args.words("target").iter().all(|word| word.parse::<f32>().is_ok());
+    if (pixels || film.other(&target).is_none()) && line.args.has("at") {
         let (_, spot) = ending_point(film, line.args.words("target"));
         if let Some(spot) = spot {
+            let towards = found(film, "-", spot.clone(), &["exact"]);
+            film.on_at(&who, towards, emit::look_at_point);
+            hold(film, &code, None, true);
             let to = found(film, &who, spot, &[]);
             film.on_at(&code, to, |thing, at| emit::hop_point(thing, at, height as f32 * 1.5, frames as f32 * 1.4));
             film.wait(i64::from(frames) * 3 / 2);
@@ -235,6 +238,8 @@ fn thrown(film: &mut Film, line: &Line) {
         }
         return;
     }
+    film.face(&who, &target);
+    hold(film, &code, None, true);
     match film.other(&target) {
         // (A shot leaves at the height of the hands and keeps it: let go,
         // lifted back there, then off.)

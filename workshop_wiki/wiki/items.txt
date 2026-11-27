@@ -71,3 +71,34 @@ pikachu fire at meowth miss
 meowth (surprised): Missed me!
 pikachu fire at 420 170
 meowth (shouting): Stop that!
+
+== arm
+> Someone takes a grenade in their hands and pulls the pin: a click, a little start.
+scene: beach squirtle meowth
+squirtle put left
+meowth put right
+squirtle arm grenade
+meowth (worried): Is that... a pin?
+
+== lob
+> Someone lobs a grenade in a high arc to a point of the place: it lands with a click, rolls on a little, beeps twice blinking red and blows up (a fireball, a short flash, a soft shake, grey smoke). With &, several fly at once: grenade2, grenade3...
+scene: beach squirtle geodude meowth
+squirtle put left
+geodude put right
+meowth put 300 150
+squirtle arm grenade
+geodude arm grenade2
+squirtle lob grenade at 320 200 &
+geodude lob grenade2 at 260 210
+meowth (shouting): Not on the beach!
+
+== go_off
+> A grenade goes off where it is, in someone's hands too: two beeps blinking red, then the blast.
+scene: beach pikachu meowth
+pikachu put left
+meowth put right
+pikachu arm grenade
+meowth (worried): It's beeping.
+go_off grenade
+pikachu colour 110 110 110 0
+pikachu (dizzy): ...Oops.

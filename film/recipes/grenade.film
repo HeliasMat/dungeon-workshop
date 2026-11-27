@@ -1,0 +1,39 @@
+# The recipes of the grenade: the pin pulled (`piplup arm grenade`), the
+# grenade lobbed in a high arc to a point of the place, where it rolls on a
+# little, beeps and blows up (`piplup lob grenade at 320 200`), or one that
+# goes off where it is, in someone's hands too (`grenade go_off`). The
+# grenade is `grenade` (a picture of `library/images/`); `grenade2`,
+# `grenade3`... are more of them, for a volley. The blast is the bazooka's:
+# the game's Egg Bomb fireball, `_bang` (a short flash, a soft shake), then
+# Mud Bomb's grey smoke. Crisp pixels: no engine smoke.
+
+# He pulls the pin: the grenade in his hands, a click, a little start.
+define arm who:pokemon what:thing
+  who hold what
+  sound click
+  who jump 3 6f &
+  wait 12f
+end
+
+# He lobs it in a high arc to a point of the place: it lands with a click, rolls on a little the way it flew, beeps twice blinking red, and blows up there.
+define lob who:pokemon what:thing at x:number y:number
+  who throw what at {x} {y}
+  what go {x + 9 * (x - who.x) / max(abs(x - who.x), 1)} {y + 2} 10f 1
+  go_off what
+end
+
+# It goes off where it is: two beeps, blinking red, then the blast.
+define go_off what:thing
+  repeat 2
+    prop what flash red flash_amount 1
+    sound click
+    wait 5f
+    prop what flash none
+    wait 5f
+  end
+  effect Egg Bomb at {what.x} {what.y} &
+  _bang
+  wait 10f
+  effect Mud Bomb at {what.x} {what.y} &
+  gone what
+end

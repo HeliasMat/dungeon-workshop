@@ -59,7 +59,14 @@ pub fn thing_out(film: &mut Film, thing: &Thing) -> String {
     // (Its own name again once the one that had it is gone: a rocket shot,
     // then another, both `rocket`.)
     let taken = |word: &str| film.things.stuff.iter().any(|stuff| stuff.word == word);
-    let word = if copy > 0 && taken(&thing.key) { format!("{}{}", thing.key, copy + 1) } else { thing.key.clone() };
+    // (Said by a word of its own, `grenade2`, it is called so while it is free.)
+    let word = if thing.said != thing.key && !taken(&thing.said) {
+        thing.said.clone()
+    } else if copy > 0 && taken(&thing.key) {
+        format!("{}{}", thing.key, copy + 1)
+    } else {
+        thing.key.clone()
+    };
     film.thing_words.insert(word.clone());
     film.give_name(word.clone(), code.clone());
     film.things.stuff.push(Stuff { key: thing.key.clone(), word, code: code.clone(), owner: None, takeable: !matches!(thing.kind, Kind::Prop(_)) });

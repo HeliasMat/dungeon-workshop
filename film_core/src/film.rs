@@ -178,6 +178,9 @@ pub struct Film {
     /// The 60ths of a second of each picture of a file of ours, if the film says.
     pub rhythms: BTreeMap<String, Vec<u32>>,
     pub thing_words: HashSet<String>,
+    /// The names the film gives (`floe = prinplup`), of letters only: shown
+    /// in the box as their own (`Floe`), not as the species.
+    pub nicknames: HashSet<String>,
     /// The paths of the film's own (`route`), by name: their points and
     /// the way they go along them.
     pub paths: BTreeMap<String, (Vec<glam::Vec2>, engine::PathShape)>,
@@ -270,6 +273,7 @@ impl Film {
             pictures: Vec::new(),
             rhythms: BTreeMap::new(),
             thing_words: HashSet::new(),
+            nicknames: HashSet::new(),
             paths: BTreeMap::new(),
             acting: true,
             collisions: false,

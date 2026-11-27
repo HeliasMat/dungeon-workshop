@@ -94,7 +94,12 @@ pub fn read(text: &str, film: &mut Film) -> Vec<SceneOf> {
             // (`title The Big Swim`, as `title: The Big Swim`.)
             _ if scenes.is_empty() && instr.verb() == Some("title") && !instr.words().is_empty() => film.title = instr.words().join(" "),
             Shape::Naming { name, species } if scenes.is_empty() => match film.actor(species) {
-                Some(code) => film.give_name(plain(name), code),
+                Some(code) => {
+                    if name.chars().all(|letter| letter.is_alphabetic()) {
+                        film.nicknames.insert(plain(name));
+                    }
+                    film.give_name(plain(name), code);
+                }
                 None => film.unknown_someone(number, species),
             },
             Shape::Opens { place, listed } => {

@@ -11,6 +11,8 @@ pub struct Thing {
     pub key: String,
     pub kind: Kind,
     pub name: String,
+    /// The word the film said it by: `grenade2` for a second grenade.
+    pub said: String,
 }
 
 /// A thing by its words, if the game or the film has it.
@@ -20,7 +22,7 @@ pub fn known_thing(film: &Film, words: &[String]) -> Option<Thing> {
     [name.as_str(), bare]
         .into_iter()
         .filter(|key| !key.is_empty())
-        .find_map(|key| kind_of(film, key).map(|(kind, shown)| Thing { key: key.to_string(), kind, name: shown }))
+        .find_map(|key| kind_of(film, key).map(|(kind, shown)| Thing { key: key.to_string(), kind, name: shown, said: name.clone() }))
 }
 
 /// A thing by one word.
