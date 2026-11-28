@@ -357,21 +357,16 @@ impl Sim {
             let now = shown.picture(way_of(actor.direction)).and_then(|frame| frame.points);
             actor.body = now.map(|now| Body { now: now.map(point), standing: [0, 1, 2, 3].map(|at| point(facts.art.point(monster, at))) });
         }
-        // (How big the pixels that show are, of what is held and who holds
-        // it: what is big for its holder is held by its side.)
-        let holding: std::collections::HashSet<Who> =
-            self.stage.cast.iter().filter_map(|(what, actor)| actor.carrier().map(|by| [*what, by])).flatten().collect();
+        // (How big the pixels that show are: what is big for its holder is
+        // held by its side; a film reads the top of one.)
         for (who, shown) in &self.shown {
             let Some(actor) = self.stage.cast.get_mut(who) else {
                 continue;
             };
-            actor.drawn = match holding.contains(who) {
-                true => shown
-                    .picture(way_of(actor.direction))
-                    .and_then(super::draw::drawn_part)
-                    .map(|[left, top, right, bottom]| Vec2::new((right - left) as f32, (bottom - top) as f32)),
-                false => None,
-            };
+            actor.drawn = shown
+                .picture(way_of(actor.direction))
+                .and_then(super::draw::drawn_part)
+                .map(|[left, top, right, bottom]| Vec2::new((right - left) as f32, (bottom - top) as f32));
         }
         self.effects_pass(frames, facts);
     }
