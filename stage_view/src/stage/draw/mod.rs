@@ -89,8 +89,8 @@ struct Brush {
     large: Viewport,
     sway: Vec2,
     seconds: f32,
-    on_place: [u8; 4],
-    on_cast: [u8; 4],
+    on_place: shell::Shade,
+    on_cast: shell::Shade,
     look: Look,
 }
 
@@ -176,19 +176,18 @@ impl Play {
         let seconds = self.sim.clock / 60.0;
         let sway = Vec2::new((seconds * 2.1).sin(), (seconds * 1.3).cos() * 0.6) * self.sim.stage.light.wave * 4.0;
         let view = Viewport::of(self.sim.focus.map(|focus| focus + sway), self.sim.stage.view.zoom.now, place, screen);
-        // (The light's colour, more on the place than on the cast: who is in
-        // the dark can still be seen.)
+        // (The light, as a palette is changed by it, more on the place than on
+        // the cast: who is in the dark can still be seen. The place takes
+        // what the cast does not, then both the cast's.)
         const ON_CAST: f32 = 0.55;
         let [red, green, blue, much] = self.sim.stage.light.tint.now;
-        let much = (much / 255.0).clamp(0.0, 1.0);
-        let on_cast = much * ON_CAST;
-        let on_place = 1.0 - (1.0 - much) / (1.0 - on_cast);
-        let colour = |part: f32| [red as u8, green as u8, blue as u8, (part * 255.0) as u8];
+        let on_cast = shell::Shade::of_tint([red, green, blue, much * ON_CAST]);
+        let on_place = shell::Shade::of_tint([red, green, blue, much]).after(on_cast);
         // (Bubbles keep clear of the line on screen and of its portrait.)
         let below_box = clear.page && !self.sim.stage.words.box_top;
         let corner = clear.portrait.filter(|_| below_box).map(|x| ((x * TILE) as i32, ((x + 6) * TILE) as i32, BELOW + (11 * TILE) as i32));
         let look = Look { style: clear.bubbles, floor: below_box.then_some(BELOW + (17 * TILE) as i32), corner, ..Look::default() };
-        Brush { view, large: view.scaled(world.scale as f32), sway, seconds, on_place: colour(on_place), on_cast: colour(on_cast), look }
+        Brush { view, large: view.scaled(world.scale as f32), sway, seconds, on_place, on_cast, look }
     }
 
     fn draw_sheet(&self, sheet: Sheet, brush: &Brush, canvas: &mut Canvas, world: &mut Screen, art: &Art, ui: &UiArt) {
@@ -196,7 +195,7 @@ impl Play {
         match sheet {
             Sheet::Place => self.draw_place(world, brush, false),
             Sheet::PlaceUpper => self.draw_place(world, brush, true),
-            Sheet::PlaceLight => whole(world, brush.on_place),
+            Sheet::PlaceLight => world.shade(brush.on_place),
             Sheet::Bodies => self.draw_bodies(world, brush),
             // (Drawn by whoever has the words, at its rank.)
             Sheet::Box => {}
@@ -204,7 +203,7 @@ impl Play {
             Sheet::Shots => self.draw_shots(world, brush, art),
             Sheet::Statuses => self.draw_statuses(world, brush, art),
             Sheet::Effects => self.draw_effects(world, brush, art),
-            Sheet::CastLight => whole(world, brush.on_cast),
+            Sheet::CastLight => world.shade(brush.on_cast),
             Sheet::Large => self.draw_large(world),
             Sheet::Cutaway => self.draw_cutaway(world, brush.sway),
             Sheet::Banner => self.draw_banner(canvas, ui),

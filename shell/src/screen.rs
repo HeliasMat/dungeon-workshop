@@ -24,6 +24,59 @@ pub enum Laid {
 /// What `Laid::Light` takes for dark.
 const DARK: u32 = 40;
 
+/// A light as a palette's colours are changed by it, each colour mapped to
+/// another, crisp: each part of a colour so much of itself, and a little of
+/// its brightness moved to the light's own hue (dusk and night darker and
+/// bluer, a fire warmer); then kept to the console's 32 steps. No colour laid
+/// over: black stays black, nothing is veiled.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shade {
+    pub keep: [f32; 3],
+    /// How much of a colour's brightness each part takes on.
+    pub lift: [f32; 3],
+}
+
+impl Shade {
+    /// No change.
+    pub const NONE: Shade = Shade { keep: [1.0; 3], lift: [0.0; 3] };
+    /// How much of the brightness lost goes to the light's hue.
+    const HUE: f32 = 0.45;
+
+    /// The light of a tint (red, green, blue, how strong of 255): each part
+    /// kept as much as the tint has of it, the stronger the less, and the
+    /// tint's hue taken on in proportion to how bright a colour is.
+    pub fn of_tint([red, green, blue, much]: [f32; 4]) -> Shade {
+        let much = (much / 255.0).clamp(0.0, 1.0);
+        let parts = [red, green, blue].map(|part| (part / 255.0).clamp(0.0, 1.0));
+        Shade { keep: parts.map(|part| 1.0 - much * (1.0 - part)), lift: parts.map(|part| much * part * Shade::HUE) }
+    }
+
+    /// What is left to do after another is done: this one's keep over the
+    /// other's, the hue it has not taken on yet.
+    pub fn after(self, done: Shade) -> Shade {
+        Shade {
+            keep: [0, 1, 2].map(|at| (self.keep[at] / done.keep[at].max(0.001)).clamp(0.0, 1.0)),
+            lift: [0, 1, 2].map(|at| (self.lift[at] - done.lift[at]).max(0.0)),
+        }
+    }
+
+    pub fn is_none(self) -> bool {
+        self.keep.iter().all(|keep| *keep >= 0.999) && self.lift.iter().all(|lift| *lift <= 0.001)
+    }
+
+    /// A colour in this light: crisp, on the console's 32 steps a part.
+    pub fn of(self, colour: [u8; 3]) -> [u8; 3] {
+        if self.is_none() {
+            return colour;
+        }
+        let bright = (colour[0] as f32 * 3.0 + colour[1] as f32 * 6.0 + colour[2] as f32) / 10.0;
+        [0, 1, 2].map(|at| {
+            let part = (colour[at] as f32 * self.keep[at] + bright * self.lift[at]).round().clamp(0.0, 255.0) as u8;
+            (part & 0xF8) | (part >> 5)
+        })
+    }
+}
+
 /// A picture, so many times as wide and as high as the game's screen.
 pub struct Screen {
     pub scale: usize,
@@ -132,6 +185,17 @@ impl Screen {
     }
 
     /// All of it without its colours.
+    /// Every pixel's colour mapped through a light (see [`Shade`]): the
+    /// dark stays dark, nothing laid over it.
+    pub fn shade(&mut self, shade: Shade) {
+        if shade.is_none() {
+            return;
+        }
+        for [red, green, blue, _] in self.rgba.as_chunks_mut::<4>().0 {
+            [*red, *green, *blue] = shade.of([*red, *green, *blue]);
+        }
+    }
+
     pub fn grey(&mut self) {
         for [red, green, blue, _] in self.rgba.as_chunks_mut::<4>().0 {
             let light = ((*red as u32 * 3 + *green as u32 * 6 + *blue as u32) / 10) as u8;
@@ -360,7 +424,7 @@ impl Screen {
         close: f32,
         feet: f32,
         (left, top, right, bottom): (i32, i32, i32, i32),
-        [red, green, blue, tint]: [u8; 4],
+        shade: Shade,
     ) {
         let (left, right) = (left.max(0) as usize, right.clamp(0, self.wide as i32) as usize);
         let (top, bottom) = (top.max(0) as usize, bottom.clamp(0, self.high as i32) as usize);
@@ -390,7 +454,8 @@ impl Screen {
                     {
                         let pixel: &mut [u8; 4] = (&mut self.rgba[(y * self.wide + x) * 4..][..4]).try_into().expect("four parts");
                         blended(&mut *pixel, [r, g, b], alpha as u32);
-                        blended(pixel, [red, green, blue], tint as u32);
+                        let [red, green, blue] = shade.of([pixel[0], pixel[1], pixel[2]]);
+                        (pixel[0], pixel[1], pixel[2]) = (red, green, blue);
                     }
                 }
             }
@@ -406,6 +471,22 @@ impl Screen {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Night maps each colour to a darker, bluer one, on the console's steps:
+    /// black stays black (no veil), and the cast's light then the place's
+    /// come to the whole one.
+    #[test]
+    fn a_light_maps_colours_without_a_veil() {
+        let night = Shade::of_tint([20.0, 30.0, 90.0, 120.0]);
+        assert_eq!(night.of([0, 0, 0]), [0, 0, 0]);
+        let [red, green, blue] = night.of([240, 240, 240]);
+        assert!(red < 200 && blue > red && blue > green, "{red} {green} {blue}");
+        assert!([red, green, blue].iter().all(|part| part & 0x07 == part >> 5), "on 32 steps");
+        assert_eq!(Shade::NONE.of([13, 200, 77]), [13, 200, 77]);
+        let cast = Shade::of_tint([20.0, 30.0, 90.0, 60.0]);
+        let place = night.after(cast);
+        assert!(place.keep.iter().zip(night.keep).all(|(place, whole)| *place >= whole));
+    }
 
     #[test]
     fn a_colour_laid_over_is_mixed_as_its_alpha_says() {
