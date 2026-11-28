@@ -168,6 +168,15 @@ impl Film {
     /// Those the scene names, then anyone who acts in it, but who a line puts
     /// there itself; and those a line puts there.
     fn cast_of(&mut self, scene: &SceneOf, setting: usize) -> (Vec<String>, Vec<String>) {
+        // (A name given in the scene, `hero = pikachu`: known from its start,
+        // the same one as who it names.)
+        for item in &scene.lines {
+            if let Shape::Naming { name, species } = &item.shape
+                && let Some(code) = self.actor(species)
+            {
+                self.give_name(plain(name), code);
+            }
+        }
         let mut listed: Vec<String> = scene.listed.iter().filter(|word| self.actor(word).is_some()).map(|word| plain(word)).collect();
         // (`residents`: who lives there, each on its own place; see `residents_put`.)
         if scene.listed.iter().any(|word| plain(word) == "residents") {
@@ -178,9 +187,13 @@ impl Film {
             }
         }
         let mut cast = listed.clone();
+        let mut codes: Vec<Option<String>> = cast.iter().map(|who| self.actor(who)).collect();
         for who in who_acts(self, &scene.lines) {
-            if !cast.contains(&who) {
+            // (One by another name, `hero`: the same one.)
+            let code = self.actor(&who);
+            if !cast.contains(&who) && (code.is_none() || !codes.contains(&code)) {
                 cast.push(who);
+                codes.push(code);
             }
         }
         // (Who is painted in some ways only keeps facing them by itself.)

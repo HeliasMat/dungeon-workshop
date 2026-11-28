@@ -42,6 +42,14 @@ pub fn command(film: &mut Film, item: &Instr) {
 type Fitting = Vec<(&'static str, crate::grammar::Bound)>;
 
 fn command_here(film: &mut Film, item: &Instr) {
+    // (A name given someone in a scene or a recipe, `hero = pikachu`.)
+    if let Shape::Naming { name, species } = &item.shape {
+        match film.actor(species) {
+            Some(code) => film.give_name(crate::words::plain(name), code),
+            None => film.unknown_someone(item.number, species),
+        }
+        return;
+    }
     // (A beat the language made itself, typed: a test, a number, a loop, a wait.)
     if let Shape::Beat(beat) = &item.shape {
         film.language_beat(beat.clone());

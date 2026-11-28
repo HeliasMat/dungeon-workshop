@@ -23,7 +23,7 @@ impl Film {
     /// a Pokémon's, or one with a number for another of its kind.
     pub fn actor(&mut self, word: &str) -> Option<String> {
         let key = plain(word);
-        if !key.bytes().any(|letter| letter.is_ascii_lowercase()) {
+        if !key.chars().any(char::is_alphabetic) {
             return None;
         }
         if let Some(code) = self.actors.get(&key) {

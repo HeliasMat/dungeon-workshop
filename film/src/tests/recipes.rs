@@ -91,3 +91,13 @@ fn the_aim_locks_on_the_body_as_it_is() {
     let wrong: Vec<String> = notes(&played).into_iter().filter(|note| !note.contains("remark")).collect();
     assert!(wrong.is_empty(), "{wrong:?}");
 }
+
+/// A name given someone anywhere, in a scene or in a recipe, is taken by
+/// the words and the recipes that ask for someone.
+#[test]
+fn a_name_given_anywhere_stands_for_someone() {
+    use crate::tests::{clean, starts};
+    let lines = clean("define cheer who:pokemon\n  buddy = who\n  buddy jump\nend\nscene: beach pikachu\nhero = pikachu\nhero jump\nhero cheer\nwait 1s\n");
+    assert_eq!(lines.iter().filter(|fields| starts(fields, &["jump"])).count(), 2, "{lines:?}");
+    crate::tests::told("scene: beach pikachu\nhero = nobodyknown\nhero jump\n", "nobodyknown");
+}

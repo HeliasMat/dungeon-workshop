@@ -81,10 +81,7 @@ impl Lower<'_> {
             Kind::Uses(name) => self.word(number, "uses", vec![name.text.clone()]),
             Kind::Includes(name) => self.word(number, "include", vec![name.text.clone()]),
             Kind::For(target) => self.word(number, "for", target.text.split_whitespace().map(str::to_string).collect()),
-            Kind::Naming { name, species } => {
-                let shape = Shape::Naming { name: name.text.clone(), species: species.text.clone() };
-                self.made(number, format!("{} = {}", name.text, species.text), shape);
-            }
+            Kind::Naming { name, species } => self.naming(number, &name.text, &species.text),
             // (`transition: wipe`: how the next scene opens.)
             Kind::Said(said) if said.who.text == "transition" && said.manners.is_empty() => {
                 self.made(number, format!("transition: {}", said.text), Shape::Transition(said.text.trim().to_string()));
@@ -140,9 +137,12 @@ impl Lower<'_> {
                     self.assign(&var, value, number);
                 }
             }
-            Kind::Set { name, value } => match self.variable(&name.text) {
-                Some(var) => self.assign(&var, value, number),
-                None => self.error(name.span, format!("“{}” has no value: “let {} = …” first", name.text, name.text)),
+            Kind::Set { name, value } => match (self.variable(&name.text), &value.kind) {
+                (Some(var), _) => self.assign(&var, value, number),
+                // (`buddy = who`, `hero = pikachu`, anywhere: a name given
+                // someone of the cast, not a number.)
+                (None, ExprKind::Name(species)) if self.variable(species).is_none() => self.naming(number, &name.text, species),
+                (None, _) => self.error(name.span, format!("“{}” has no value: “let {} = …” first", name.text, name.text)),
             },
             Kind::Return(value) => {
                 let Some(recipe) = self.recipe.as_ref().map(|recipe| recipe.name.clone()) else {
@@ -217,6 +217,14 @@ impl Lower<'_> {
     }
 
     /// Where a name's value is kept, if a line gave it one.
+    /// `hero = pikachu`, `buddy = who` in a recipe: a name given someone,
+    /// what the call gave put in.
+    fn naming(&mut self, number: usize, name: &str, species: &str) {
+        let species = self.given_word(species);
+        let shape = Shape::Naming { name: name.to_string(), species: species.clone() };
+        self.made(number, format!("{name} = {species}"), shape);
+    }
+
     pub(super) fn variable(&self, name: &str) -> Option<String> {
         self.scopes.iter().rev().find_map(|scope| scope.get(name).cloned())
     }
