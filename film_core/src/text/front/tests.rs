@@ -113,12 +113,7 @@ fn on_stop_is_instant_events_are_known_bare_numbers_in_recipes_are_pixels() {
 
 #[test]
 fn what_needs_the_steps_after_is_told_not_played_yet() {
-    for (text, step) in [
-        ("meowth wander until meowth sees pikachu\n", "step 5"),
-        ("whenever meowth near pikachu 40px\n  log near\nend\n", "step 5"),
-        ("when meowth sees pikachu : log seen\n", "step 5"),
-        ("let n = meowth.hp\n", "step 4"),
-    ] {
+    for (text, step) in [("meowth wander until meowth says\n", "step 5"), ("let n = meowth.hp\n", "step 4")] {
         let read = read(&format!("{SCENE}{text}"));
         assert!(
             read.diagnostics.iter().any(|(_, told)| told.code == Some(crate::codes::NOT_YET) && told.message.contains(step)),
@@ -154,5 +149,23 @@ fn what_plays_today_is_written_for_the_engine() {
     assert!(made.iter().any(|line| line.starts_with(">if _task_away_done")), "{made:?}");
     assert_eq!(made.iter().filter(|line| line.starts_with("_race")).count(), 3, "{made:?}");
     let read = read(&format!("{SCENE}{race}jump meowth 10 1s & as hop\nstop hop\n"));
+    assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
+}
+
+#[test]
+fn events_are_watched_from_where_they_are_written() {
+    // (`when`: once, armed where it is written, its lines beside the film.)
+    let made = texts(&format!("{SCENE}when meowth sees pikachu within 80px\n  log seen\nend\n"));
+    assert!(made.iter().any(|line| line == ">watch 1 once sees meowth pikachu 80"), "{made:?}");
+    assert!(made.iter().any(|line| line == "_endless when1") && made.iter().any(|line| line == ">waituntil _ev1 > 0"), "{made:?}");
+    // (`whenever … as name`: endless, each time taken; the event read within.)
+    let made = texts(&format!("{SCENE}whenever meowth near pikachu 40px as close\n  log {{close.count}}\nend\n"));
+    assert!(made.iter().any(|line| line == ">watch 1 near meowth pikachu 40") && made.iter().any(|line| line == "_endless close"), "{made:?}");
+    assert!(made.iter().any(|line| line == ">set _ev1 0") && made.iter().any(|line| line == "log {_ev1_count}"), "{made:?}");
+    // (`until`, `or`, `any`, `wait until`: one watch each, its conditions all.)
+    let made = texts(&format!("{SCENE}let squad = [meowth, pikachu]\nmeowth wander until meowth hits pikachu or after 2s\nwait until any squad strikes\n"));
+    assert!(made.iter().any(|line| line == ">watch 1 hits meowth pikachu or after 120"), "{made:?}");
+    assert!(made.iter().any(|line| line == ">watch 2 strikes meowth or strikes pikachu"), "{made:?}");
+    let read = read(&format!("{SCENE}when meowth sees pikachu : log seen\nwhenever meowth near pikachu 40px\n  log near\nend\n"));
     assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
 }

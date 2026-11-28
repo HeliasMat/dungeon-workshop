@@ -71,6 +71,7 @@ fn hid(film: &mut Film, line: &Line) {
             film.remark(line.number, format!("{who} hide off: he is not hiding ({who} hide behind <what>)"));
         }
         film.on(&who, |one| emit::pose(one, engine::Pose::Idle));
+        film.on(&who, |one| hiding(one, false));
         film.wait_frames(10, line.wait);
         return;
     }
@@ -87,8 +88,14 @@ fn hid(film: &mut Film, line: &Line) {
     film.on(&who, emit::wait_for);
     film.on(&who, |one| emit::turn(one, Direction::Down));
     crouches(film, &who, line.number);
+    film.on(&who, |one| hiding(one, true));
     film.staging.hidden.insert(who);
     film.wait_frames(16, line.wait);
+}
+
+/// Whether he hides, for an event to know (`a sees b` sees no one hidden): `_hiding_<his number>`.
+fn hiding(one: engine::Who, hides: bool) -> engine::Beat {
+    emit::set(format!("_hiding_{}", one.number()), engine::Value::Number(f64::from(u8::from(hides))))
 }
 
 /// `a peek`: up from his hiding place, a look one way and the other, down again.

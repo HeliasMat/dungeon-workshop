@@ -1,0 +1,287 @@
+//! The events of the language's v3 (step 5): what a film waits for, tests
+//! or reacts to (`when`, `whenever`, `until`, a `race`'s branch), each a
+//! [`Watch`] the director keeps, by its number, from the line that arms it
+//! (`watch <n> …`) to the scene's end.
+//!
+//! How they are tested, the same every time the film plays:
+//!
+//! - **After the stage moved.** At the start of each frame, before any task
+//!   or the scene's course plays, every watch is tested on the stage as the
+//!   frame before left it, in the order of its number (the order the film
+//!   writes them in). What reacts then plays in that frame; nothing it does
+//!   is tested before the next one: an event set off in a frame is seen by
+//!   the others only in the next.
+//! - **On a change.** A watch happens when one of its conditions ([`Leaf`],
+//!   `e1 or e2`, `any g …`: each one of them) goes from false to true; armed,
+//!   each is read as it is then, so one already true waits to be false
+//!   first. `after 2s` counts from the arming.
+//! - **Only the pairs written.** `a sees b` tests a and b, never everyone
+//!   against everyone; its line of sight is short, a step every 4 pixels
+//!   on the place's 8-pixel grid.
+//!
+//! What happened is kept in the director's numbers: `_ev<n>` (those not
+//! yet taken by what waits for it), `_ev<n>_count`, `_ev<n>_who`,
+//! `_ev<n>_other` (their numbers), `_ev<n>_at_x`, `_ev<n>_at_y`,
+//! `_ev<n>_time` (the scene's frame).
+
+use glam::Vec2;
+
+use crate::stage::{BodyPart, Stage};
+use crate::who::Who;
+
+/// How wide a gaze is, the whole cone, in degrees; how far it goes.
+pub const GAZE: f32 = 90.0;
+pub const SIGHT: f32 = 120.0;
+/// Below this opacity one is not seen.
+const FAINT: f32 = 0.5;
+
+/// What happens, of one or two.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Leaf {
+    /// Their feet that near (pixels).
+    Near {
+        a: String,
+        b: String,
+        within: f32,
+    },
+    /// b in a's gaze, no wall between, not hidden (`could`: hidden or not).
+    Sees {
+        a: String,
+        b: String,
+        within: f32,
+        could: bool,
+    },
+    /// Their footprints and their heights overlap.
+    Hits {
+        a: String,
+        b: String,
+    },
+    /// Its animation on the step that strikes.
+    Strikes(String),
+    /// Gone from the stage (a grenade blown up).
+    GoesOff(String),
+    /// No life left.
+    Ko(String),
+    /// Standing, its way over; on its way.
+    Arrives(String),
+    Leaves(String),
+    /// So many frames from the arming.
+    After(f32),
+}
+
+/// What a leaf found: true or not, who and where.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Found {
+    pub holds: bool,
+    pub who: Option<Who>,
+    pub other: Option<Who>,
+    pub at: Option<Vec2>,
+}
+
+/// An event watched: its conditions (any of them), each as it was.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Watch {
+    pub leaves: Vec<Leaf>,
+    pub was: Vec<bool>,
+    /// Where each one's subject was last seen (a thing gone: where it went off).
+    pub last: Vec<Option<Vec2>>,
+    /// The scene's frame it was armed at.
+    pub armed: f32,
+    /// Waited for once (`when`): told if it never happens (`R-NEVER`).
+    pub once: bool,
+    /// The film's line that armed it.
+    pub line: i32,
+    pub count: u32,
+}
+
+impl Leaf {
+    /// The leaves written as the engine's words: `near a b 40`, `sees a b
+    /// 120 [could]`, `hits a b`, `strikes a`, `goes_off a`, `ko a`,
+    /// `arrives a`, `leaves a`, `after 30`.
+    pub fn read(words: &[String]) -> Option<Leaf> {
+        let word = |at: usize| words.get(at).cloned();
+        let number = |at: usize| words.get(at).and_then(|word| word.parse::<f32>().ok());
+        Some(match words.first()?.as_str() {
+            "near" => Leaf::Near { a: word(1)?, b: word(2)?, within: number(3)? },
+            "sees" => Leaf::Sees { a: word(1)?, b: word(2)?, within: number(3).unwrap_or(SIGHT), could: word(4).as_deref() == Some("could") },
+            "hits" => Leaf::Hits { a: word(1)?, b: word(2)? },
+            "strikes" => Leaf::Strikes(word(1)?),
+            "goes_off" => Leaf::GoesOff(word(1)?),
+            "ko" => Leaf::Ko(word(1)?),
+            "arrives" => Leaf::Arrives(word(1)?),
+            "leaves" => Leaf::Leaves(word(1)?),
+            "after" => Leaf::After(number(1)?),
+            _ => return None,
+        })
+    }
+
+    /// As the engine writes it.
+    #[cfg(test)]
+    pub fn words(&self) -> Vec<String> {
+        let owned = |words: &[&str]| words.iter().map(|word| word.to_string()).collect::<Vec<_>>();
+        match self {
+            Leaf::Near { a, b, within } => owned(&["near", a, b, &within.to_string()]),
+            Leaf::Sees { a, b, within, could } => {
+                let mut words = owned(&["sees", a, b, &within.to_string()]);
+                if *could {
+                    words.push("could".to_string());
+                }
+                words
+            }
+            Leaf::Hits { a, b } => owned(&["hits", a, b]),
+            Leaf::Strikes(a) => owned(&["strikes", a]),
+            Leaf::GoesOff(a) => owned(&["goes_off", a]),
+            Leaf::Ko(a) => owned(&["ko", a]),
+            Leaf::Arrives(a) => owned(&["arrives", a]),
+            Leaf::Leaves(a) => owned(&["leaves", a]),
+            Leaf::After(frames) => owned(&["after", &frames.to_string()]),
+        }
+    }
+
+    /// Whether it holds now: `who` names someone by his word (his code, a
+    /// number holding him), `hidden` whether someone hides (`hide`),
+    /// `since` the frames from the arming.
+    pub fn test(&self, stage: &Stage, who: &dyn Fn(&str) -> Option<Who>, hidden: &dyn Fn(Who) -> bool, since: f32) -> Found {
+        let feet = |one: Who| stage.cast.get(&one).map(|actor| actor.position);
+        let two = |a: &str, b: &str| Some((who(a)?, who(b)?));
+        let found = |holds: bool, a: Option<Who>, b: Option<Who>| Found { holds, who: a, other: b, at: a.and_then(feet) };
+        match self {
+            Leaf::Near { a, b, within } => match two(a, b) {
+                Some((a, b)) => found(feet(a).zip(feet(b)).is_some_and(|(p, q)| p.distance(q) <= *within), Some(a), Some(b)),
+                None => Found::default(),
+            },
+            Leaf::Sees { a, b, within, could } => match two(a, b) {
+                Some((a, b)) => found(stage.gaze(a, b, *within) && (*could || !hides(stage, b, hidden)), Some(a), Some(b)),
+                None => Found::default(),
+            },
+            Leaf::Hits { a, b } => match two(a, b) {
+                Some((a, b)) => found(stage.touch(a, b), Some(a), Some(b)),
+                None => Found::default(),
+            },
+            Leaf::Strikes(a) => {
+                let a = who(a);
+                let striking = a.and_then(|a| stage.cast.get(&a)?.showing).is_some_and(|showing| showing.mark == assets_hit_mark());
+                found(striking, a, None)
+            }
+            Leaf::GoesOff(a) => {
+                let a = who(a);
+                Found { holds: a.is_some_and(|a| !stage.cast.contains_key(&a)), who: a, other: None, at: None }
+            }
+            Leaf::Ko(a) => {
+                let a = who(a);
+                found(a.and_then(|a| stage.cast.get(&a)?.bar).is_some_and(|life| life <= 0.0), a, None)
+            }
+            Leaf::Arrives(a) | Leaf::Leaves(a) => {
+                let a = who(a);
+                let moving = a.and_then(|a| stage.read(a, "moving")) == Some(crate::props::Reading::Bool(true));
+                let on = a.is_some_and(|a| stage.cast.contains_key(&a));
+                found(on && moving == matches!(self, Leaf::Leaves(_)), a, None)
+            }
+            Leaf::After(frames) => Found { holds: since >= *frames, ..Found::default() },
+        }
+    }
+}
+
+/// The step that strikes, as a sprite marks it (`assets::tables::HIT_MARK`).
+const fn assets_hit_mark() -> u8 {
+    2
+}
+
+/// Whether one is hidden from sight: crouched behind something (`hide`),
+/// not shown, or faint.
+fn hides(stage: &Stage, one: Who, hidden: &dyn Fn(Who) -> bool) -> bool {
+    hidden(one) || stage.cast.get(&one).is_none_or(|actor| !actor.seen() || actor.looks.opacity < FAINT)
+}
+
+impl Stage {
+    /// Whether b is in a's gaze (a cone of [`GAZE`] round where a faces,
+    /// from a's head, so far), its head or its middle, with no wall between:
+    /// the place's grid (8 pixels) and the walls of a place one walks in,
+    /// a step every 4 pixels.
+    pub fn gaze(&self, a: Who, b: Who, within: f32) -> bool {
+        let (Some(watcher), Some(_)) = (self.cast.get(&a), self.cast.get(&b)) else { return false };
+        let eye = self.body_point(a, BodyPart::Head).unwrap_or(watcher.position);
+        let ahead = crate::stage::facing(watcher.direction).normalize_or_zero();
+        let half = (GAZE.to_radians() / 2.0).cos();
+        [BodyPart::Head, BodyPart::Middle].into_iter().filter_map(|part| self.body_point(b, part)).any(|seen| {
+            let gap = seen - eye;
+            gap.length() <= within && (gap.length() < 4.0 || gap.normalize().dot(ahead) >= half) && self.clear_between(eye, seen)
+        })
+    }
+
+    /// Whether nothing solid is on the straight line between two points.
+    pub fn clear_between(&self, from: Vec2, to: Vec2) -> bool {
+        let steps = ((to - from).length() / 4.0).ceil().max(1.0) as usize;
+        (1..steps).all(|step| {
+            let at = from + (to - from) * (step as f32 / steps as f32);
+            !self.place.ground.as_ref().is_some_and(|ground| ground.blocked(at, 0)) && !self.play.walls.iter().any(|wall| wall.holds(at, 0.0))
+        })
+    }
+
+    /// Whether two bodies touch: their footprints on the ground (a circle a
+    /// quarter of what shows of them wide, 8 to 20 pixels round), and their
+    /// heights over it.
+    pub fn touch(&self, a: Who, b: Who) -> bool {
+        let (Some(first), Some(second)) = (self.cast.get(&a), self.cast.get(&b)) else { return false };
+        let reach = |actor: &crate::stage::Actor| actor.drawn.map_or(8.0, |drawn| (drawn.x * actor.looks.scale / 4.0).clamp(8.0, 20.0));
+        let tall = |actor: &crate::stage::Actor| actor.drawn.map_or(16.0, |drawn| drawn.y * actor.looks.scale);
+        let ground = first.position.distance(second.position) <= reach(first) + reach(second);
+        let (low, high) = (first.shown_height(), second.shown_height());
+        ground && (low - high).abs() <= (tall(first) + tall(second)) / 2.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::base::Ground;
+
+    fn stage_of(ground: Option<Ground>) -> (Stage, Who, Who) {
+        let mut stage = Stage::default();
+        stage.place.ground = ground;
+        let (guard, agent) = (Who::Monster(198), Who::Monster(25));
+        // (The guard faces right, 3; the agent before him.)
+        stage.put(guard, Vec2::new(40.0, 80.0), 3);
+        stage.put(agent, Vec2::new(120.0, 80.0), 1);
+        (stage, guard, agent)
+    }
+
+    #[test]
+    fn one_sees_in_his_gaze_not_through_a_wall_nor_one_hidden() {
+        let (mut stage, guard, agent) = stage_of(None);
+        let named = |word: &str| Who::parse(word);
+        let nobody = |_: Who| false;
+        let sees = Leaf::Sees { a: guard.to_string(), b: agent.to_string(), within: SIGHT, could: false };
+        assert!(sees.test(&stage, &named, &nobody, 0.0).holds);
+        // (Turned away: out of his gaze.)
+        stage.cast.get_mut(&guard).expect("put").direction = 7;
+        assert!(!sees.test(&stage, &named, &nobody, 0.0).holds);
+        stage.cast.get_mut(&guard).expect("put").direction = 3;
+        // (Hidden: not seen; but he could see him.)
+        assert!(!sees.test(&stage, &named, &|one| one == agent, 0.0).holds);
+        let could = Leaf::Sees { a: guard.to_string(), b: agent.to_string(), within: SIGHT, could: true };
+        assert!(could.test(&stage, &named, &|one| one == agent, 0.0).holds);
+        // (A wall of the grid between them.)
+        let mut rows = vec![vec![false; 30]; 20];
+        for row in &mut rows {
+            row[10] = true;
+        }
+        let (stage, ..) = stage_of(Some(Ground::new(rows)));
+        assert!(!sees.test(&stage, &named, &nobody, 0.0).holds);
+    }
+
+    #[test]
+    fn near_and_hits_go_by_feet_and_heights() {
+        let (mut stage, guard, agent) = stage_of(None);
+        let named = |word: &str| Who::parse(word);
+        let near = Leaf::Near { a: guard.to_string(), b: agent.to_string(), within: 40.0 };
+        assert!(!near.test(&stage, &named, &|_| false, 0.0).holds);
+        stage.cast.get_mut(&agent).expect("put").position = Vec2::new(70.0, 80.0);
+        assert!(near.test(&stage, &named, &|_| false, 0.0).holds);
+        let hits = Leaf::Hits { a: guard.to_string(), b: agent.to_string() };
+        assert!(!hits.test(&stage, &named, &|_| false, 0.0).holds);
+        stage.cast.get_mut(&agent).expect("put").position = Vec2::new(50.0, 80.0);
+        assert!(hits.test(&stage, &named, &|_| false, 0.0).holds);
+        assert_eq!(Leaf::read(&near.words()), Some(near));
+    }
+}

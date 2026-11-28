@@ -626,7 +626,7 @@ when clock > 600: narrator: Time goes by.
 
 ### Time, values and events (the language v3, read today)
 
-The language's v3 is read and checked now; its time plays (the task machine, step 3) and its live values (step 4); what else of it plays waits for the steps of its making (5: the events, 6: the recipes run). A line that needs a step not made yet is told `E-NOT-YET`, with its step: it is never left to do nothing.
+The language's v3 is read and checked now; its time plays (the task machine, step 3), its live values (step 4) and its events (step 5); the recipes run wait for step 6. A line that needs a step not made yet is told `E-NOT-YET`, with its step: it is never left to do nothing.
 
 ```text
 do                                    # lines that count as one (plays today)
@@ -652,9 +652,10 @@ if escape.done                        # a task: .done (ended by itself), .stoppe
 end
 meowth chase pikachu within 3s        # a race against 3s
 murkrow wander until clock > 600      # until a test, an arrival (a arrives), a setting off, after 2s, e1 or e2
-murkrow wander until murkrow sees agent    # step 5
-when guard sees agent : guard emote exclaim      # an event: step 5
-whenever rocket hits meowth           # each time: step 5
+murkrow wander until murkrow sees agent    # until an event
+when guard sees agent : guard emote exclaim      # once
+wait until rocket near target 24px    # waits for an event
+whenever rocket hits meowth as hit    # each time; hit.who, hit.at, hit.count within
   meowth hurt back 10
 end
 on stop                               # played at once when the task it is in is stopped
@@ -674,7 +675,7 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 - **Tasks** (the task machine, `engine/src/script/`): every line beside the film is a task held by the one that started it, never outliving it: a block beside at its end waits for its own and stops those that never end (`every`); a new scene stops them all. Stopped, a task stops its own first, the most recent first; a walk stops where it is, a line said closes, what is short (a jump in the air, a fade, an exit) finishes, then its `on stop` plays. An actor has four channels, movement, gaze, body and speech: an order overtakes the one before on its channel only, and a line waiting for a move overtaken goes on; two tasks giving one channel of one actor in the same frame are remarked (`R-OVERTAKEN`). Each task draws its own chance, from the scene's and its name: one more task changes nothing of what the others draw.
 - **Values read on a name** (`a.head`, `a.head.x`, `a.velocity.y`, `meowth.weight`, `camera.zoom`, `place.width`): the registry below, each with where its value comes from and whether a line reads it yet. `a.head_x` is `a.head.x`, kept. Each is read anew each time the line plays (a name is a live reference; `let p = a.head` keeps a copy), by the engine's `get`, kept one way for each type: a number as it is, a point or a vector as two, words, someone as his number (none: no one), a list as its count and each of it. Points and vectors add, take away and multiply by a number (`p - q`, `p + v * 2`), and have `.x`, `.y`, `.length`, `.direction`, `.turned(a)`; `distance(p, q)` takes points or someone. Words and someone are compared with `=`; someone in a word's line (`n jump 10 1s`, `n` a team's nearest) plays it for whichever of those he may be he is (the team's, else the scene's cast). A team written (`[a, b]`) has `.count`, `.first`, `.random` (the scene's chance), `.nearest(p)`, `.farthest(p)`, `.centre`, and `where`, `sorted by`, `nearest` with `it`; `for each` goes through those picked as they are as it plays, and through a list the stage gives (`place.exits`, `a.riders`, `place.path(a, b)`). The sprite's frame (`a.frame`, `a.hit_frame`) is read where its pictures are (a check, a picture of the film), not in a rehearsal with none. Records and `new` wait for step 6.
 - **Typing**, before anything plays (and in the editors): a property no value of its type has (`E-PROP-UNKNOWN`, the nearest put in), a value of another type than the one wanted (`E-TYPE`: `walk to 3s`, “did you mean `in 3s`”, a point added to a point, a test that is a point), a recipe that lasts called inside a calculation (`E-TIME-IN-EXPR`: alone, `let n = volley(a)`, it is waited for), a line that lasts in `on stop` (`E-STOP-TIME`), an event not known (`E-EVENT`), `it` outside `where`, `sorted by`, `nearest` (`E-IT`); in a recipe, a bare number where a distance is wanted is taken as pixels (`R-UNIT`, its `px` put in).
-- **Events** a line can wait for, test or react to: `a arrives`, `a leaves`, `a near b 40px`, `a touches b`, `a hits b`, `a sees b [within 120px]`, `a could_see b`, `a strikes`, `a goes_off`, `a lands`, `a says`, `a said`, `music reaches 12s`, `after 2s`, `e1 or e2`, `any grenade goes_off`, a test.
+- **Events** a line can wait for, test or react to: `a arrives`, `a leaves`, `a near b 40px` (their feet; 16 px if not said), `a touches b` and `a hits b` (their footprints, a quarter of what shows of them wide, and their heights overlap), `a sees b [within 120px]` (b's head or middle in a's gaze, 90° round where a faces from a's head, no wall of the place's 8-pixel grid between, b not hidden by `hide` nor faint), `a could_see b` (hidden or not), `a strikes` (its animation on the step its sprite marks for the blow), `g goes_off` (gone from the stage: a grenade's blast over), `a is ko` (no life left), `after 2s`, `e1 or e2`, `any squad …` (any of a team), a test (`when`, `whenever`). `when e … end` plays once, `whenever e … end` each time (a task that never ends by itself, stopped at its block's end; set off again while its lines play, it plays once more, not once each). Each is watched from the line that writes it to the scene's end, tested at each frame's start on the stage as the frame before left it, in the order the film writes them; an event set off in a frame is seen by the others only in the next, and only the pairs written are tested. A condition already true when its line plays waits to be false first. A `when` whose event never happened in its scene, as it played, is remarked (`R-NEVER`). `a lands`, `a says`, `a said`, `music reaches 12s`, `t ends` wait for step 6.
 
 **What a film reads**, by the type of the value (`engine/src/props/`, the registry):
 
@@ -890,12 +891,12 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 
 | Property | Type | Source | Live | In a line | What it is |
 |---|---|---|---|---|---|
-| `happened` | bool | scene: the events tested each frame | yes | not yet (step 5) | whether it has happened |
-| `count` | number | scene: the events tested each frame | yes | not yet (step 5) | how many times it has happened |
-| `who` | pokemon? | scene: what made it happen | yes | not yet (step 5) | its subject |
-| `other` | pokemon? | scene: what made it happen | yes | not yet (step 5) | the other one in it |
-| `at` | point? | scene: what made it happen | yes | not yet (step 5) | where it happened |
-| `time` | duration? | scene: what made it happen | yes | not yet (step 5) | when it happened |
+| `happened` | bool | scene: the events tested each frame | yes | yes | whether it has happened |
+| `count` | number | scene: the events tested each frame | yes | yes | how many times it has happened |
+| `who` | pokemon? | scene: what made it happen | yes | yes | its subject |
+| `other` | pokemon? | scene: what made it happen | yes | yes | the other one in it |
+| `at` | point? | scene: what made it happen | yes | yes | where it happened |
+| `time` | duration? | scene: what made it happen | yes | yes | when it happened |
 
 **`point`**
 

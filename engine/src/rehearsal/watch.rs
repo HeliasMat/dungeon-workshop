@@ -107,6 +107,7 @@ pub struct Watch {
     /// The sounds of unknown length told so far; the channels overtaken.
     sounds_told: usize,
     overtaken_told: usize,
+    never_told: usize,
 }
 
 impl Watch {
@@ -137,6 +138,7 @@ impl Watch {
         self.notes_of(stage);
         self.sounds_unknown(director, line);
         self.overtaken(director);
+        self.never(director);
         self.line_shown(director, stage, centre, page, line);
         self.unpainted(director, stage, line);
         self.cut_by_the_edge(stage, centre, line);
@@ -159,6 +161,15 @@ impl Watch {
             self.tell(line, SeenKind::Sound, format!("sound {id}"), text);
         }
         self.sounds_told = unknown.len();
+    }
+
+    /// A `when` whose event never happened in its scene.
+    fn never(&mut self, director: &Director) {
+        for line in director.never_happened().iter().skip(self.never_told) {
+            let text = "its event never happened in its scene, as it played: its lines never played → is its event written as the scene goes (who, how near, which way he looks)?".to_string();
+            self.tell(*line, SeenKind::Never, format!("never {line}"), text);
+        }
+        self.never_told = director.never_happened().len();
     }
 
     /// Two courses ordering one channel of one actor in one frame.

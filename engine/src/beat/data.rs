@@ -85,6 +85,16 @@ pub enum DataBeat {
         prop: String,
         args: Vec<String>,
     },
+    /// An event watched from now on, by its number (`script::events`):
+    /// any of its conditions, each as the engine writes it (`near a b
+    /// 40`, `sees a b 120`…); `once`, waited for once (`when`).
+    Watch {
+        id: u32,
+        once: bool,
+        leaves: Vec<Vec<String>>,
+    },
+    /// An event watched no more.
+    Unwatch(u32),
     /// A number given 1 if the two are the same, else 0: words kept (a
     /// text, `movement`), someone (by his code, or a number holding him),
     /// a number, a word as written.
@@ -110,7 +120,7 @@ pub enum DataBeat {
 
 declare! {
     DataBeat;
-    hand: "calc", "get", "random", "same", "settext", "timer";
+    hand: "calc", "get", "random", "same", "settext", "timer", "unwatch", "watch";
     "set" => Set { var: Text, value: Value },
     "add" => Add { var: Text, value: Value = Value::parse("1") },
     "measure" => Measure { var: Text, a: Who, b: Who },
@@ -154,6 +164,12 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         "a value of the registry of what a film reads (film/FILMS.md, “What a film reads”) as it is now, kept by a name one way for each type: a number as it is, a point as `name_x` `name_y`, a text as words, someone as his number, a list as `name_count` and `name_1`…; read on someone, `camera`, `place`, `vector` (its two numbers given), or a list kept before (`count`, `first`, `item i`, `nearest x y`); given what the property takes (`front 20`, `ground_at x y`, `direction_to b`). A film reads them as `a.front(20px)`, `place.exits`, `v.length`…",
     ),
     Form::new("random", &["name:word n:number", "name:word a:word b:number"], "at random from 0 to n-1 / from a to b"),
+    Form::new(
+        "watch",
+        &["n:number rest..."],
+        "an event watched from now on, tested each frame after the stage moved, in the order of its number (`once`: waited for once): `near a b 40`, `sees a b 120 [could]`, `hits a b`, `strikes a`, `goes_off a`, `ko a`, `arrives a`, `leaves a`, `after 30` (frames), several with `or`; each time one goes from false to true, `_ev<n>` and `_ev<n>_count` count it, `_ev<n>_who`, `_ev<n>_other`, `_ev<n>_at_x`, `_ev<n>_at_y`, `_ev<n>_time` tell it. A film writes `when a sees b`, `whenever a hits b`, `until a near b 40px`",
+    ),
+    Form::new("unwatch", &["n:number"], "the event of that number watched no more"),
     Form::new("same", &["name:word first:word second:word"], "1 if the two are the same (words kept, someone, a number, a word), else 0"),
     Form::new(
         "sees",
@@ -180,6 +196,19 @@ pub(super) fn read(fields: &Fields) -> Option<DataBeat> {
             let (var, of, prop) = (words.get(1)?.clone(), words.get(2)?.clone(), words.get(3)?.clone());
             DataBeat::Get { var, of, prop, args: words[4..].to_vec() }
         }
+        // (`watch 3 once near a b 40 or sees b a 120`.)
+        "watch" => {
+            let words = fields.spelled();
+            let id = words.get(1)?.parse().ok()?;
+            let once = words.get(2).is_some_and(|word| word == "once");
+            let rest = &words[if once { 3 } else { 2 }..];
+            let leaves: Vec<Vec<String>> = rest.split(|word| word == "or").map(<[String]>::to_vec).collect();
+            if leaves.iter().any(|leaf| crate::script::events::Leaf::read(leaf).is_none()) {
+                return None;
+            }
+            DataBeat::Watch { id, once, leaves }
+        }
+        "unwatch" => DataBeat::Unwatch(fields.spelled().get(1)?.parse().ok()?),
         "same" => {
             let words = fields.spelled();
             if words.len() != 4 {

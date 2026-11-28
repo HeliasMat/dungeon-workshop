@@ -41,6 +41,14 @@ fn given_by(fields: &[String]) -> Vec<String> {
             }
             given
         }
+        // (A value read, kept one way for each type: see `script::query`.)
+        "get" => fields.get(1).map(|var| ["", "_x", "_y", "_w", "_h", "_count"].map(|side| format!("{var}{side}")).to_vec()).unwrap_or_default(),
+        "same" => fields.get(1).cloned().into_iter().collect(),
+        // (An event watched: how many times, who, where, when.)
+        "watch" => fields
+            .get(1)
+            .map(|id| ["", "_count", "_who", "_other", "_at_x", "_at_y", "_time"].map(|what| format!("_ev{id}{what}")).to_vec())
+            .unwrap_or_default(),
         "uses" => fields[1..].iter().flat_map(|names| names.split(',')).map(str::to_string).collect(),
         _ => giving_at(fields).and_then(|at| fields.get(at + 1)).cloned().into_iter().collect(),
     }

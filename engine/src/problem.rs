@@ -44,12 +44,14 @@ pub enum SeenKind {
     /// Two courses (the scene's, a task) order the same channel of one
     /// actor in the same frame: the first overtaken at once.
     Overtaken,
+    /// A `when` whose event never happened in its scene, as it played.
+    Never,
     Other,
 }
 
 impl SeenKind {
     /// Every kind but `Other`.
-    pub const ALL: [SeenKind; 23] = [
+    pub const ALL: [SeenKind; 24] = [
         SeenKind::View,
         SeenKind::Absent,
         SeenKind::Wall,
@@ -73,6 +75,7 @@ impl SeenKind {
         SeenKind::Covered,
         SeenKind::Unanimated,
         SeenKind::Overtaken,
+        SeenKind::Never,
     ];
 
     /// Its word, its code, what it is.
@@ -105,6 +108,7 @@ impl SeenKind {
                 "R-OVERTAKEN",
                 "two tasks order the same channel of one actor in the same frame (moving, looking, a pose, speaking): the first is overtaken at once",
             ),
+            SeenKind::Never => ("never", "R-NEVER", "a `when` whose event never happened in its scene, as it played: its lines never played"),
             SeenKind::Other => ("other", "R-PLAY-OTHER", "what the game sees, of another kind"),
         }
     }
@@ -145,6 +149,7 @@ impl SeenKind {
                 | SeenKind::Covered
                 | SeenKind::Unanimated
                 | SeenKind::Overtaken
+                | SeenKind::Never
         )
     }
 

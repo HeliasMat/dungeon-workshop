@@ -281,6 +281,8 @@ impl Director {
             }
             DataBeat::Read { who, prop, x, y } => self.keep_read(stage.query(&crate::script::query::Of::Who(who), &prop, &[]), x, y),
             DataBeat::Get { var, of, prop, args } => self.get(stage, &var, &of, &prop, &args),
+            DataBeat::Watch { id, once, leaves } => self.arm(id, once, &leaves, stage),
+            DataBeat::Unwatch(id) => _ = self.schedule.watches.remove(&id),
             DataBeat::Same { var, a, b } => {
                 let same = self.key_of(&a) == self.key_of(&b);
                 self.vars.insert(var, f64::from(u8::from(same)));

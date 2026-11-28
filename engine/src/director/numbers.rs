@@ -34,7 +34,8 @@ impl Director {
                 compare => compare.holds(plain(words).chars().count() as f64, plain(&other).chars().count() as f64),
             };
         }
-        let var = self.vars.get(&condition.var).copied().unwrap_or(0.0);
+        // (A number written where its name goes, `1 == 1`: that number.)
+        let var = self.vars.get(&condition.var).copied().unwrap_or_else(|| condition.var.parse().unwrap_or(0.0));
         condition.compare.holds(var, self.value(&condition.value))
     }
 

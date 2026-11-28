@@ -33,6 +33,7 @@ mod tasks;
 #[cfg(test)]
 mod tests;
 mod values;
+mod watches;
 mod ways;
 
 pub use names::MUSIC_CLOCK;
@@ -149,6 +150,12 @@ struct Schedule {
     /// What is heard when someone is next hit: who, how many hits it had
     /// then, the beat (see `SoundBeat::OnHit`).
     on_hit: Vec<(Who, u32, Beat)>,
+    /// The events watched, by their number (`script::events`), tested in
+    /// that order each frame.
+    watches: BTreeMap<u32, crate::script::events::Watch>,
+    /// The film's lines of the `when`s whose event never happened in
+    /// their scene (`R-NEVER`).
+    never: Vec<i32>,
 }
 
 /// The time gone, in frames.

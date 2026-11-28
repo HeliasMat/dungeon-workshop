@@ -1067,3 +1067,91 @@ fn a_value_is_read_as_the_line_plays_and_kept_by_its_type() {
     assert_eq!((var("to_x"), var("to_y")), (Some(-1.0), Some(0.0)));
     assert_eq!((var("s"), var("w"), var("n")), (Some(1.0), Some(1.0), Some(0.0)));
 }
+
+/// The numbers of an event: when it last happened, how many times.
+fn event_of(director: &Director, id: u32) -> (Option<f64>, Option<f64>) {
+    (director.vars.get(&format!("_ev{id}_time")).copied(), director.vars.get(&format!("_ev{id}_count")).copied())
+}
+
+#[test]
+fn an_event_set_off_is_seen_by_the_others_only_in_the_next_frame() {
+    // (0 walks to 10: near, the first; what reacts puts 20 by 10 at once:
+    // near, the second, tested only the frame after.)
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t0\t100\tdown\nput\t10\t100\t100\tdown\nput\t20\t300\t100\tdown\n\
+                watch\t1\tnear\t0\t10\t30\nwatch\t2\tnear\t10\t20\t30\ntask\tmeet\nwalk\t0\t100\t100\nwait\t200\nend\n\
+                label\tmeet\nwaituntil\t_ev1\t>\t0\nput\t20\t110\t100\tdown\nreturn\n";
+    let (director, _) = played(text, 120);
+    let ((first, once), (second, _)) = (event_of(&director, 1), event_of(&director, 2));
+    assert_eq!(once, Some(1.0));
+    let (first, second) = (first.expect("near"), second.expect("near too"));
+    assert_eq!(second, first + 1.0, "seen the frame after");
+    // (The same film, the same frames: played again, the same.)
+    let (again, _) = played(text, 120);
+    assert_eq!(event_of(&again, 1), event_of(&director, 1));
+    assert_eq!(event_of(&again, 2), event_of(&director, 2));
+}
+
+#[test]
+fn an_event_happens_each_time_its_condition_becomes_true_and_not_while_it_stays() {
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t0\t100\tdown\nput\t10\t20\t100\tdown\n\
+                filmline\t7\nwatch\t1\tonce\tnear\t0\t10\t30\nwatch\t2\tleaves\t0\nwait\t400\nend\n";
+    let (mut director, mut stage) = (story(text), Stage::default());
+    let step = |director: &mut Director, stage: &mut Stage, x: f32| {
+        if let Some(actor) = stage.cast.get_mut(&Who::Character(0)) {
+            actor.position.x = x;
+        }
+        director.tick(stage, 1.0, Vec2::ZERO);
+        stage.advance(1.0, 0.0, None);
+    };
+    // (Near already when armed: it waits to be far first.)
+    for x in [0.0, 0.0, 5.0] {
+        step(&mut director, &mut stage, x);
+    }
+    assert_eq!(event_of(&director, 1).1, Some(0.0));
+    for x in [100.0, 0.0, 0.0, 100.0, 5.0] {
+        step(&mut director, &mut stage, x);
+    }
+    assert_eq!(event_of(&director, 1).1, Some(2.0), "twice it came near");
+    assert_eq!(director.never_happened(), &[] as &[i32]);
+}
+
+#[test]
+fn a_when_never_set_off_in_its_scene_is_told() {
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t0\t100\tdown\nput\t10\t200\t100\tdown\nfilmline\t7\nwatch\t1\tonce\tsees\t0\t10\t120\nwait\t10\n";
+    let (director, _) = played(text, 30);
+    assert_eq!(director.never_happened(), [7]);
+}
+
+#[test]
+fn one_hidden_is_not_seen() {
+    // (10 below 0, who faces down: seen, but not once he hides.)
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t100\t50\tdown\nput\t10\t100\t300\tdown\n\
+                watch\t1\tsees\t0\t10\t120\nwatch\t2\tsees\t0\t10\t120\tcould\nset\t_hiding_10\t1\nwalk\t10\t100\t100\nwait\t200\nend\n";
+    let (director, _) = played(text, 200);
+    assert_eq!(event_of(&director, 1).1, Some(0.0), "hidden: not seen");
+    assert_eq!(event_of(&director, 2).1, Some(1.0), "he could have seen him");
+}
+
+#[test]
+fn a_loop_made_each_frame_waits_until_its_test_holds() {
+    // (`while 1 == 1`: a number written where its name goes is that number.)
+    let text = "event	0	E
+scene	1	a
+put	0	0	100	right
+walk	0	300	100
+while	1 == 1
+position	0	x	y
+if	x >= 200
+break
+endif
+t	1
+endwhile
+set	past	1
+wait	200
+end
+";
+    let (director, _) = played(text, 20);
+    assert_eq!(director.vars.get("past"), None, "not there yet");
+    let (director, _) = played(text, 300);
+    assert_eq!(director.vars.get("past"), Some(&1.0));
+}

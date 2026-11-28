@@ -210,6 +210,7 @@ impl Session {
                 found.push((pass.timeline.clone(), seen.clone(), views.len()));
             }
         }
+        pass.film.watched(&mut seen);
         let end = pass.frame;
         let mut timeline = pass.timeline;
         timeline.join(&written.plan);

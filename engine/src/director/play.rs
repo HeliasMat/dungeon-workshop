@@ -71,6 +71,7 @@ impl Director {
                 self.author.skip_to = None;
             }
             if next.is_none() {
+                self.watches_end();
                 self.lines_end(|_| true);
                 calls.push(Call::Over);
             }
@@ -82,6 +83,7 @@ impl Director {
     /// The scene at hand opens.
     fn open_scene(&mut self, at: Mark, stage: &mut Stage, calls: &mut Vec<Call>) {
         self.opened = true;
+        self.watches_end();
         self.lines_end(|_| true);
         let cleared = std::mem::take(&mut self.wipe) || at.scene == 0;
         // (Nothing of the scene before plays on in this one.)
@@ -128,6 +130,9 @@ impl Director {
         for (_, _, beat) in heard {
             self.happen(beat, stage, focus, calls);
         }
+        // (The events, tested on the stage as the frame before left it: what
+        // reacts to them plays now, and is tested only in the next frame.)
+        self.test_watches(stage);
         // (The tasks, of the scene at hand only, even while a line is read
         // or a question asked.)
         if !self.schedule.tasks.is_empty() {

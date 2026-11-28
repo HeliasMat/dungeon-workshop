@@ -1,6 +1,20 @@
-//! The events of the language's v3 (step 5).
+//! The events of the language's v3 (step 5): `when e … end` (once),
+//! `whenever e … end` (each time, a task that never ends by itself),
+//! `line until e`, a `race`'s branch, `wait until e`. Each event is
+//! watched by the engine from the line that arms it (`watch <n> …`,
+//! `engine::script::events`), its conditions the engine's words: `a near b
+//! 40px`, `a sees b [within d]`, `a could_see b`, `a hits b`, `a touches
+//! b`, `a strikes`, `g goes_off`, `a is ko`, `a arrives`, `a leaves`,
+//! `after 2s`, `e1 or e2`, `any team …` (each of them). Only the pairs
+//! written are tested, in the order the film writes them.
+//!
+//! What waits for one waits until `_ev<n>` is past 0; `whenever` takes
+//! each time once (one set off again while its lines play is one more
+//! time, not one more each). `whenever e as name` names its task and the
+//! event, read within: `name.who`, `name.other`, `name.at`, `name.time`,
+//! `name.count`, `name.happened`.
 
-use language::ast::Name;
+use language::ast::{Happening, Name};
 
 use super::live::Val;
 use super::*;
@@ -10,16 +24,219 @@ pub(super) fn count_var(id: u32) -> String {
     format!("_ev{id}_count")
 }
 
+/// The number of an event's set off and not yet taken.
+fn pending_var(id: u32) -> String {
+    format!("_ev{id}")
+}
+
+/// How near is near, how far a gaze goes, when the film says not.
+const NEAR: f64 = 16.0;
+const SIGHT: f64 = 120.0;
+
 impl Lower<'_> {
-    /// `let seen = guard sees agent`: an event kept by a name. False if the
-    /// value is none.
+    /// `let seen = …`: an event is kept by `whenever … as name` only.
     pub(super) fn assign_event(&mut self, _var: &str, _value: &Expr, _number: usize) -> bool {
         false
     }
 
-    /// What is read on an event kept (`seen.happened`, `blast.at`).
-    pub(super) fn event_property(&mut self, _id: u32, field: &Name) -> Option<Val> {
-        self.not_played(field.span, "an event's value", 5);
-        None
+    /// Whether the engine watches that event (else a test, waited for as before).
+    pub(super) fn watched_event(event: &Event) -> bool {
+        match event {
+            Event::Becomes(_) => false,
+            Event::Either(first, second) => Self::watched_event(first) && Self::watched_event(second),
+            _ => true,
+        }
+    }
+
+    /// Someone an event names: his name (put in), a number holding him
+    /// (`let n = squad.nearest(p)`), each of a team (`any`).
+    fn event_who(&mut self, name: &Name, any: bool) -> Option<Vec<String>> {
+        let value = Expr { kind: ExprKind::Name(name.text.clone()), span: name.span };
+        match self.live(&value, self.number(name.span))? {
+            Val::Who(who, _) if !any => Some(vec![who]),
+            Val::Team(members, _) if any => Some(members),
+            other => {
+                let wanted = if any { "a team (“any squad …”)" } else { "someone" };
+                self.error(name.span, format!("“{}” is {}, where {wanted} is wanted", name.text, other.said()));
+                None
+            }
+        }
+    }
+
+    /// A distance, a time as the engine writes it: pixels, frames.
+    fn measured(&mut self, measure: Option<&Expr>, usual: f64, time: bool, number: usize) -> Option<String> {
+        let Some(measure) = measure else { return Some(number_text(usual)) };
+        match time {
+            true => self.frames(measure, number),
+            false => match folded(measure) {
+                Some(pixels) => Some(number_text(pixels)),
+                None => self.value(measure, number),
+            },
+        }
+    }
+
+    /// The engine's words of each condition of an event; none if one is not
+    /// played (told).
+    fn leaves(&mut self, event: &Event, number: usize) -> Option<Vec<String>> {
+        let one = |who: &str, verb: &str| format!("{verb} {who}");
+        Some(match event {
+            Event::Arrives(who) => self.event_who(who, false)?.iter().map(|who| one(who, "arrives")).collect(),
+            Event::Leaves(who) => self.event_who(who, false)?.iter().map(|who| one(who, "leaves")).collect(),
+            Event::Knocked(who) => self.event_who(who, false)?.iter().map(|who| one(who, "ko")).collect(),
+            Event::Either(first, second) => {
+                let mut leaves = self.leaves(first, number)?;
+                leaves.extend(self.leaves(second, number)?);
+                leaves
+            }
+            Event::Becomes(test) => {
+                self.error(test.span, "a test is waited for alone (“wait until test”), not with an event (“or”)");
+                return None;
+            }
+            Event::Happens(Happening { span, any, who, verb, other, measure, .. }) => {
+                let verb = verb.text.as_str();
+                if verb == "after" {
+                    return Some(vec![format!("after {}", self.measured(measure.as_ref(), 0.0, true, number)?)]);
+                }
+                let subjects = self.event_who(who, *any)?;
+                let other = match (other, verb) {
+                    (Some(other), _) => Some(self.event_who(other, false)?.remove(0)),
+                    (None, "near" | "sees" | "could_see" | "hits" | "touches") => {
+                        self.error(*span, format!("“{verb}” is between two: “{} {verb} b”", who.text));
+                        return None;
+                    }
+                    (None, _) => None,
+                };
+                let mut leaves = Vec::new();
+                for subject in subjects {
+                    leaves.push(match (verb, &other) {
+                        ("near", Some(other)) => format!("near {subject} {other} {}", self.measured(measure.as_ref(), NEAR, false, number)?),
+                        ("sees" | "could_see", Some(other)) => {
+                            let could = if verb == "could_see" { " could" } else { "" };
+                            format!("sees {subject} {other} {}{could}", self.measured(measure.as_ref(), SIGHT, false, number)?)
+                        }
+                        ("hits" | "touches", Some(other)) => format!("hits {subject} {other}"),
+                        ("strikes", None) => one(&subject, "strikes"),
+                        ("goes_off", None) => one(&subject, "goes_off"),
+                        ("ko", None) => one(&subject, "ko"),
+                        ("arrives", None) => one(&subject, "arrives"),
+                        ("leaves", None) => one(&subject, "leaves"),
+                        _ => {
+                            self.not_played(*span, &format!("the event “{verb}”"), 5);
+                            return None;
+                        }
+                    });
+                }
+                leaves
+            }
+        })
+    }
+
+    /// An event watched from here on: its number (`once`: a `when`'s).
+    fn watch(&mut self, event: &Event, once: bool, number: usize) -> Option<u32> {
+        let leaves = self.leaves(event, number)?;
+        self.watches += 1;
+        let id = self.watches;
+        let once = if once { " once" } else { "" };
+        self.engine(number, format!("watch {id}{once} {}", leaves.join(" or ")));
+        Some(id)
+    }
+
+    /// Waits for an event the engine watches (`until`, a branch, `wait until`).
+    pub(super) fn wait_event(&mut self, event: &Event, number: usize) {
+        if let Some(id) = self.watch(event, false, number) {
+            self.flow(number, FlowBeat::WaitUntil(compared(&pending_var(id), Compare::Greater, "0")));
+        }
+    }
+
+    /// `when e … end`: beside the film, once the event happens; not waited
+    /// for at its block's end (stopped there if it has not happened).
+    pub(super) fn when_event(&mut self, block: &Block, event: &Event, number: usize) {
+        let Some(id) = self.watch(event, true, number) else { return };
+        // (Never waited for: one whose event did not happen is stopped at its block's end.)
+        let name = block.named.as_ref().map_or_else(|| format!("when{id}"), |name| name.text.clone());
+        self.open(number, format!("_endless {name}"));
+        self.flow(number, FlowBeat::WaitUntil(compared(&pending_var(id), Compare::Greater, "0")));
+        self.event_body(block, id);
+        self.close();
+    }
+
+    /// `whenever e … end`: a task that never ends by itself, its lines each
+    /// time the event happens (a test: each time it becomes true).
+    pub(super) fn whenever(&mut self, block: &Block, event: &Event, number: usize, end: usize) {
+        if let Event::Becomes(test) = event {
+            let name = block.named.as_ref().map_or_else(|| format!("whenever{}", self.temp()), |name| name.text.clone());
+            self.open(number, format!("_endless {name}"));
+            self.flow(number, FlowBeat::While(compared("1", Compare::Equal, "1")));
+            let not = Expr { kind: ExprKind::Unary(UnOp::Not, Box::new(test.clone())), span: test.span };
+            self.wait_test(test, number);
+            let body = self.apart(&block.body);
+            self.out.extend(body);
+            self.wait_test(&not, end);
+            self.flow(end, FlowBeat::EndWhile);
+            self.close();
+            return;
+        }
+        let Some(id) = self.watch(event, false, number) else { return };
+        let name = block.named.as_ref().map_or_else(|| format!("whenever{id}"), |name| name.text.clone());
+        self.open(number, format!("_endless {name}"));
+        self.flow(number, FlowBeat::While(compared("1", Compare::Equal, "1")));
+        self.flow(number, FlowBeat::WaitUntil(compared(&pending_var(id), Compare::Greater, "0")));
+        self.flow(number, crate::emit::set(pending_var(id), Value::Number(0.0)));
+        self.event_body(block, id);
+        self.flow(end, FlowBeat::EndWhile);
+        self.close();
+    }
+
+    /// A block's lines, its `as name` the event's within.
+    fn event_body(&mut self, block: &Block, id: u32) {
+        let kept = block.named.as_ref().map(|name| (name.text.clone(), self.watched.insert(name.text.clone(), id)));
+        let body = self.apart(&block.body);
+        self.out.extend(body);
+        if let Some((name, before)) = kept {
+            match before {
+                Some(before) => _ = self.watched.insert(name, before),
+                None => _ = self.watched.remove(&name),
+            }
+        }
+    }
+
+    /// What is read on an event named (`blast.at`, `seen.happened`).
+    pub(super) fn event_property(&mut self, id: u32, field: &Name) -> Option<Val> {
+        let var = |what: &str| format!("_ev{id}_{what}");
+        Some(match field.text.as_str() {
+            "count" => Val::Num(count_var(id)),
+            "time" => Val::Num(var("time")),
+            "happened" => {
+                let number = self.number(field.span);
+                let made = self.temp();
+                self.flow(number, crate::emit::set(&made, Value::Number(0.0)));
+                self.flow(number, FlowBeat::If(compared(&count_var(id), Compare::Greater, "0")));
+                self.flow(number, crate::emit::set(&made, Value::Number(1.0)));
+                self.flow(number, FlowBeat::EndIf);
+                Val::Num(made)
+            }
+            "who" | "other" => Val::Who(var(&field.text), Some(self.cast.clone())),
+            "at" => Val::Pt(var("at_x"), var("at_y")),
+            other => {
+                self.error(field.span, format!("an event has “.happened”, “.count”, “.who”, “.other”, “.at”, “.time”, not “.{other}”"));
+                return None;
+            }
+        })
+    }
+
+    /// Waits until a test holds (see `v3`'s).
+    fn wait_test(&mut self, test: &Expr, number: usize) {
+        match self.simple_test(test) {
+            Some(test) => self.flow(number, FlowBeat::WaitUntil(test)),
+            None => {
+                self.flow(number, FlowBeat::While(compared("1", Compare::Equal, "1")));
+                let Some(test) = self.test(test, number) else { return };
+                self.flow(number, FlowBeat::If(test));
+                self.flow(number, FlowBeat::Break);
+                self.flow(number, FlowBeat::EndIf);
+                self.flow(number, FlowBeat::Wait(Frames(1.0)));
+                self.flow(number, FlowBeat::EndWhile);
+            }
+        }
     }
 }

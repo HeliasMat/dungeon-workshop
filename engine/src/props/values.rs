@@ -447,12 +447,12 @@ pub const READABLE: &[Readable] = &[
     of(O::Task, "result", "any", Scene("what its recipe returned"), Frame, Later(6), "what it gave back"),
     of(O::Task, "ends", "event", Scene("the task machine"), Frame, Later(3), "the event of its end"),
     // An event.
-    of(O::Event, "happened", "bool", Scene("the events tested each frame"), Frame, Later(5), "whether it has happened"),
-    of(O::Event, "count", "number", Scene("the events tested each frame"), Frame, Later(5), "how many times it has happened"),
-    of(O::Event, "who", "pokemon?", Scene("what made it happen"), Frame, Later(5), "its subject"),
-    of(O::Event, "other", "pokemon?", Scene("what made it happen"), Frame, Later(5), "the other one in it"),
-    of(O::Event, "at", "point?", Scene("what made it happen"), Frame, Later(5), "where it happened"),
-    of(O::Event, "time", "duration?", Scene("what made it happen"), Frame, Later(5), "when it happened"),
+    of(O::Event, "happened", "bool", Scene("the events tested each frame"), Frame, Played, "whether it has happened"),
+    of(O::Event, "count", "number", Scene("the events tested each frame"), Frame, Played, "how many times it has happened"),
+    of(O::Event, "who", "pokemon?", Scene("what made it happen"), Frame, Played, "its subject"),
+    of(O::Event, "other", "pokemon?", Scene("what made it happen"), Frame, Played, "the other one in it"),
+    of(O::Event, "at", "point?", Scene("what made it happen"), Frame, Played, "where it happened"),
+    of(O::Event, "time", "duration?", Scene("what made it happen"), Frame, Played, "when it happened"),
     // A point.
     of(O::Point, "x", "distance", Derived("the point"), Fixed, Played, "from left to right"),
     of(O::Point, "y", "distance", Derived("the point"), Fixed, Played, "from top to bottom"),

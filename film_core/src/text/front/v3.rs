@@ -95,8 +95,8 @@ impl Lower<'_> {
             }
             // (Played at once if the task it is in is stopped.)
             Opening::OnStop => self.wrapped("_onstop".to_string(), block, number, end, true),
-            Opening::Whenever(_) => self.not_played(block.opening_span, "“whenever”", 5),
-            Opening::When(event) => self.not_played(event_span(event), "“when” on an event", 5),
+            Opening::Whenever(event) => self.whenever(block, event, number, end),
+            Opening::When(event) => self.when_event(block, event, number),
             _ => {}
         }
     }
@@ -109,6 +109,10 @@ impl Lower<'_> {
             // (`wait until test`: until it holds.)
             Kind::Until { line, event: Event::Becomes(test) } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) => {
                 self.wait_until(test, number);
+            }
+            // (`wait until e`: until the event happens.)
+            Kind::Until { line, event } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) => {
+                self.until(event, number);
             }
             // (A race of the line and what waits for the event.)
             Kind::Until { line, event } => {
@@ -170,8 +174,10 @@ impl Lower<'_> {
                     self.wait_of(number, &frames);
                 }
             }
+            // (Two the engine watches: one watch, either of them.)
+            Event::Either(..) if Self::watched_event(event) => self.wait_event(event, number),
             Event::Either(first, second) => self.race(vec![Branch::Until(first), Branch::Until(second)], number),
-            _ => {}
+            Event::Happens(_) | Event::Knocked(_) => self.wait_event(event, number),
         }
     }
 
@@ -179,9 +185,9 @@ impl Lower<'_> {
     fn ready(&mut self, branch: &Branch) -> bool {
         let Branch::Until(event) = branch else { return true };
         match event {
-            Event::Becomes(_) | Event::Arrives(_) | Event::Leaves(_) => true,
-            Event::Happens(Happening { verb, measure: Some(_), .. }) if verb.text == "after" => true,
+            Event::Becomes(_) | Event::Arrives(_) | Event::Leaves(_) | Event::Knocked(_) => true,
             Event::Either(first, second) => self.ready(&Branch::Until(first)) && self.ready(&Branch::Until(second)),
+            Event::Happens(Happening { verb, .. }) if PLAYED_EVENTS.contains(&verb.text.as_str()) => true,
             other => {
                 self.not_played(event_span(other), "a line “until” this event", 5);
                 false
@@ -325,6 +331,9 @@ impl Lower<'_> {
         Some(made.join(" "))
     }
 }
+
+/// The events the engine watches (`engine::script::events`).
+const PLAYED_EVENTS: [&str; 11] = ["near", "sees", "could_see", "hits", "touches", "strikes", "goes_off", "ko", "arrives", "leaves", "after"];
 
 /// Where an event is written.
 fn event_span(event: &Event) -> Span {

@@ -71,6 +71,8 @@ pub fn rehearsed_film(piece: &Piece, film: preview::film::Film) -> Result<Told, 
     while pass.step() {
         pass.film.watched(&mut seen);
     }
+    // (What the film's end tells: a `when` that never happened.)
+    pass.film.watched(&mut seen);
     Ok(Told { timeline: pass.timeline, wrong: seen.problems, remarks: seen.remarks })
 }
 
