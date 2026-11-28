@@ -68,21 +68,76 @@ pub enum Formation {
     Ring,
 }
 
-/// A way out of a place: the nearest on a side, or one of its own by name.
+/// A side of a place, or of the screen: the four ways out of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edge {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+impl Edge {
+    /// The four by their words, each's own first, then the others.
+    pub const WORDS: [(&'static str, Edge); 6] =
+        [("left", Edge::Left), ("right", Edge::Right), ("up", Edge::Up), ("down", Edge::Down), ("top", Edge::Up), ("bottom", Edge::Down)];
+
+    /// By its word (`left`, `right`, `up` or `top`, `down` or `bottom`).
+    pub fn named(word: &str) -> Option<Edge> {
+        Edge::WORDS.iter().find(|(known, _)| *known == word).map(|(_, edge)| *edge)
+    }
+
+    /// Its own word.
+    pub fn word(self) -> &'static str {
+        match self {
+            Edge::Left => "left",
+            Edge::Right => "right",
+            Edge::Up => "up",
+            Edge::Down => "down",
+        }
+    }
+
+    /// The left or right side.
+    pub fn across(right: bool) -> Edge {
+        if right { Edge::Right } else { Edge::Left }
+    }
+
+    /// The way out by it, a step long (y down, as on the screen).
+    pub fn out(self) -> glam::Vec2 {
+        match self {
+            Edge::Left => glam::Vec2::NEG_X,
+            Edge::Right => glam::Vec2::X,
+            Edge::Up => glam::Vec2::NEG_Y,
+            Edge::Down => glam::Vec2::Y,
+        }
+    }
+
+    /// Whether it is the left or right side.
+    pub fn sideways(self) -> bool {
+        matches!(self, Edge::Left | Edge::Right)
+    }
+}
+
+/// A way out of a place: the nearest on a side, by the side nearest where
+/// one stands, or one of its own by name.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Exit {
-    Side { right: bool },
+    Side(Edge),
+    Nearest,
     Named(String),
 }
 
 impl Exit {
-    /// By its name: the nearest on a side (`left`, `right`), or one of
-    /// the place's own.
+    /// The word of the side nearest where one stands.
+    pub const NEAREST: &'static str = "nearest";
+
+    /// By its name: the nearest on a side (`left`, `right`, `up`, `down`),
+    /// on the nearest side (`nearest`), or one of the place's own.
     pub fn parse(field: &str) -> Exit {
-        match field {
-            "right" => Exit::Side { right: true },
-            "left" => Exit::Side { right: false },
-            name => Exit::Named(name.to_string()),
+        match Edge::named(field) {
+            Some(edge) => Exit::Side(edge),
+            None if field == Exit::NEAREST => Exit::Nearest,
+            None => Exit::Named(field.to_string()),
         }
     }
 }
@@ -399,8 +454,8 @@ pub(in crate::beat) const FORMS: &[Form] = &[
     Form::new("ground", &["place:word", "x:coordinate y:coordinate lines:word"], "the story carries on in a place where you walk"),
     Form::new(
         "leaves",
-        &["who:code right_or_left_or_entrance:word [run]"],
-        "(`run`: running, scared) leaves the place by the nearest entrance on that side (the place's, otherwise its ground nearest the edge) or by that one, going around what is in the way, in a line behind whoever leaves that way, and disappears once outside",
+        &["who:code side_or_entrance:word [run]"],
+        "(`run`: running, scared) leaves the place by the nearest entrance on that side (the place's, otherwise its ground nearest the edge; `top` and `bottom` are up and down; `nearest`: the side nearest where it stands) or by that one, going around what is in the way, in a line behind whoever leaves that way, and disappears once outside",
     ),
     Form::new("roams", &["who:code wide:word"], "they stroll around, as wide as the ground allows"),
     Form::new(

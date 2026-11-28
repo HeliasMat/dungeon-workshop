@@ -3,18 +3,32 @@
 
 use super::*;
 
-/// The ground one stands on furthest on a side, row by row: the place's edge
-/// there.
-fn edge(ground: &Ground, right: bool) -> Vec<Vec2> {
+/// The ground one stands on furthest on a side, row by row (column by
+/// column, up or down): the place's edge there.
+fn edge(ground: &Ground, side: Edge) -> Vec<Vec2> {
+    let rows = ground.rows();
+    let (high, wide) = (rows.len(), rows.iter().map(Vec::len).max().unwrap_or(0));
+    let tile = |x: usize, y: usize| Vec2::new(x as f32 + 0.5, y as f32 + 0.5) * TILE;
+    let (lines, along) = if side.sideways() { (high, wide) } else { (wide, high) };
     let mut found = Vec::new();
-    for (y, row) in ground.rows().iter().enumerate() {
-        let mut tiles = (0..row.len()).map(|x| Vec2::new(x as f32 + 0.5, y as f32 + 0.5) * TILE).filter(|at| !ground.blocked(*at, 1));
-        let outer = if right { tiles.next_back() } else { tiles.next() };
+    for line in 0..lines {
+        let mut tiles = (0..along).map(|at| if side.sideways() { tile(at, line) } else { tile(line, at) }).filter(|at| !ground.blocked(*at, 1));
+        let outer = if matches!(side, Edge::Right | Edge::Down) { tiles.next_back() } else { tiles.next() };
         found.extend(outer);
     }
-    let furthest = found.iter().map(|at| if right { at.x } else { -at.x }).fold(f32::MIN, f32::max);
-    found.retain(|at| furthest - if right { at.x } else { -at.x } <= 2.0 * TILE);
+    let out = side.out();
+    let furthest = found.iter().map(|at| at.dot(out)).fold(f32::MIN, f32::max);
+    found.retain(|at| furthest - at.dot(out) <= 2.0 * TILE);
     found
+}
+
+/// The side a way out goes by: the one asked for, else left or right of
+/// where one is seen from.
+pub(crate) fn side_of(by: &Exit, at: Vec2, seen: Vec2) -> Edge {
+    match by {
+        Exit::Side(side) => *side,
+        Exit::Nearest | Exit::Named(_) => Edge::across(at.x >= seen.x),
+    }
 }
 
 impl Stage {
@@ -75,7 +89,7 @@ impl Stage {
 
     /// The nearest ground to a point that the view does not show, that side
     /// first; none where there is no such ground.
-    pub(crate) fn way_out(&self, at: Vec2, right: bool, seen: Vec2) -> Option<Vec2> {
+    pub(crate) fn way_out(&self, at: Vec2, side: Edge, seen: Vec2) -> Option<Vec2> {
         /// How many of the nearest are tried, the way from each to there.
         const TRIED: usize = 48;
         let ground = self.place.ground.as_ref()?;
@@ -97,7 +111,7 @@ impl Stage {
             spots.sort_by(|a, b| a.distance_squared(at).total_cmp(&b.distance_squared(at)));
             spots.into_iter().take(TRIED).find(|start| self.no_collisions || ground.route(*start, at).is_some())
         };
-        let sided: Vec<Vec2> = unseen.iter().copied().filter(|tile| (tile.x > seen.x) == right).collect();
+        let sided: Vec<Vec2> = unseen.iter().copied().filter(|tile| (*tile - seen).dot(side.out()) > 0.0).collect();
         reached(sided).or_else(|| reached(unseen))
     }
 
@@ -107,6 +121,7 @@ impl Stage {
     /// that name), else the furthest ground on that side, one nobody goes
     /// out by first. None where the place has no ground.
     pub(crate) fn exit_of(&mut self, who: Who, near: Vec2, by: &Exit) -> Option<(Vec2, Vec2, Vec2)> {
+        let by = &self.side_for(by, near);
         let ground = self.place.ground.clone()?;
         let middle = self.place.middle;
         let standing = |at: &Vec2| !ground.blocked(*at, 1);
@@ -122,17 +137,13 @@ impl Stage {
                     return None;
                 }
             },
-            Exit::Side { right } => {
-                let sided: Vec<Vec2> = self
-                    .place
-                    .entrances
-                    .iter()
-                    .filter(|(_, at)| (at.x - middle.x) * if *right { 1.0 } else { -1.0 } > 2.0 * TILE)
-                    .map(|(_, at)| ground.free(*at))
-                    .collect();
+            Exit::Side(_) | Exit::Nearest => {
+                let side = side_of(by, near, middle);
+                let sided: Vec<Vec2> =
+                    self.place.entrances.iter().filter(|(_, at)| (*at - middle).dot(side.out()) > 2.0 * TILE).map(|(_, at)| ground.free(*at)).collect();
                 match sided.is_empty() {
                     false => sided,
-                    true => edge(&ground, *right),
+                    true => edge(&ground, side),
                 }
             }
         };
@@ -151,7 +162,12 @@ impl Stage {
         // (Out by the nearest edge of the place, unless it is far from any.)
         let size = ground.size();
         let edges = [(door.x, Vec2::NEG_X), (size.x - door.x, Vec2::X), (door.y, Vec2::NEG_Y), (size.y - door.y, Vec2::Y)];
-        let (far, out) = edges.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap_or((0.0, Vec2::X));
+        // (By the side asked for, when that edge is near.)
+        let asked = match by {
+            Exit::Side(side) => edges.into_iter().find(|(far, out)| *out == side.out() && *far <= NEAR_EDGE),
+            Exit::Nearest | Exit::Named(_) => None,
+        };
+        let (far, out) = asked.or_else(|| edges.into_iter().min_by(|a, b| a.0.total_cmp(&b.0))).unwrap_or((0.0, Vec2::X));
         let beyond = if far <= NEAR_EDGE { door + out * (far + PAST) } else { door };
         Some((door, beyond, out))
     }
@@ -188,7 +204,7 @@ impl Stage {
         // first, by a way it can walk, not gone before our eyes.)
         let half = UNSEEN / self.view.closeness().max(0.1);
         let door = match beyond == door && (door.x - seen.x).abs() <= half.x && (door.y - seen.y).abs() <= half.y {
-            true => match self.way_out(door, door.x >= seen.x, seen) {
+            true => match self.way_out(door, side_of(by, door, seen), seen) {
                 Some(out) => {
                     way.extend(
                         self.place.ground.as_ref().filter(|_| !self.no_collisions).and_then(|ground| ground.route(door, out)).unwrap_or_else(|| vec![out]),
@@ -232,9 +248,23 @@ impl Stage {
         Some((beyond + out * IN_FILE * ahead as f32, door))
     }
 
+    /// The side nearest a point, for a way out on the nearest side: of the
+    /// place's ground, else left or right of its middle; any other way as
+    /// it is.
+    pub(crate) fn side_for(&self, by: &Exit, at: Vec2) -> Exit {
+        if *by != Exit::Nearest {
+            return by.clone();
+        }
+        let Some(size) = self.place.ground.as_ref().map(Ground::size) else {
+            return Exit::Side(Edge::across(at.x >= self.place.middle.x));
+        };
+        let sides = [(at.x, Edge::Left), (size.x - at.x, Edge::Right), (at.y, Edge::Up), (size.y - at.y, Edge::Down)];
+        Exit::Side(sides.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map_or(Edge::Left, |(_, side)| side))
+    }
+
     /// A point out of sight, by that side.
-    pub(crate) fn off_side(&self, right: bool) -> Vec2 {
-        self.place.middle + Vec2::X * if right { OFF } else { -OFF }
+    pub(crate) fn off_side(&self, side: Edge) -> Vec2 {
+        self.place.middle + side.out() * OFF
     }
 
     /// Whether a point is out of what the view shows from there.

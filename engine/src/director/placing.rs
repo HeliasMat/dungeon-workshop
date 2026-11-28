@@ -3,6 +3,7 @@
 use std::f32::consts::TAU;
 
 use super::*;
+use crate::stage::side_of;
 
 /// The ways one faces (see `DIRECTION_NAMES`).
 const DOWN: u16 = 1;
@@ -36,14 +37,18 @@ impl Director {
     fn comes_in(&mut self, who: Who, to: Vec2, gait: Gait, from: Option<Exit>, stage: &mut Stage, focus: Vec2, calls: &mut Vec<Call>) {
         let right = to.x >= stage.place.middle.x;
         let look = if right { LEFT } else { RIGHT };
-        let by = from.or_else(|| (!stage.place.entrances.is_empty()).then_some(Exit::Side { right }));
+        let side = match &from {
+            Some(Exit::Side(side)) => *side,
+            _ => Edge::across(right),
+        };
+        let by = from.or_else(|| (!stage.place.entrances.is_empty()).then_some(Exit::Side(side)));
         if let Some(by) = by.filter(|_| !stage.place.flying.contains(&who))
             && let Some((start, door)) = stage.way_in(who, to, &by)
         {
             // (A way in far from the place's edge, in sight: from out of
             // sight to it first, by a way one can walk.)
             let start = match start == door && !stage.out_of_view(door, focus) {
-                true => stage.way_out(door, right, focus).unwrap_or(start),
+                true => stage.way_out(door, side, focus).unwrap_or(start),
                 false => start,
             };
             self.put(who, door, look, stage, focus, calls);
@@ -67,7 +72,7 @@ impl Director {
             stage.direct(Beat::Motion(MotionBeat::Walk { who, at: to.into(), run: false }), focus);
             return;
         }
-        let start = if stage.place.ground.is_some() { stage.way_out(to, right, focus) } else { Some(stage.off_side(right)) };
+        let start = if stage.place.ground.is_some() { stage.way_out(to, side, focus) } else { Some(stage.off_side(side)) };
         let crowded = stage.crowded(Some(who), false);
         let start = start.filter(|start| crowded.as_ref().is_none_or(|ground| ground.route(*start, to).is_some()));
         match start {
@@ -306,14 +311,12 @@ fn new_ground(stage: &mut Stage, middle: Vec2, ground: Option<Ground>) {
 /// No way out it can walk to: out of sight by one it can, and gone there;
 /// with none, it fades where it is. Never through a wall.
 fn hides(who: Who, by: &Exit, run: bool, stage: &mut Stage, focus: Vec2) {
-    let right = match by {
-        Exit::Side { right } => *right,
-        Exit::Named(_) => stage.cast.get(&who).is_some_and(|actor| actor.position.x >= stage.place.middle.x),
-    };
     let at = stage.cast.get(&who).map(|actor| actor.position);
+    let here = at.unwrap_or(stage.place.middle);
+    let side = side_of(&stage.side_for(by, here), here, stage.place.middle);
     let hid = match (at, stage.place.ground.is_some()) {
-        (Some(at), true) => stage.way_out(at, right, focus),
-        _ => Some(stage.off_side(right)),
+        (Some(at), true) => stage.way_out(at, side, focus),
+        _ => Some(stage.off_side(side)),
     };
     match hid {
         Some(out) => {

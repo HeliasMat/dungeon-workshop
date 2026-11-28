@@ -45,7 +45,7 @@ pub use names::*;
 pub use node::{Key, KeyTime, NodeBeat, NodeRef, PathShape, Sort, TrackMode};
 pub use num::{Num, Point};
 pub use parse::{Arg, Miss, commands, is_command};
-pub use place::{CrowdForm, CrowdShape, Exit, Formation, Gait, Pace, PlaceBeat, Spot};
+pub use place::{CrowdForm, CrowdShape, Edge, Exit, Formation, Gait, Pace, PlaceBeat, Spot};
 pub use play::PlayBeat;
 pub use screen::ScreenBeat;
 pub use sound::{Played, Side, SoundBeat, SoundOf, pan_of};

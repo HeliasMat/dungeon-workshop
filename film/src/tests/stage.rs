@@ -30,6 +30,11 @@ fn ways_out_and_in_are_real_routes() {
     assert!(lines.iter().any(|fields| starts(fields, &["arrives", "marill"]) && fields.last().is_some_and(|last| last == "via:south")));
     assert!(lines.iter().any(|fields| starts(fields, &["entrances", "west"])));
     told(&format!("{market}pikachu exit via north\n"), "unknown entrance “north”");
+    // (Up, down, bottom; with no side, the nearest.)
+    let lines = clean(&format!("{market}pikachu exit up &\npiplup exit via bottom &\neevee exit\n"));
+    assert!(lines.contains(&line(&["leaves", "pikachu", "up"])) && lines.contains(&line(&["leaves", "piplup", "down"])), "{lines:?}");
+    assert!(lines.contains(&line(&["leaves", "eevee", "nearest"])), "{lines:?}");
+    has(&format!("{market}pikachu walk to offdown\n"), "leaves");
     // (`offleft`: out, not against a wall.)
     has(&format!("{market}pikachu walk to offleft\n"), "leaves");
     // (A way in is a spot of the scene.)

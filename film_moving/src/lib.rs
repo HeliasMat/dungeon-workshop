@@ -68,7 +68,7 @@ pub const WORDS: &[Word] = &[
     ).family("Presence").ds_direct("SetPositionMark off screen, ResetOutputAttribute(128) (hidden until then), MovePositionMark")
     .does(came_in)
     .arrives(&["who"]),
-    Word::new("exit", &["*who [via side:word]"], "leaves, waitfor, gone").family("Presence").ds_direct("MovePositionMark off screen, SetOutputAttribute(128) (hidden)").does(goes_out),
+    Word::new("exit", &["*who [via side:word]", "*who left|right|up|down|top|bottom"], "leaves, waitfor, gone").family("Presence").ds_direct("MovePositionMark off screen, SetOutputAttribute(128) (hidden)").does(goes_out),
     Word::new(
         "appear",
         &[
@@ -264,14 +264,19 @@ fn comes_in(film: &mut Film, line: &Line) {
     }
 }
 
-/// `exit a [b c] via left`, `exit a via east`: out by the nearest way on
-/// that side, or by that one; all of them in file; gone once out.
+/// `exit a [b c] via left`, `exit a up`, `exit a via east`: out by the
+/// nearest way on that side (left, right, up, down), or by that one; with
+/// none said, by the side nearest where each stands; all of them in file;
+/// gone once out.
 fn goes_out(film: &mut Film, line: &Line) {
-    let said = plain(line.args.word("side").unwrap_or("left"));
-    let way = match said.as_str() {
-        side if side.contains("right") => Some("right".to_string()),
-        side if side.contains("left") => Some("left".to_string()),
-        _ => film.way_said(&said, line.number),
+    let bare = SIDES.iter().find(|side| line.args.has(side)).map(|side| side.to_string());
+    let said = line.args.word("side").map(plain).or(bare);
+    let way = match said.as_deref() {
+        None => Some(engine::Exit::NEAREST.to_string()),
+        Some(side) if SIDES.contains(&side) => Some(side.to_string()),
+        Some(side) if side.contains("right") => Some("right".to_string()),
+        Some(side) if side.contains("left") => Some("left".to_string()),
+        Some(side) => film.way_said(side, line.number),
     };
     if let Some(way) = way {
         leave(film, line.args.words("who"), &way, line.wait);

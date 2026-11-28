@@ -2,7 +2,7 @@
 
 use glam::Vec2;
 
-use crate::beat::{Exit, Formation, Gait, Pace, PlaceBeat, Spot};
+use crate::beat::{Edge, Exit, Formation, Gait, Pace, PlaceBeat, Spot};
 use crate::vocabulary::Vocabulary;
 use crate::who::Who;
 
@@ -49,8 +49,9 @@ fn gait(gait: &Gait) -> [String; 2] {
 /// A way out as a field (a name that reads as a side cannot be).
 fn exit(exit: &Exit) -> Option<String> {
     match exit {
-        Exit::Side { right } => Some(if *right { "right" } else { "left" }.to_string()),
-        Exit::Named(name) if matches!(name.as_str(), "right" | "left") => None,
+        Exit::Side(edge) => Some(edge.word().to_string()),
+        Exit::Nearest => Some(Exit::NEAREST.to_string()),
+        Exit::Named(name) if Edge::named(name).is_some() || name == Exit::NEAREST => None,
         Exit::Named(name) => Some(name.clone()),
     }
 }
@@ -187,7 +188,7 @@ mod tests {
     use glam::Vec2;
 
     use crate::base::Ground;
-    use crate::beat::{Beat, CrowdForm, CrowdShape, Direction, Exit, Formation, Gait, Pace, PlaceBeat, Spot};
+    use crate::beat::{Beat, CrowdForm, CrowdShape, Direction, Edge, Exit, Formation, Gait, Pace, PlaceBeat, Spot};
     use crate::vocabulary::SAMPLE;
     use crate::who::Who;
 
@@ -230,7 +231,10 @@ mod tests {
             PlaceBeat::Goes { who: a, points: vec![at.into(), Vec2::new(1.0, 2.0).into()], gait: Gait::WALK },
             PlaceBeat::Arrives { who: a, to: at.into(), gait: run, placing: true, from: Some(Exit::Named("door".into())) },
             PlaceBeat::Arrives { who: a, to: at.into(), gait: Gait { run: false, pace: Pace::Seconds(2.0) }, placing: false, from: None },
-            PlaceBeat::Leaves { who: a, by: Exit::Side { right: false }, run: true },
+            PlaceBeat::Leaves { who: a, by: Exit::Side(Edge::Left), run: true },
+            PlaceBeat::Leaves { who: a, by: Exit::Side(Edge::Up), run: false },
+            PlaceBeat::Leaves { who: a, by: Exit::Side(Edge::Down), run: false },
+            PlaceBeat::Leaves { who: a, by: Exit::Nearest, run: false },
             PlaceBeat::Leaves { who: a, by: Exit::Named("door".into()), run: false },
             PlaceBeat::Entrances(vec![("door".into(), at), ("north".into(), Vec2::new(5.0, 6.0))]),
             PlaceBeat::Round { who: a, spot: Spot::Of(b) },

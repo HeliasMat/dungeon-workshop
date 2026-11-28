@@ -38,7 +38,7 @@ mod who;
 
 pub use base::{AnimId, Colour, Direction, Ease, EaseFamily, EmoteId, Frames, Ground, MoveId, Rect, SongId, SoundId, TILE, colour_named};
 pub use beat::{
-    Arg, Beat, BodyBeat, Cam, Compare, Condition, Course, CrowdForm, CrowdShape, DataBeat, Daylight, Exit, FlowBeat, Formation, Gait, GaugeOf, Halo, Key,
+    Arg, Beat, BodyBeat, Cam, Compare, Condition, Course, CrowdForm, CrowdShape, DataBeat, Daylight, Edge, Exit, FlowBeat, Formation, Gait, GaugeOf, Halo, Key,
     KeyTime, LineEnd, Lit, Miss, MotionBeat, NodeBeat, NodeRef, Num, Pace, ParticleKind, PathShape, Pitch, PlaceBeat, Play, PlayBeat, Played, Point, Pose,
     Role, ScreenBeat, SheetAnim, Side, Sort, SoundBeat, SoundOf, SpeechBeat, Spot, Stacked, Test, TrackMode, Value, ViewBeat, Voice, Weather, commands,
     hud_place, is_command, light_named, note_named, pan_of, particle_kind, particle_names, played_filled, weather_named,

@@ -9,6 +9,7 @@ use crate::problem::{Arg, point, told};
 use super::*;
 
 mod ways;
+pub(crate) use ways::side_of;
 
 /// The least between two who stand side by side, then two who face each other,
 /// then two in a column.

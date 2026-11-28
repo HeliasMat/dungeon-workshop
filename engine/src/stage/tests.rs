@@ -881,7 +881,7 @@ fn who_goes_out_goes_in_file_and_is_gone() {
     stage.place.middle = Vec2::new(160.0, 80.0);
     stage.put(a, Vec2::new(160.0, 80.0), 1);
     stage.put(b, Vec2::new(160.0, 100.0), 1);
-    assert!(stage.leave(a, &Exit::Side { right: true }, false, Vec2::ZERO) && stage.leave(b, &Exit::Side { right: true }, false, Vec2::ZERO));
+    assert!(stage.leave(a, &Exit::Side(Edge::Right), false, Vec2::ZERO) && stage.leave(b, &Exit::Side(Edge::Right), false, Vec2::ZERO));
     let mut nearest = f32::MAX;
     for _ in 0..800 {
         stage.advance(1.0, 0.0, Some(Vec2::ZERO));
@@ -1037,4 +1037,31 @@ fn a_jump_on_the_way_keeps_the_walk() {
     run(&mut stage, 60);
     let actor = &stage.cast[&who];
     assert_eq!((actor.position, actor.air.height, actor.air.arc), (Vec2::new(40.0, 0.0), 0.0, None));
+}
+
+/// Out by each of the four sides: through the place's edge there, and gone.
+#[test]
+fn who_goes_out_by_any_side_goes_that_way() {
+    for side in [Edge::Left, Edge::Right, Edge::Up, Edge::Down] {
+        let a = Who::Monster(1);
+        let mut stage = Stage::default();
+        let rows: Vec<String> = (0..20).map(|_| "0".repeat(40)).collect();
+        stage.place.ground = Ground::parse(&rows.join("/"));
+        stage.place.middle = Vec2::new(160.0, 80.0);
+        stage.put(a, Vec2::new(160.0, 80.0), 1);
+        let (door, beyond, out) = stage.exit_of(a, Vec2::new(160.0, 80.0), &Exit::Side(side)).expect("a way out");
+        assert_eq!(out, side.out(), "{side:?}");
+        assert!((door - Vec2::new(160.0, 80.0)).dot(side.out()) > 60.0 && (beyond - door).dot(side.out()) > 0.0, "{side:?}: {door} {beyond}");
+        assert!(stage.leave(a, &Exit::Side(side), false, Vec2::new(160.0, 80.0)), "{side:?}");
+        for _ in 0..800 {
+            stage.advance(1.0, 0.0, Some(Vec2::new(160.0, 80.0)));
+        }
+        assert!(!stage.cast.contains_key(&a), "{side:?}: gone");
+    }
+    // (The nearest side: the bottom, for one standing near it.)
+    let mut stage = Stage::default();
+    let rows: Vec<String> = (0..20).map(|_| "0".repeat(40)).collect();
+    stage.place.ground = Ground::parse(&rows.join("/"));
+    assert_eq!(stage.side_for(&Exit::Nearest, Vec2::new(160.0, 150.0)), Exit::Side(Edge::Down));
+    assert_eq!(Exit::parse("top"), Exit::Side(Edge::Up));
 }

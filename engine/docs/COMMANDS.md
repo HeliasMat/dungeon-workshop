@@ -544,7 +544,7 @@ What `film/` writes for what depends on the stage at the moment the line plays (
 | `spread <frame\|place> <who...>` | they move apart at the start of a scene, the view on them |
 | `goes <who> <walk\|run> <-\|x0.5\|s2> <x> <y>...` | goes through these points, going around walls and people; a pace: so many times a walker's, or so many seconds |
 | `arrives <who> <walk\|run> <pace> <x> <y> [place\|enter] [by:<side\|entrance>]` | comes in from where the view does not go, or in smoke if there is no way; `place`: whoever is there walks there; in a place that has entrances, by the nearest one on that side; `by:left`, `by:south`: by this side or this entrance, from outside the place, in a line behind whoever comes in that way |
-| `leaves <who> <right\|left\|entrance> [run]` | (`run`: running, scared) leaves the place by the nearest entrance on that side (the place's, otherwise its ground nearest the edge) or by that one, going around what is in the way, in a line behind whoever leaves that way, and disappears once outside |
+| `leaves <who> <right\|left\|up\|down\|nearest\|entrance> [run]` | (`run`: running, scared) leaves the place by the nearest entrance on that side (the place's, otherwise its ground nearest the edge; `top` and `bottom` are up and down; `nearest`: the side nearest where it stands) or by that one, going around what is in the way, in a line behind whoever leaves that way, and disappears once outside |
 | `entrances <name> <x> <y>…` | the place's entrances (`data/extra/decors.txt`): `film/` writes them on its own |
 | `roundcheck <who> <spot>` | says what is in the way of a round |
 | `alllook <who\|side>` | everyone looks |
@@ -677,7 +677,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `lands` | `lands who:code` |
 | `large` | `large item:word` · `large off` |
 | `layer` | `layer who:code rest...` |
-| `leaves` | `leaves who:code right_or_left_or_entrance:word [run]` |
+| `leaves` | `leaves who:code side_or_entrance:word [run]` |
 | `letterbox` | `letterbox 1` · `letterbox 0` |
 | `light` | `light ambience:word [frames:duration]` |
 | `lightning` | `lightning who:code` · `lightning @ x:coordinate y:coordinate` |

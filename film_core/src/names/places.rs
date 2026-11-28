@@ -36,7 +36,7 @@ impl Tables {
 }
 
 /// The sides of every place: a way out that is not one of its own.
-pub const SIDES: [&str; 2] = ["left", "right"];
+pub const SIDES: [&str; 6] = ["left", "right", "up", "down", "top", "bottom"];
 
 impl Film {
     /// A way in or out a line says: a side, or one of the place's own; told

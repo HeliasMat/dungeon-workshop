@@ -1,7 +1,7 @@
 //! The place and who is in it: the ground and its named spots, paths walked,
 //! crowds, those who arrive and leave.
 
-use engine::{Beat, BodyBeat, CrowdForm, CrowdShape, Direction, Exit, Gait, Num, Pace, PlaceBeat, Point, Spot, Who};
+use engine::{Beat, BodyBeat, CrowdForm, CrowdShape, Direction, Edge, Exit, Gait, Num, Pace, PlaceBeat, Point, Spot, Who};
 
 use super::{BESIDE, OFF_SCREEN, Writer, way_to};
 use crate::notes::{Fate, Kind};
@@ -60,12 +60,12 @@ impl Writer<'_> {
             PlaceBeat::Arrives { who, to, gait, from, .. } => self.arrive(number, who, to, gait, from),
             PlaceBeat::Leaves { who, by, run } => {
                 let Some(actor) = self.who(number, *who) else { return };
-                let y = self.at.get(who).map_or(self.camera.1, |at| at.1);
-                let right = match by {
-                    Exit::Side { right } => *right,
-                    Exit::Named(_) => self.at.get(who).is_none_or(|at| at.0 >= self.camera.0),
+                let at = self.at.get(who).copied().unwrap_or(self.camera);
+                let side = match by {
+                    Exit::Side(side) => *side,
+                    Exit::Nearest | Exit::Named(_) => Edge::across(at.0 >= self.camera.0),
                 };
-                let to = (if right { self.camera.0 + OFF_SCREEN } else { self.camera.0 - OFF_SCREEN }, y);
+                let to = off_screen(self.camera, at, side);
                 self.calm();
                 self.go(*who, &actor, to, if *run { "2" } else { "1" }, false);
             }
@@ -84,11 +84,11 @@ impl Writer<'_> {
             self.go(*who, &actor, to, if gait.run { "2" } else { "1" }, false);
             return;
         }
-        let right = match from {
-            Some(Exit::Side { right }) => *right,
-            _ => to.0 >= self.camera.0,
+        let side = match from {
+            Some(Exit::Side(side)) => *side,
+            _ => Edge::across(to.0 >= self.camera.0),
         };
-        let start = (if right { self.camera.0 + OFF_SCREEN } else { self.camera.0 - OFF_SCREEN }, to.1);
+        let start = off_screen(self.camera, to, side);
         self.show_at(*who, &actor, start);
         let pace = if gait.run { "2" } else { "1" };
         self.go(*who, &actor, to, pace, false);
@@ -143,5 +143,16 @@ impl Writer<'_> {
                 self.wait_for(&actor);
             }
         }
+    }
+}
+
+/// Out of sight by a side of the screen, from where one is (its other way
+/// kept): left or right as far as half the screen and more, up or down so.
+fn off_screen(camera: (f32, f32), at: (f32, f32), side: Edge) -> (f32, f32) {
+    match side {
+        Edge::Left => (camera.0 - OFF_SCREEN, at.1),
+        Edge::Right => (camera.0 + OFF_SCREEN, at.1),
+        Edge::Up => (at.0, camera.1 - OFF_SCREEN),
+        Edge::Down => (at.0, camera.1 + OFF_SCREEN),
     }
 }
