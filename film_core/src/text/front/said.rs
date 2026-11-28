@@ -125,7 +125,10 @@ impl Lower<'_> {
                 // (`pikachu walk to right`: who first, then the word; read
                 // as `walk pikachu to right`.)
                 // (Someone kept by a name, known as it plays: who first too.)
-                let kept = !call.args.is_empty() && self.kept_who(&call.word.text);
+                // (A name given someone here, `for each t in squad`: who first,
+                // even named as a word, `t`, `face`.)
+                let given = call.args.first().is_some_and(|second| self.put.contains_key(&call.word.text) && self.lexicon.is_word(&second.text, &self.text));
+                let kept = !call.args.is_empty() && (self.kept_who(&call.word.text) || given);
                 let subject =
                     self.fighting == 0 && (kept || self.lexicon.subject_first(&call.word.text, call.args.first().map(|arg| arg.text.as_str()), &self.text));
                 let (mut line, rest) = match subject {

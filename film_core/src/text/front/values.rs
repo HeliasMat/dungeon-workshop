@@ -28,7 +28,10 @@ impl Lower<'_> {
             }
             // (`meowth.back`, a path with no braces: the value it reads.)
             ArgKind::Word if arg.text.contains('.') && !self.put.contains_key(&arg.text) => {
-                match language::expr::bare_path(&arg.text, arg.span.start).filter(|value| self.is_live(value)) {
+                // (`target.front(20px)`: a property given what it takes, too.)
+                let method = || language::expr::expression(&arg.text, arg.span.start).ok().filter(|value| matches!(value.kind, ExprKind::Method(..)));
+                let read = language::expr::bare_path(&arg.text, arg.span.start).or_else(method);
+                match read.filter(|value| self.is_live(value)) {
                     Some(value) => self.live_word(&value, number).unwrap_or_else(|| arg.text.clone()),
                     None => self.path_word(arg, number).unwrap_or_else(|| self.given_word(&arg.text)),
                 }
@@ -131,7 +134,8 @@ impl Lower<'_> {
         if word == "rank" {
             return Some(Operand::Number(self.rank as f64, false));
         }
-        if let Some(given) = self.given_value(word) {
+        // (A name given itself, as a recipe is checked alone: no number.)
+        if let Some(given) = self.given_value(word).filter(|given| given.words.first().is_none_or(|first| first != word)) {
             return self.operand(given.words.first()?);
         }
         if let Some(frames) = word.strip_suffix('f').and_then(|frames| frames.parse::<f64>().ok()) {

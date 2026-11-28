@@ -73,6 +73,9 @@ pub const UNIT: &str = "R-UNIT";
 /// A recipe calling recipes (or itself) more than 64 deep: the chain of
 /// calls told.
 pub const DEPTH: &str = "E-DEPTH";
+/// A recipe named as a word of the language: the word hidden in that film
+/// (told by every check, not only with `--all`).
+pub const HIDES: &str = "R-HIDES";
 
 /// What the words of a film say, with no code of their own yet, as the
 /// language's service tells it (`crate::service::diagnostics`).
@@ -110,6 +113,7 @@ pub const ALL: &[(&str, &str)] = &[
     (IT, "it outside where, sorted by, nearest"),
     (UNIT, "in a recipe, a bare number where a distance is wanted, taken as pixels"),
     (DEPTH, "a recipe calling recipes, or itself, more than 64 deep: the chain of calls told"),
+    (HIDES, "a recipe named as a word of the language: the word is hidden in that film"),
 ];
 
 #[cfg(test)]

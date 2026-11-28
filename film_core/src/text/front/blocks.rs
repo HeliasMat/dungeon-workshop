@@ -31,7 +31,8 @@ impl Lower<'_> {
             Opening::Recipe(recipe) => {
                 let line = format!("define {} {}", recipe.form.word.text, elements_text(&recipe.form.elements)).trim_end().to_string();
                 let doc = self.comments.join(" ");
-                let kept = RecipeText { form: recipe.form.clone(), body: block.body.clone(), text: self.text.clone(), span: stmt.span, doc, number };
+                let returns = recipe.returns.as_ref().map(language::format::type_text);
+                let kept = RecipeText { form: recipe.form.clone(), body: block.body.clone(), text: self.text.clone(), span: stmt.span, doc, number, returns };
                 self.made(number, line, Shape::Recipe(Arc::new(kept)));
             }
         }

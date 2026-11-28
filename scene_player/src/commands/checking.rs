@@ -84,7 +84,9 @@ fn count(number: usize, word: &str) -> String {
 /// The film's summary, then scene by scene what counts, written in `out`.
 /// What was wrong.
 pub fn show(out: &mut String, piece: &Piece, told: &Told, problems: &[Diagnostic], all: bool) -> usize {
-    let read_remarks: Vec<&Diagnostic> = problems.iter().filter(|problem| problem.is_remark()).collect();
+    // (A word hidden by a recipe named as it: told always, as a remark.)
+    let hides = |problem: &&Diagnostic| problem.code == Some(::film::codes::HIDES);
+    let (hidden, read_remarks): (Vec<&Diagnostic>, Vec<&Diagnostic>) = problems.iter().filter(|problem| problem.is_remark()).partition(hides);
     let (small, large): (Vec<&Seen>, Vec<&Seen>) = told.remarks.iter().partition(|seen| seen.small);
     let timeline = &told.timeline;
     // (How lines were read, `there`, `team`: details too.)
@@ -99,8 +101,11 @@ pub fn show(out: &mut String, piece: &Piece, told: &Told, problems: &[Diagnostic
         seconds(timeline.frames),
         count(timeline.scenes.len(), "scene"),
         count(told.wrong.len(), "problem"),
-        count(large.len(), "remark")
+        count(large.len() + hidden.len(), "remark")
     );
+    for problem in &hidden {
+        _ = writeln!(out, "  - {}", located(piece, problem));
+    }
     for problem in read_remarks.iter().filter(|_| all) {
         _ = writeln!(out, "  - {}", located(piece, problem));
     }

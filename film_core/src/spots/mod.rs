@@ -39,7 +39,8 @@ pub fn xy(x: i32, y: i32) -> Point {
 /// The last two words, when they are a point in pixels (`200 150`).
 fn ending_pixels(words: &[String]) -> Option<Point> {
     match words {
-        [.., x, y] if digits(x) && digits(y) => emit::point(x, y),
+        // (Or found as the film plays: `{_p_x} {_p_y}`, a point kept, worked out.)
+        [.., x, y] if (digits(x) || found_later(x)) && (digits(y) || found_later(y)) => emit::point(x, y),
         _ => None,
     }
 }
@@ -262,4 +263,9 @@ pub fn nowhere(film: &mut Film, words: &[String], number: usize, what: &str) {
     let known = film.spot_words();
     let close = nearby(words.last().map_or("", String::as_str), known.iter().map(String::as_str));
     film.wrong(number, format!("{what} “{}”{close}", words.join(" ")));
+}
+
+/// A number found as the film plays (`{_p_x}`).
+fn found_later(word: &str) -> bool {
+    word.len() > 2 && word.starts_with('{') && word.ends_with('}')
 }

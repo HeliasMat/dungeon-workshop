@@ -36,23 +36,23 @@ pub const WORDS: &[Word] = &[
         "walk",
         &[
             "who:pokemon [to] where:place [slow|brisk|slowly|fast] backward [in time:duration]",
-            "who:pokemon [to] where:place [slow|brisk|slowly|fast] [in time:duration] [arrives arrival:duration]",
+            "who:pokemon [to] where:place [slow|brisk|slowly|fast] [close] [in time:duration] [arrives arrival:duration]",
             "who:pokemon [to] where:place [slow|brisk|slowly|fast] via path...",
             "who:pokemon via path... [slow|brisk|slowly|fast] [in time:duration] [arrives arrival:duration]",
             "who:pokemon",
             "rest...",
         ],
-        "find, goes; approach (to someone); leaves (to offleft); slow, brisk: its pace; backward: its back to where it goes, stepping; via a b: by those places first; alone (`lapras walk`): on its feet whatever its kind, no floating, swimming nor going through walls (lands)",
+        "find, goes; approach (to someone: 40 pixels off; `close`: right up to his feet); leaves (to offleft); slow, brisk: its pace; backward: its back to where it goes, stepping; via a b: by those places first; alone (`lapras walk`): on its feet whatever its kind, no floating, swimming nor going through walls (lands)",
     ).family("Movement").ds_direct("MovePositionMark<actor>(1, Position) (slow 0.5, brisk faster), WaitExecuteLives; via: a wait at each point; backward: SlidePositionMark")
     .does(walked),
     Word::new(
         "run",
         &[
-            "who:pokemon [to] where:place [slowly|fast] [in time:duration] [arrives arrival:duration]",
+            "who:pokemon [to] where:place [slowly|fast] [close] [in time:duration] [arrives arrival:duration]",
             "who:pokemon via path... [slowly|fast] [in time:duration] [arrives arrival:duration]",
             "rest...",
         ],
-        "find, goes; chase (to someone)",
+        "find, goes; chase (to someone: beside him, 26 pixels off; `close`: right up to his feet)",
     ).family("Movement").ds_direct("MovePositionMark<actor>(2, Position), WaitExecuteLives")
     .does(walked),
     Word::new(
@@ -181,6 +181,18 @@ fn walks(film: &mut Film, line: &Line, who: &str) {
             let names: Vec<&str> = SPOTS.iter().map(|(name, _)| *name).collect();
             film.wrong(line.number, format!("to where? “{goal}” (a spot: {}; or someone)", names.join(", ")));
         }
+        // (`run to b close`: right up to b's feet, where b stands as the
+        // line plays, not beside him: a chase that ends touching.)
+        Goal::Nothing if line.args.has("close") => match film.other(&plain(&goal)) {
+            Some(other) => {
+                let (x, y) = (format!("_close{}_x", line.number), format!("_close{}_y", line.number));
+                film.beat(emit::position(other, x.clone(), y.clone()));
+                let at = engine::Point { x: engine::Num::Var(x), y: engine::Num::Var(y) };
+                film.on(who, |who| emit::walk_point(who, at.clone(), verb == "run"));
+                film.wait_for(who, line.wait);
+            }
+            None => film.not_a(&goal, "a Pokémon of the scene"),
+        },
         Goal::Nothing if pace != USUAL => {
             if let Some(spot) = film.spot_beside(&goal) {
                 go(film, who, spot, verb, line.wait, &pace, false);

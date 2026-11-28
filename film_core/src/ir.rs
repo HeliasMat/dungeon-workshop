@@ -196,6 +196,8 @@ pub struct RecipeText {
     pub span: Span,
     pub doc: String,
     pub number: usize,
+    /// The type of what it gives back (`-> point`), as written.
+    pub returns: Option<String>,
 }
 
 impl PartialEq for RecipeText {

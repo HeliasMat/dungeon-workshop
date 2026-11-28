@@ -29,6 +29,14 @@ impl Film {
         self.problems.push(Diagnostic::at(number, message).as_remark().on(span));
     }
 
+    /// A remark of a code of its own.
+    pub fn remark_coded(&mut self, number: usize, code: &'static str, message: String) {
+        self.remark(number, message);
+        if let Some(problem) = self.problems.pop() {
+            self.problems.push(problem.coded(code));
+        }
+    }
+
     /// Where the first words a problem quotes (`“…”`) are in the film's
     /// text: those of the line at hand, one after another, as written.
     fn quoted(&self, number: usize, message: &str) -> Option<(usize, usize)> {

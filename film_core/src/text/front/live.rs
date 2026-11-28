@@ -139,6 +139,7 @@ impl Lower<'_> {
             ExprKind::Binary(BinOp::Plus | BinOp::Minus | BinOp::Times | BinOp::Divide, left, right) => self.is_live(left) || self.is_live(right),
             ExprKind::Unary(UnOp::Minus, inner) => self.is_live(inner),
             ExprKind::Call(called, args) if called.text == "distance" => args.iter().any(|arg| !matches!(arg.kind, ExprKind::Name(_)) || self.is_live(arg)),
+            ExprKind::Call(called, _) => self.returns.contains_key(&called.text),
             _ => false,
         }
     }
@@ -260,6 +261,19 @@ impl Lower<'_> {
                 let (a, b) = (self.point_of(a, number)?, self.point_of(b, number)?);
                 let (x, y) = (self.calc(number, &a.0, "-", &b.0), self.calc(number, &a.1, "-", &b.1));
                 Some(Val::Num(self.get(number, "vector", "length", &[x, y])))
+            }
+            // (A recipe giving back a point, words, someone: kept as its type.)
+            ExprKind::Call(called, args) if self.returns.contains_key(&called.text) => {
+                let kind = kind_of(&self.returns[&called.text]);
+                let made = self.called(value.span, &called.text, args, number)?;
+                Some(match kind {
+                    Live::Who(_) => Val::Who(made, Some(self.cast.clone())),
+                    Live::Text => {
+                        self.kinds.insert(made.clone(), Live::Text);
+                        Val::Text(made)
+                    }
+                    kind => Self::named_val(&made, &kind),
+                })
             }
             ExprKind::Call(..) => self.value(value, number).map(Val::Num),
             ExprKind::Field(base, field) => self.property_val(value, base, field, &[], number),
@@ -647,6 +661,11 @@ impl Lower<'_> {
                 Live::Point
             }
             // (Words kept by a name: the name now its; a word as written, kept.)
+            // (What a recipe gives back, or into it: copied, not shared.)
+            Val::Text(words) if self.kinds.get(&words) == Some(&Live::Text) && (var.starts_with("_return_") || words.starts_with("_return_")) => {
+                self.flow(number, DataBeat::SetText { var: var.to_string(), text: format!("{{{words}}}") });
+                Live::Text
+            }
             Val::Text(words) if self.kinds.get(&words) == Some(&Live::Text) => {
                 self.rebind(var, &words);
                 return true;

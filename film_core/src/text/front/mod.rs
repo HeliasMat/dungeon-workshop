@@ -224,6 +224,7 @@ pub fn internal(lexicon: &'static Lexicon, text: &str, base: usize, language: &s
         watches: 0,
         switching: None,
         news: 0,
+        returns: returns_of(lexicon, text),
     };
     for diagnostic in parsed.diagnostics {
         let number = lower.number(diagnostic.bytes());
@@ -238,6 +239,24 @@ pub fn internal(lexicon: &'static Lexicon, text: &str, base: usize, language: &s
     let mut seen = std::collections::HashSet::new();
     lower.wrong.retain(|(_, told)| seen.insert((told.bytes(), told.code, told.message.clone())));
     Internal { lines: tree(lower.out, None), diagnostics: lower.wrong }
+}
+
+/// What each recipe a text can call gives back, past a number (`define
+/// way a:pokemon b:pokemon -> vector`): those it writes and the library's,
+/// read off their first lines.
+fn returns_of(lexicon: &'static Lexicon, text: &str) -> HashMap<String, String> {
+    let mut returns = HashMap::new();
+    for written in lexicon.recipe_files().map(|(_, text)| text).chain(std::iter::once(text)) {
+        for line in written.lines().map(str::trim) {
+            let Some(rest) = line.strip_prefix("define ") else { continue };
+            let (Some(name), Some((_, ty))) = (rest.split_whitespace().next(), rest.split_once("->")) else { continue };
+            let ty = ty.split('#').next().unwrap_or_default().trim();
+            if !ty.is_empty() && ty != "number" {
+                returns.insert(name.to_string(), ty.to_string());
+            }
+        }
+    }
+    returns
 }
 
 /// The tasks a file names, anywhere in it.
@@ -298,6 +317,7 @@ pub fn called(lexicon: &'static Lexicon, recipe: &RecipeText, call: CallOf, lang
         watches: (id as u32 + 1) * 1000,
         switching: None,
         news: 0,
+        returns: returns_of(lexicon, &recipe.text),
     };
     let body = own_names::own_names(&recipe.body, id);
     v3::task_names(&body, &mut lower.tasks);
@@ -379,6 +399,9 @@ struct Lower<'a> {
     switching: Option<(String, Vec<String>)>,
     /// The things made so far (`new grenade`), each a name of its own.
     news: usize,
+    /// What each recipe the text can call gives back, past a number
+    /// (`-> point`): its own and the library's (`returns_of`).
+    returns: HashMap<String, String>,
 }
 
 impl Lower<'_> {

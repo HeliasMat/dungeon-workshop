@@ -818,10 +818,21 @@ fn play_recipe(call: &Called, recipe: &Recipe, given: &[Given], depth: usize, re
     // (What it gives back, its call's own: the recipe's, read by the line
     // that called it, and its task's, `& as t` read by `t.result`.)
     if gives_back(&recipe.text.body) {
-        let own = engine::Value::Var(format!("_return_{id}"));
-        lines.push(Instr::beat(number, crate::emit::set(format!("_return_{}", recipe.name), own.clone())));
-        if let (true, Some(name)) = (meanwhile, name) {
-            lines.push(Instr::beat(number, crate::emit::set(engine::task_var(&plain(name), "result"), own)));
+        // (As its type keeps it: a point its two numbers, words as words.)
+        let sides: &[&str] = match recipe.text.returns.as_deref().map(|ty| ty.trim_end_matches('?')) {
+            Some("point" | "vector") => &["_x", "_y"],
+            Some("text" | "face" | "word") => &[],
+            _ => &[""],
+        };
+        let task = name.as_ref().filter(|_| meanwhile).map(|name| engine::task_var(&plain(name), "result"));
+        for into in std::iter::once(format!("_return_{}", recipe.name)).chain(task) {
+            if sides.is_empty() {
+                lines.push(Instr::beat(number, engine::Beat::Data(engine::DataBeat::SetText { var: into, text: format!("{{_return_{id}}}") })));
+                continue;
+            }
+            for side in sides {
+                lines.push(Instr::beat(number, crate::emit::set(format!("{into}{side}"), engine::Value::Var(format!("_return_{id}{side}")))));
+            }
         }
     }
     again_in_place(&mut lines, &recipe.name, &written[1..], id, number);
