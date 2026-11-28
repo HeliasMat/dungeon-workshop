@@ -330,13 +330,20 @@ fn words_line(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>, modif
     // (`line until event`, `line within 3s`: the line, stopped by them.)
     let plain = |arg: &Arg, said: &str| matches!(arg.kind, ArgKind::Word) && arg.text == said;
     if let Some(at) = found.iter().position(|arg| plain(arg, "until")).filter(|at| modifiers && *at + 1 < found.len()) {
+        // (`… until e as name`: a race's branch, named.)
+        let named = (found.len() >= at + 4 && plain(&found[found.len() - 2], "as") && matches!(found[found.len() - 1].kind, ArgKind::Word))
+            .then(|| {
+                let name = found.pop().expect("a name");
+                found.pop();
+                Name { text: name.text, span: name.span }
+            });
         let from = found[at + 1].span.start;
         let event_text = &text[from - start..found[found.len() - 1].span.end - start];
         let event = event(event_text, from, diagnostics)?;
         let line_span = found[..at].last().map_or(word.span, |last| word.span.to(last.span));
         found.truncate(at);
         let line = Stmt { span: line_span, kind: Kind::Call(Call { word, args: found }), beside: None, comment: None };
-        return Some(Read::Stmt(Kind::Until { line: Box::new(line), event }, beside));
+        return Some(Read::Stmt(Kind::Until { line: Box::new(line), event, named }, beside));
     }
     if modifiers
         && found.len() >= 2
@@ -587,6 +594,9 @@ fn event(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> Option<
         [who, "leaves"] if plain(who) => Some(Event::Leaves(name_at(who, start))),
         [who, "is", "ko"] if plain(who) => Some(Event::Knocked(name_at(who, start))),
         _ => match expression(text, start) {
+            // (`a near b 30px`, `a sees b or c sees b`: what happens, watched;
+            // `not a could_see b`, a test of it.)
+            Ok(test) if happening(&test) => happens(text, start).or(Some(Event::Becomes(test))),
             Ok(test) => Some(Event::Becomes(test)),
             // (Not a test: something that happens, `guard sees agent`, `a near b 40px`.)
             Err(wrong) => happens(text, start).or_else(|| {
@@ -594,6 +604,17 @@ fn event(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> Option<
                 None
             }),
         },
+    }
+}
+
+/// Whether a calculation is only what happens between two, or one of them
+/// (`a near b 30px or a hits b`).
+fn happening(test: &Expr) -> bool {
+    use crate::ast::{BinOp, ExprKind};
+    match &test.kind {
+        ExprKind::Relation(..) => true,
+        ExprKind::Binary(BinOp::Or, a, b) => happening(a) && happening(b),
+        _ => false,
     }
 }
 

@@ -136,6 +136,33 @@ impl Reader<'_> {
 
     fn comparison(&mut self) -> Result<Expr, Diagnostic> {
         let left = self.sum()?;
+        // (`a could_see b`, `a near b 30px`: whether it holds now.)
+        if let Some(Lexed { token: Token::Name(verb), span }) = self.peek().cloned()
+            && RELATIONS.contains(&verb.as_str())
+        {
+            self.at += 1;
+            let right = self.sum()?;
+            let measure = match self.peek().map(|token| &token.token) {
+                Some(Token::Distance(..) | Token::Number(_)) if verb == "near" => Some(Box::new(self.atom()?)),
+                Some(Token::Name(within)) if within == "within" && matches!(verb.as_str(), "sees" | "could_see") => {
+                    self.at += 1;
+                    Some(Box::new(self.sum()?))
+                }
+                _ => None,
+            };
+            let end = measure.as_ref().map_or(right.span, |measure| measure.span);
+            // (`not a could_see b`: not of the whole.)
+            let (not, left) = match left.kind {
+                ExprKind::Unary(UnOp::Not, inner) => (Some(left.span), *inner),
+                _ => (None, left),
+            };
+            let kind = ExprKind::Relation(Name { text: verb, span }, Box::new(left.clone()), Box::new(right), measure);
+            let made = Expr { span: left.span.to(end), kind };
+            return Ok(match not {
+                Some(at) => Expr { span: at.to(end), kind: ExprKind::Unary(UnOp::Not, Box::new(made)) },
+                None => made,
+            });
+        }
         let op = [("<", BinOp::Less), ("<=", BinOp::LessEq), (">", BinOp::More), (">=", BinOp::MoreEq), ("=", BinOp::Equal), ("!=", BinOp::NotEqual)]
             .into_iter()
             .find(|(sign, _)| self.is_sign(sign));
@@ -334,6 +361,10 @@ impl Reader<'_> {
         Ok(Expr { span: token.span, kind })
     }
 }
+
+/// The words between two that a calculation reads as a yes or no
+/// (`not guard could_see agent`).
+pub const RELATIONS: [&str; 5] = ["near", "sees", "could_see", "hits", "touches"];
 
 fn binary(op: BinOp, left: Expr, right: Expr) -> Expr {
     Expr { span: left.span.to(right.span), kind: ExprKind::Binary(op, Box::new(left), Box::new(right)) }

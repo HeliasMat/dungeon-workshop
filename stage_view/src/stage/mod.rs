@@ -105,6 +105,7 @@ impl Play {
     fn place(&mut self, art: &Art) {
         let Some(level) = self.sim.place else {
             self.ground = None;
+            self.sim.stage.place.upper = None;
             return;
         };
         if self.ground.as_ref().is_some_and(|(read, _)| *read == level) {
@@ -113,6 +114,11 @@ impl Play {
         let waiting = self.coming.iter().flat_map(|coming| coming.try_iter());
         let found = waiting.into_iter().find(|(read, _)| *read == level).map(|(_, ground)| ground).or_else(|| art.ground(level));
         self.ground = found.map(|ground| (level, ground));
+        // (Where its upper layer covers who stands behind: what `sees` reads.)
+        self.sim.stage.place.upper = self.ground().filter(|ground| !ground.upper.is_empty()).map(|ground| engine::UpperLayer {
+            tiles_wide: ground.cover.tiles_wide,
+            ground_line: std::sync::Arc::new(ground.cover.ground_line.clone()),
+        });
     }
 
     /// The place shown, read.

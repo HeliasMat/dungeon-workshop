@@ -283,6 +283,10 @@ impl Director {
             DataBeat::Get { var, of, prop, args } => self.get(stage, &var, &of, &prop, &args),
             DataBeat::Watch { id, once, leaves } => self.arm(id, once, &leaves, stage),
             DataBeat::Unwatch(id) => _ = self.schedule.watches.remove(&id),
+            DataBeat::Holds { var, leaf } => {
+                let holds = self.holds_now(&leaf, stage);
+                self.vars.insert(var, f64::from(u8::from(holds)));
+            }
             DataBeat::Same { var, a, b } => {
                 let same = self.key_of(&a) == self.key_of(&b);
                 self.vars.insert(var, f64::from(u8::from(same)));

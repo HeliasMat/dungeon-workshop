@@ -95,6 +95,12 @@ pub enum DataBeat {
     },
     /// An event watched no more.
     Unwatch(u32),
+    /// A number given 1 if a condition of an event holds now, else 0
+    /// (`holds seen sees a b 120 could`): `a could_see b` as a value.
+    Holds {
+        var: String,
+        leaf: Vec<String>,
+    },
     /// A number given 1 if the two are the same, else 0: words kept (a
     /// text, `movement`), someone (by his code, or a number holding him),
     /// a number, a word as written.
@@ -120,7 +126,7 @@ pub enum DataBeat {
 
 declare! {
     DataBeat;
-    hand: "calc", "get", "random", "same", "settext", "timer", "unwatch", "watch";
+    hand: "calc", "get", "holds", "random", "same", "settext", "timer", "unwatch", "watch";
     "set" => Set { var: Text, value: Value },
     "add" => Add { var: Text, value: Value = Value::parse("1") },
     "measure" => Measure { var: Text, a: Who, b: Who },
@@ -170,6 +176,11 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         "an event watched from now on, tested each frame after the stage moved, in the order of its number (`once`: waited for once): `near a b 40`, `sees a b 120 [could]`, `hits a b`, `strikes a`, `goes_off a`, `ko a`, `arrives a`, `leaves a`, `after 30` (frames), several with `or`; each time one goes from false to true, `_ev<n>` and `_ev<n>_count` count it, `_ev<n>_who`, `_ev<n>_other`, `_ev<n>_at_x`, `_ev<n>_at_y`, `_ev<n>_time` tell it. A film writes `when a sees b`, `whenever a hits b`, `until a near b 40px`",
     ),
     Form::new("unwatch", &["n:number"], "the event of that number watched no more"),
+    Form::new(
+        "holds",
+        &["name:word rest..."],
+        "1 if a condition of an event (as `watch` writes it: `sees a b 120 could`, `near a b 40`, `hits a b`…) holds now, else 0. A film writes `not guard could_see agent`, `if a near b 30px`",
+    ),
     Form::new("same", &["name:word first:word second:word"], "1 if the two are the same (words kept, someone, a number, a word), else 0"),
     Form::new(
         "sees",
@@ -209,6 +220,12 @@ pub(super) fn read(fields: &Fields) -> Option<DataBeat> {
             DataBeat::Watch { id, once, leaves }
         }
         "unwatch" => DataBeat::Unwatch(fields.spelled().get(1)?.parse().ok()?),
+        "holds" => {
+            let words = fields.spelled();
+            let leaf = words.get(2..)?.to_vec();
+            crate::script::events::Leaf::read(&leaf)?;
+            DataBeat::Holds { var: words.get(1)?.clone(), leaf }
+        }
         "same" => {
             let words = fields.spelled();
             if words.len() != 4 {

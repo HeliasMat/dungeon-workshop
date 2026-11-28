@@ -40,10 +40,35 @@ pub struct Note {
     pub mentions: Vec<diagnostics::Mention>,
 }
 
+/// The place's upper layer as something to stand behind: for each 8-pixel
+/// tile of it, the line where what it belongs to meets the ground (0: it
+/// covers no one there). Who stands above that line is behind it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UpperLayer {
+    pub tiles_wide: usize,
+    pub ground_line: std::sync::Arc<Vec<u16>>,
+}
+
+impl UpperLayer {
+    const TILE: f32 = 8.0;
+
+    /// Whether a point of one standing with his feet so low is under it.
+    pub fn covers(&self, at: Vec2, feet: f32) -> bool {
+        if at.x < 0.0 || at.y < 0.0 {
+            return false;
+        }
+        let (column, row) = ((at.x / Self::TILE) as usize, (at.y / Self::TILE) as usize);
+        column < self.tiles_wide && self.ground_line.get(row * self.tiles_wide + column).is_some_and(|line| f32::from(*line) > feet)
+    }
+}
+
 /// What the stage knows of the ground it stands on.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Placing {
     pub ground: Option<Ground>,
+    /// Where the place's upper layer (tree crowns, roofs) covers who stands
+    /// behind it, if the place's pictures are known (whoever draws tells it).
+    pub upper: Option<UpperLayer>,
     pub middle: Vec2,
     /// Those who walk at a pace of their own, until their next walk.
     pub paced: HashSet<Who>,

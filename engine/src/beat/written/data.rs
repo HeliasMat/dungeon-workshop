@@ -44,6 +44,7 @@ impl DataBeat {
                 words
             }
             DataBeat::Unwatch(id) => line(&["unwatch", &id.to_string()]),
+            DataBeat::Holds { var, leaf } => ["holds", var].into_iter().map(str::to_string).chain(leaf.iter().cloned()).collect(),
             DataBeat::Get { var, of, prop, args } => ["get", var, of, prop].into_iter().map(str::to_string).chain(args.iter().cloned()).collect(),
             DataBeat::Same { var, a, b } => line(&["same", var, a, b]),
             DataBeat::Timer { var, frames: time } => {

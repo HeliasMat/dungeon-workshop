@@ -92,10 +92,12 @@ pub enum Kind {
     /// `stop name`: the task, block or line named by `as name` stopped
     /// (a `stop` of someone, `stop pikachu`, stays the word's).
     Stop(Name),
-    /// `line until event`: the line, stopped when the event happens.
+    /// `line until event [as name]`: the line, stopped when the event
+    /// happens; named, a race's branch (`wait until a near b 30px as caught`).
     Until {
         line: Box<Stmt>,
         event: Event,
+        named: Option<Name>,
     },
     /// `line within 3s`: the line, stopped if it is not over by then.
     Within {
@@ -442,6 +444,9 @@ pub enum ExprKind {
     Method(Box<Expr>, Name, Vec<Expr>),
     /// `new grenade`: a thing made as the line plays.
     New(Name),
+    /// `guard could_see agent`, `a near b 30px`, `a sees b within 80px`,
+    /// `a hits b`: whether a condition of an event holds now (a yes or no).
+    Relation(Name, Box<Expr>, Box<Expr>, Option<Box<Expr>>),
     /// A calculation that does not read, kept as written (its diagnostic
     /// says why).
     Unreadable(String),

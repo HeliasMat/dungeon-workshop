@@ -43,6 +43,7 @@ mod blocks;
 mod events;
 mod helpers;
 mod live;
+mod own_names;
 mod said;
 pub mod types;
 mod v3;
@@ -298,11 +299,12 @@ pub fn called(lexicon: &'static Lexicon, recipe: &RecipeText, call: CallOf, lang
         switching: None,
         news: 0,
     };
-    v3::task_names(&recipe.body, &mut lower.tasks);
+    let body = own_names::own_names(&recipe.body, id);
+    v3::task_names(&body, &mut lower.tasks);
     for (name, words) in found {
         lower.word(number, "find_place", std::iter::once(format!("_p{id}_{name}")).chain(words).collect());
     }
-    lower.stmts(&recipe.body);
+    lower.stmts(&body);
     if lower.recipe.as_ref().is_some_and(|within| within.early) {
         lower.engine(number, format!("label _returned_{id}"));
     }

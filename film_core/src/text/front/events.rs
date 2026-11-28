@@ -131,6 +131,33 @@ impl Lower<'_> {
         })
     }
 
+    /// `guard could_see agent`, `a near b 30px` in a calculation: 1 if it
+    /// holds as the line plays, else 0 (`holds`), the name of that number.
+    pub(super) fn relation(&mut self, value: &Expr, number: usize) -> Option<String> {
+        let ExprKind::Relation(verb, a, b, measure) = &value.kind else { return None };
+        let named = |side: &Expr| match &side.kind {
+            ExprKind::Name(name) => Some(Name { text: name.clone(), span: side.span }),
+            _ => None,
+        };
+        let (Some(who), Some(other)) = (named(a), named(b)) else {
+            self.error(value.span, format!("“{verb}” is between two named: “guard {verb} agent”", verb = verb.text));
+            return None;
+        };
+        let happening = Happening {
+            span: value.span,
+            any: false,
+            who,
+            verb: verb.clone(),
+            other: Some(other),
+            measure: measure.as_deref().cloned(),
+            within: verb.text != "near" && measure.is_some(),
+        };
+        let leaves = self.leaves(&Event::Happens(happening), number)?;
+        let made = self.temp();
+        self.engine(number, format!("holds {made} {}", leaves.first()?));
+        Some(made)
+    }
+
     /// An event watched from here on: its number (`once`: a `when`'s).
     fn watch(&mut self, event: &Event, once: bool, number: usize) -> Option<u32> {
         let leaves = self.leaves(event, number)?;

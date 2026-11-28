@@ -413,6 +413,7 @@ Numbers by name, kept in the story's save (a choice in chapter 2 counts in chapt
 | `same <name> <first> <second>` | 1 if the two are the same (words kept, someone, a number, a word), else 0 |
 | `watch <n> …` | an event watched from now on, tested each frame after the stage moved, in the order of its number (`once`: waited for once): `near a b 40`, `sees a b 120 [could]`, `hits a b`, `strikes a`, `goes_off a`, `ko a`, `arrives a`, `leaves a`, `after 30` (frames), several with `or`; each time one goes from false to true, `_ev<n>` and `_ev<n>_count` count it, `_ev<n>_who`, `_ev<n>_other`, `_ev<n>_at_x`, `_ev<n>_at_y`, `_ev<n>_time` tell it. A film writes `when a sees b`, `whenever a hits b`, `until a near b 40px` |
 | `unwatch <n>` | the event of that number watched no more |
+| `holds <name> …` | 1 if a condition of an event (as `watch` writes it: `sees a b 120 could`, `near a b 40`, `hits a b`…) holds now, else 0. A film writes `not guard could_see agent`, `if a near b 30px` |
 | `list <name> <a,b,c>` | a list: `name1`, `name2`, `name3`, and `name_count` (how many); read by its rank with `{name{i}}` or `set x name{i}` |
 | `sees <name> <watcher> <who> [distance] [angle]` | 1 if the watcher sees them: close enough (64 pixels), in front of them in this cone (90 degrees), with no wall between them |
 | `settext <name> <words>` | words kept under this name, put into texts by `{name}`; kept in the save |
@@ -673,6 +674,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `height` | `height who:code height:number [frames:duration]` |
 | `hold` | `hold item:word who:code` · `hold item:word off` |
 | `holdgaze` | `holdgaze who:code [rest...]` |
+| `holds` | `holds name:word rest...` |
 | `hop` | `hop who:code x:coordinate y:coordinate height:number frames:duration` · `hop` |
 | `hovers` | `hovers who:code` |
 | `hud` | `hud [rest...]` · `hud [place:word] off` |

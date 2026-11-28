@@ -65,7 +65,7 @@ pub use layers::*;
 pub use light::*;
 pub use motion::*;
 pub use node::{Node, SetError};
-pub use placing::{Note, Placing};
+pub use placing::{Note, Placing, UpperLayer};
 pub use shots::*;
 pub use thing::*;
 pub use tracks::Track;

@@ -126,7 +126,10 @@ pub fn stmt_text(stmt: &Stmt) -> String {
         Kind::Break => "break".to_string(),
         Kind::Continue => "next".to_string(),
         Kind::Stop(name) => format!("stop {}", name.text),
-        Kind::Until { line, event } => format!("{} until {}", stmt_text(line), event_text(event)),
+        Kind::Until { line, event, named } => {
+            let named = named.as_ref().map_or(String::new(), |name| format!(" as {}", name.text));
+            format!("{} until {}{named}", stmt_text(line), event_text(event))
+        }
         Kind::Within { line, limit } => format!("{} within {}", stmt_text(line), expression(limit)),
         Kind::Unreadable(raw) => raw.clone(),
         Kind::Block(block) => {
@@ -346,5 +349,13 @@ pub fn expression(expr: &Expr) -> String {
         ExprKind::SortedBy(list, by) => format!("{} sorted by {}", wrapped(list, binding(list) < 1), expression(by)),
         ExprKind::Nearest(list, to) => format!("{} nearest {}", wrapped(list, binding(list) < 1), expression(to)),
         ExprKind::New(made) => format!("new {}", made.text),
+        ExprKind::Relation(verb, a, b, measure) => {
+            let measure = match measure {
+                Some(measure) if verb.text == "near" => format!(" {}", expression(measure)),
+                Some(measure) => format!(" within {}", expression(measure)),
+                None => String::new(),
+            };
+            format!("{} {} {}{measure}", expression(a), verb.text, expression(b))
+        }
     }
 }

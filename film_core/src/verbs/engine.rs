@@ -68,6 +68,7 @@ pub const WORDS: &[Word] = &[
     Word::new("get", &["name:word who:word property:word rest..."], "get"),
     Word::new("watch", &["n:number rest..."], "watch"),
     Word::new("unwatch", &["n:number"], "unwatch"),
+    Word::new("holds", &["name:word rest..."], "holds"),
     Word::new("same", &["name:word first:word second:word"], "same"),
     Word::new("calc", &["name:word a:word op:word b:word"], "calc"),
     Word::new("rise", &["who:word height:number d:duration"], "rise").lasts(),

@@ -268,6 +268,7 @@ mod doc;
 mod docs;
 mod ds;
 mod fights;
+mod gaps;
 mod grammar;
 mod hostile;
 mod calls;

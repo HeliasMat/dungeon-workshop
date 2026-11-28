@@ -66,7 +66,7 @@ fn the_blocks_of_time_read() {
     assert!(matches!(opening(&body[4]), Opening::When(Event::Happens(happening))
         if happening.verb.text == "sees" && happening.other.as_ref().is_some_and(|other| other.text == "agent")
             && matches!(happening.measure.as_ref().map(|measure| &measure.kind), Some(ExprKind::Distance(120.0, DistanceUnit::Pixels)))));
-    assert!(matches!(&body[5].kind, Kind::Until { line, event: Event::Happens(_) } if matches!(&line.kind, Kind::Call(call) if call.word.text == "murkrow")));
+    assert!(matches!(&body[5].kind, Kind::Until { line, event: Event::Happens(_), .. } if matches!(&line.kind, Kind::Call(call) if call.word.text == "murkrow")));
     assert!(matches!(&body[6].kind, Kind::Within { limit, .. } if matches!(limit.kind, ExprKind::Duration(_))));
     // (`stop off`: what `as off` names; `stop pichu` stays the word.)
     assert!(matches!(&body[7].kind, Kind::Stop(name) if name.text == "off"));

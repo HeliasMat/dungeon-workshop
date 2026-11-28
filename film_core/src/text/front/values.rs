@@ -338,6 +338,7 @@ impl Lower<'_> {
                 return None;
             }
             ExprKind::Unreadable(_) => return None,
+            ExprKind::Relation(..) => return self.relation(value, number),
         })
     }
 

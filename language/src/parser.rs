@@ -204,7 +204,11 @@ fn stops(file: &mut File) {
                     named(&block.body, into);
                     block.parts.iter().for_each(|part| named(&part.body, into));
                 }
-                Kind::Until { line, .. } | Kind::Within { line, .. } => named(std::slice::from_ref(&**line), into),
+                Kind::Until { line, named: name, .. } => {
+                    into.extend(name.iter().map(|name| name.text.clone()));
+                    named(std::slice::from_ref(&**line), into);
+                }
+                Kind::Within { line, .. } => named(std::slice::from_ref(&**line), into),
                 _ => {}
             }
         }

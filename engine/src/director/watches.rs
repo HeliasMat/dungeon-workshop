@@ -48,6 +48,13 @@ impl Director {
         self.schedule.watches.insert(id, watch);
     }
 
+    /// Whether a condition of an event holds now (`holds`).
+    pub(super) fn holds_now(&self, leaf: &[String], stage: &Stage) -> bool {
+        let who = |word: &str| self.who_of(word);
+        let hidden = |one: Who| self.hiding(one);
+        Leaf::read(leaf).is_some_and(|leaf| leaf.test(stage, &who, &hidden, 0.0).holds)
+    }
+
     /// Every event tested, in the order of their numbers, on the stage as
     /// it is: one happens when one of its conditions becomes true.
     pub(super) fn test_watches(&mut self, stage: &Stage) {

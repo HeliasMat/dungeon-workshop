@@ -373,7 +373,7 @@ impl Checker {
                 }
             }
             Kind::Call(call) => self.call(call),
-            Kind::Until { line, event } => {
+            Kind::Until { line, event, .. } => {
                 self.stmt(line);
                 self.event(event);
             }
@@ -697,6 +697,14 @@ impl Checker {
                 if nearest { element } else { ty }
             }
             ExprKind::New(_) => Ty::Of(Owner::Thing),
+            ExprKind::Relation(_, a, b, measure) => {
+                self.infer(a, false);
+                self.infer(b, false);
+                if let Some(measure) = measure {
+                    self.infer(measure, false);
+                }
+                Ty::Bool
+            }
         }
     }
 

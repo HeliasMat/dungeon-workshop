@@ -190,7 +190,21 @@ const fn assets_hit_mark() -> u8 {
 /// Whether one is hidden from sight: crouched behind something (`hide`),
 /// not shown, or faint.
 fn hides(stage: &Stage, one: Who, hidden: &dyn Fn(Who) -> bool) -> bool {
-    hidden(one) || stage.cast.get(&one).is_none_or(|actor| !actor.seen() || actor.looks.opacity < FAINT)
+    hidden(one) || stage.cast.get(&one).is_none_or(|actor| !actor.seen() || actor.looks.opacity < FAINT) || stage.under_upper(one)
+}
+
+impl Stage {
+    /// Whether the place's upper layer (tree crowns, roofs) covers one: his
+    /// head and his middle under it, as it is drawn over him; not one told
+    /// a rank over it.
+    pub fn under_upper(&self, one: Who) -> bool {
+        let (Some(upper), Some(actor)) = (self.place.upper.as_ref(), self.cast.get(&one)) else { return false };
+        if self.over_place_upper(one) {
+            return false;
+        }
+        let feet = actor.position.y;
+        [BodyPart::Head, BodyPart::Middle].into_iter().all(|part| upper.covers(self.body_point(one, part).unwrap_or(actor.position), feet))
+    }
 }
 
 impl Stage {
@@ -268,6 +282,30 @@ mod tests {
         }
         let (stage, ..) = stage_of(Some(Ground::new(rows)));
         assert!(!sees.test(&stage, &named, &nobody, 0.0).holds);
+    }
+
+    #[test]
+    fn one_under_the_place_s_upper_layer_is_not_seen() {
+        let (mut stage, guard, agent) = stage_of(None);
+        let named = |word: &str| Who::parse(word);
+        let nobody = |_: Who| false;
+        let sees = Leaf::Sees { a: guard.to_string(), b: agent.to_string(), within: SIGHT, could: false };
+        // (A roof over the agent, meeting the ground below his feet.)
+        let (wide, high) = (30, 20);
+        let mut lines = vec![0u16; wide * high];
+        for row in 0..12 {
+            for column in 12..18 {
+                lines[row * wide + column] = 96;
+            }
+        }
+        stage.place.upper = Some(crate::stage::UpperLayer { tiles_wide: wide, ground_line: std::sync::Arc::new(lines) });
+        assert!(stage.under_upper(agent));
+        assert!(!sees.test(&stage, &named, &nobody, 0.0).holds);
+        let could = Leaf::Sees { a: guard.to_string(), b: agent.to_string(), within: SIGHT, could: true };
+        assert!(could.test(&stage, &named, &nobody, 0.0).holds);
+        // (Below the roof's line: before it, seen.)
+        stage.cast.get_mut(&agent).expect("put").position = Vec2::new(120.0, 100.0);
+        assert!(!stage.under_upper(agent));
     }
 
     #[test]

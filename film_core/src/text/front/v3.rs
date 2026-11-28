@@ -107,15 +107,15 @@ impl Lower<'_> {
             // (Any task named by `as name`: a block, a line beside, an `every`, a branch.)
             Kind::Stop(name) => self.flow(number, crate::emit::cancel(crate::words::plain(&name.text))),
             // (`wait until test`: until it holds.)
-            Kind::Until { line, event: Event::Becomes(test) } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) => {
+            Kind::Until { line, event: Event::Becomes(test), .. } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) => {
                 self.wait_until(test, number);
             }
             // (`wait until e`: until the event happens.)
-            Kind::Until { line, event } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) => {
+            Kind::Until { line, event, .. } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) => {
                 self.until(event, number);
             }
             // (A race of the line and what waits for the event.)
-            Kind::Until { line, event } => {
+            Kind::Until { line, event, .. } => {
                 let branches = vec![Branch::Line(line), Branch::Until(event)];
                 if branches.iter().all(|branch| self.ready(branch)) {
                     self.race(branches, number);
@@ -357,6 +357,11 @@ pub(super) enum Branch<'s> {
 fn branch_named(stmt: &Stmt) -> (Option<String>, Option<Stmt>) {
     match &stmt.kind {
         Kind::Block(block) if matches!(block.opening, Opening::Do) => (block.named.as_ref().map(|name| name.text.clone()), None),
+        // (`wait until e as caught`: the line without its name.)
+        Kind::Until { line, event, named: Some(name) } => {
+            let kind = Kind::Until { line: line.clone(), event: event.clone(), named: None };
+            (Some(name.text.clone()), Some(Stmt { kind, ..stmt.clone() }))
+        }
         Kind::Call(call) if call.args.len() >= 2 && call.args[call.args.len() - 2].text == "as" => {
             let mut call = call.clone();
             let name = call.args.pop().map(|arg| arg.text);
@@ -383,7 +388,11 @@ pub(crate) fn task_names(stmts: &[Stmt], into: &mut std::collections::HashSet<St
                 task_names(&block.body, into);
                 block.parts.iter().for_each(|part| task_names(&part.body, into));
             }
-            Kind::Until { line, .. } | Kind::Within { line, .. } => task_names(std::slice::from_ref(&**line), into),
+            Kind::Until { line, named, .. } => {
+                into.extend(named.iter().map(|name| name.text.clone()));
+                task_names(std::slice::from_ref(&**line), into);
+            }
+            Kind::Within { line, .. } => task_names(std::slice::from_ref(&**line), into),
             _ => {}
         }
     }

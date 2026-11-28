@@ -66,7 +66,7 @@ pub use stage::tracks;
 pub use stage::{
     Actor, Body, BodyPart, Bolt, Bubble, Camera, Caption, Credits, Cue, Cutaway, Drawn, Effect, Emotes, Fade, Flash, Gauge, Glance, HEAD, LIFT, Layer,
     Letterbox, Light, LogLine, Mix, Note, Orbit, Pan, Particle, PlacedPicture, Placing, PlayState, Popup, Quake, SHEETS, SHOT_FRAMES, SetError, Shake, Sheet,
-    Showing, Spotlight, Stage, Swing, Thing, Tint, Train, Tween, Viewport, WALK, Wipe, Words, Zoom, attribute, towards, z_table,
+    Showing, Spotlight, Stage, Swing, Thing, Tint, Train, Tween, UpperLayer, Viewport, WALK, Wipe, Words, Zoom, attribute, towards, z_table,
 };
 pub use vocabulary::{GameAsk, Vocabulary};
 pub use who::Who;
