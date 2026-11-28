@@ -154,6 +154,12 @@ impl Lexicon {
             .map_or(crate::time::WordTime::ByLine, Word::timing)
     }
 
+    /// The time of a word, by its first group that has it (none: not a word
+    /// of the groups; a recipe's is its lines').
+    pub fn time_of(&'static self, word: &str) -> Option<crate::time::WordTime> {
+        self.all_groups().flat_map(|group| group.words.iter()).find(|known| known.word == word).map(Word::timing)
+    }
+
     /// The engine's commands whose time is not instant: each its word and its time.
     pub fn engine_times(&'static self) -> impl Iterator<Item = (&'static str, crate::time::WordTime)> {
         ENGINE

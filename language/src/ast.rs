@@ -89,6 +89,19 @@ pub enum Kind {
     Break,
     /// `next`
     Continue,
+    /// `stop name`: the task, block or line named by `as name` stopped
+    /// (a `stop` of someone, `stop pikachu`, stays the word's).
+    Stop(Name),
+    /// `line until event`: the line, stopped when the event happens.
+    Until {
+        line: Box<Stmt>,
+        event: Event,
+    },
+    /// `line within 3s`: the line, stopped if it is not over by then.
+    Within {
+        line: Box<Stmt>,
+        limit: Expr,
+    },
     Block(Box<Block>),
     /// A line that does not read, kept as written (its diagnostic says why).
     Unreadable(String),
@@ -164,6 +177,16 @@ pub enum ArgKind {
     /// `{expr}`
     Value(Expr),
 }
+
+/// How a distance was written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DistanceUnit {
+    Pixels,
+    Tiles,
+}
+
+/// The pixels of a tile.
+pub const TILE: f64 = 8.0;
 
 /// A duration, in the unit it was written in.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -241,6 +264,16 @@ pub enum Opening {
     Together,
     /// `beside`
     Beside,
+    /// `race`: its lines at once, the first over wins, the others stopped.
+    Race,
+    /// `do` … `end`: lines that count as one (a branch; `end &` beside).
+    Do,
+    /// `track who`: lines beside the film whose lines have who first.
+    Track(Name),
+    /// `whenever event`: its lines each time the event happens.
+    Whenever(Event),
+    /// `on stop`: lines played when the block holding it is stopped.
+    OnStop,
     When(Event),
     /// `at mark [± duration]`; `at 12s` (so long after the scene's start),
     /// `at music 12s` (once the music has played so long): then `mark`
@@ -271,6 +304,11 @@ impl Opening {
             Opening::While(_) => "while",
             Opening::Together => "together",
             Opening::Beside => "beside",
+            Opening::Race => "race",
+            Opening::Do => "do",
+            Opening::Track(_) => "track",
+            Opening::Whenever(_) => "whenever",
+            Opening::OnStop => "on stop",
             Opening::When(_) => "when",
             Opening::At { .. } => "at",
             Opening::Every(_) => "every",
@@ -304,6 +342,28 @@ pub enum Event {
     Knocked(Name),
     /// As soon as it is true.
     Becomes(Expr),
+    /// Something that happens to someone (`guard sees agent`, `rocket hits
+    /// meowth`, `a near b 40px`, `pikachu strikes`, `any grenade goes_off`).
+    Happens(Happening),
+    /// `e1 or e2`: the first of the two.
+    Either(Box<Event>, Box<Event>),
+}
+
+/// Something that happens, as written: `[any] who verb [other] [measure]`
+/// (`a near b 40px`, `a sees b within 120px`, `music reaches 12s`); the
+/// meaning says which verbs are events.
+#[derive(Clone, Debug)]
+pub struct Happening {
+    pub span: Span,
+    /// `any grenade goes_off`: any of them.
+    pub any: bool,
+    pub who: Name,
+    pub verb: Name,
+    pub other: Option<Name>,
+    /// A distance, a time (`40px`, `within 120px`, `12s`).
+    pub measure: Option<Expr>,
+    /// Its measure written after `within` (`a sees b within 120px`).
+    pub within: bool,
 }
 
 /// `define form [-> type]`
@@ -350,6 +410,10 @@ pub struct Expr {
 pub enum ExprKind {
     Number(f64),
     Duration(Duration),
+    /// `40px`, `5 tiles`: in pixels (a tile is 8), as written.
+    Distance(f64, DistanceUnit),
+    /// `45deg`
+    Angle(f64),
     Text(String),
     Bool(bool),
     Nothing,
@@ -365,6 +429,19 @@ pub enum ExprKind {
     Index(Box<Expr>, Box<Expr>),
     /// `f(a, b)`
     Call(Name, Vec<Expr>),
+    /// `[target: meowth, shots: 3]`: values kept together, each by its name.
+    Record(Vec<(Name, Expr)>),
+    /// `list where test`: those of the list for which the test holds (`it`
+    /// each of them).
+    Where(Box<Expr>, Box<Expr>),
+    /// `list sorted by value`: the list, by the value of each (`it`).
+    SortedBy(Box<Expr>, Box<Expr>),
+    /// `list nearest who`: the one of the list nearest who (or a point).
+    Nearest(Box<Expr>, Box<Expr>),
+    /// `v.turned(90deg)`: a property given what it takes.
+    Method(Box<Expr>, Name, Vec<Expr>),
+    /// `new grenade`: a thing made as the line plays.
+    New(Name),
     /// A calculation that does not read, kept as written (its diagnostic
     /// says why).
     Unreadable(String),

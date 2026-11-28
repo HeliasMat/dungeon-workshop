@@ -51,6 +51,26 @@ pub const DS_SPECIES: &str = "R-DS-SPECIES";
 /// of it yet: an item, an engine's command with no DS operation.
 pub const DS_LEFT: &str = "R-DS-LEFT";
 
+/// What the language reads and checks but does not play yet (a block of
+/// the language's v3: `race`, `on stop`, `whenever`…; a value read later):
+/// the step that brings it said.
+pub const NOT_YET: &str = "E-NOT-YET";
+/// A value of another type than the one wanted there (`walk to 3s`), the
+/// fix when one fits.
+pub const TYPE: &str = "E-TYPE";
+/// A recipe that lasts called in a calculation (`let v = way(a, b)` when
+/// `way` walks): instant ones only are called there.
+pub const TIME_IN_EXPR: &str = "E-TIME-IN-EXPR";
+/// A line that lasts in an `on stop` block: it tidies up, at once.
+pub const STOP_TIME: &str = "E-STOP-TIME";
+/// An event the language does not know (`when a smells b`).
+pub const EVENT: &str = "E-EVENT";
+/// `it` outside what goes through a list (`where`, `sorted by`, `nearest`).
+pub const IT: &str = "E-IT";
+/// In a recipe, a bare number where a distance is wanted: taken as pixels
+/// (`40` is `40px`).
+pub const UNIT: &str = "R-UNIT";
+
 /// What the words of a film say, with no code of their own yet, as the
 /// language's service tells it (`crate::service::diagnostics`).
 pub const WORDS: &str = "film";
@@ -79,6 +99,13 @@ pub const ALL: &[(&str, &str)] = &[
     (DS_ZOOM, "in a film for ds: a zoom, or a frame wider than the screen: Sky has no zoom"),
     (DS_SPECIES, "in a film for ds: a Pokémon or form SpriteCollab adds with no sheets in the data to put in the ROM: drawn as its base species or a stand-in"),
     (DS_LEFT, "in a film for ds: what the export leaves out: an engine's command with no DS operation (not on an item, which is shown)"),
+    (NOT_YET, "read and checked, not played yet: a construct or a value of the language v3, the step that brings it said"),
+    (TYPE, "a value of another type than the one wanted there (the fix when one fits)"),
+    (TIME_IN_EXPR, "a recipe that lasts called in a calculation: only instant ones are"),
+    (STOP_TIME, "a line that lasts in an on stop block: it tidies up at once"),
+    (EVENT, "an event the language does not know"),
+    (IT, "it outside where, sorted by, nearest"),
+    (UNIT, "in a recipe, a bare number where a distance is wanted, taken as pixels"),
 ];
 
 #[cfg(test)]

@@ -40,7 +40,12 @@ use crate::verbs::Lexicon;
 mod blocks;
 mod helpers;
 mod said;
+pub mod types;
+mod v3;
 mod values;
+
+#[cfg(test)]
+mod tests;
 
 use helpers::*;
 
@@ -205,12 +210,21 @@ pub fn internal(lexicon: &'static Lexicon, text: &str, base: usize, language: &s
         language: language.to_string(),
         lexicon,
         story: crate::plot::names_of(&parsed.file),
+        track: None,
+        everies: Default::default(),
     };
     for diagnostic in parsed.diagnostics {
         let number = lower.number(diagnostic.bytes());
         lower.wrong.push((number, diagnostic));
     }
+    // (Typed before it is written: what the lines write tells the same once.)
+    for diagnostic in types::check(&parsed.file, lexicon).diagnostics {
+        let number = lower.number(diagnostic.bytes());
+        lower.wrong.push((number, diagnostic));
+    }
     lower.file(&parsed.file);
+    let mut seen = std::collections::HashSet::new();
+    lower.wrong.retain(|(_, told)| seen.insert((told.bytes(), told.code, told.message.clone())));
     Internal { lines: tree(lower.out, None), diagnostics: lower.wrong }
 }
 
@@ -255,6 +269,8 @@ pub fn called(lexicon: &'static Lexicon, recipe: &RecipeText, call: CallOf, lang
         language: language.to_string(),
         lexicon,
         story: Vec::new(),
+        track: None,
+        everies: Default::default(),
     };
     for (name, words) in found {
         lower.word(number, "find_place", std::iter::once(format!("_p{id}_{name}")).chain(words).collect());
@@ -314,6 +330,10 @@ struct Lower<'a> {
     /// The film's moments and scenes by name, for `seen(name)` to be checked
     /// (none in a recipe: its calls name them).
     story: Vec<String>,
+    /// Who the `track` at hand is of: its lines have him first.
+    track: Option<String>,
+    /// The `every … as name` blocks so far, which `stop name` stops.
+    everies: std::collections::HashSet<String>,
 }
 
 impl Lower<'_> {

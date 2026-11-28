@@ -25,6 +25,9 @@ impl Lower<'_> {
             Opening::Choice => self.choice(block, number, end),
             Opening::Fight(args) => self.fight(block, args, number),
             Opening::Word(call) => self.word_block(block, call, number, end),
+            Opening::Race | Opening::Do | Opening::Track(_) | Opening::Whenever(_) | Opening::OnStop | Opening::When(Event::Happens(_) | Event::Either(..)) => {
+                self.v3_block(stmt, block, number, end);
+            }
             Opening::Recipe(recipe) => {
                 let line = format!("define {} {}", recipe.form.word.text, elements_text(&recipe.form.elements)).trim_end().to_string();
                 let doc = self.comments.join(" ");
@@ -500,6 +503,7 @@ impl Lower<'_> {
             },
             |name| name.text.clone(),
         );
+        self.everies.insert(name.clone());
         let active = format!("_active_{name}");
         self.flow(number, crate::emit::set(&active, Value::Number(1.0)));
         self.open(number, format!("beside {name}"));

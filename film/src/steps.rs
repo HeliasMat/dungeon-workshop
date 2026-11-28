@@ -155,6 +155,8 @@ fn told_stmt(out: &mut String, stmt: &Stmt, depth: usize, line: &impl Fn(languag
             }
             return;
         }
+        Kind::Stop(name) => format!("stop {}", name.text),
+        Kind::Until { .. } | Kind::Within { .. } => language::format::stmt_text(stmt),
         Kind::Unreadable(text) => format!("unreadable: {text}"),
     };
     let beside = if stmt.beside.is_some() { "  (beside the film)" } else { "" };

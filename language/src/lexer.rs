@@ -1,7 +1,7 @@
 //! The tokens of a calculation: numbers, durations, texts, names and signs,
 //! each with its span in the whole text.
 
-use crate::ast::Duration;
+use crate::ast::{DistanceUnit, Duration, TILE};
 use crate::diag::{Diagnostic, codes};
 use crate::span::Span;
 
@@ -9,6 +9,10 @@ use crate::span::Span;
 pub enum Token {
     Number(f64),
     Duration(Duration),
+    /// In pixels.
+    Distance(f64, DistanceUnit),
+    /// In degrees.
+    Angle(f64),
     Text(String),
     Name(String),
     Sign(&'static str),
@@ -103,6 +107,21 @@ pub fn tokens(text: &str, base: usize) -> Result<Vec<Lexed>, Diagnostic> {
             let length = number_length(rest);
             let value: f64 = rest[..length].parse().unwrap_or(0.0);
             at += length;
+            // (`40px`, `45deg`, `5tiles`: a distance, an angle.)
+            let after_unit = |unit: &str| rest[length..].strip_prefix(unit).is_some_and(|past| !past.starts_with(in_name));
+            if let Some((unit, token)) = [
+                ("px", Token::Distance(value, DistanceUnit::Pixels)),
+                ("deg", Token::Angle(value)),
+                ("tiles", Token::Distance(value * TILE, DistanceUnit::Tiles)),
+                ("tile", Token::Distance(value * TILE, DistanceUnit::Tiles)),
+            ]
+            .into_iter()
+            .find(|(unit, _)| after_unit(unit))
+            {
+                at += unit.len();
+                made.push(Lexed { token, span: Span::new(base + start, base + at) });
+                continue;
+            }
             let unit = rest[length..].chars().next();
             let after = rest[length..].chars().nth(1);
             match unit {

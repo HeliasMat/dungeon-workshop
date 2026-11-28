@@ -247,3 +247,11 @@ fn the_ranks_are_in_films_md_as_the_engine_draws_them() {
         "of the z ranks",
     );
 }
+
+const VALUES_START: &str = "<!-- values: written by film/src/tests/docs.rs, from engine/src/props/values.rs -->";
+const VALUES_END: &str = "<!-- end of values -->";
+
+#[test]
+fn what_a_film_reads_is_in_films_md_as_the_registry_has_it() {
+    kept_as_made(VALUES_START, VALUES_END, &format!("{VALUES_START}\n{}{VALUES_END}", engine::props::values_table()), "of what a film reads");
+}

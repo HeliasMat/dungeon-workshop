@@ -624,6 +624,285 @@ when clock > 600: narrator: Time goes by.
 - **Blocks**: `if` / `else if` / `else`, `while`, `repeat n` (n written out: the lines are copied; a calculation: a loop), `for each x in [..]`, `break`, `next`; `when <test>`, `every`, `after`: running beside the film (`as name`, `cease name`), on one line (`: line`) or as a block until `end`.
 - **Choices**: `choice`, one `option …` line per answer, then `end`.
 
+### Time, values and events (the language v3, read today)
+
+The language's v3 is read and checked now; what of it plays waits for the steps of its making (3: the task machine, 4: the live values, 5: the events, 6: the recipes run). A line that needs a step not made yet is told `E-NOT-YET`, with its step: it is never left to do nothing.
+
+```text
+do                                    # lines that count as one (plays today)
+  pichu run to 480 160 fast
+  pichu exit via right
+end &                                 # beside the film (end & as name: named)
+track azurill                         # beside the film, its lines azurill first (plays today)
+  run to 420 228 fast
+  (bubble, happy): Faster!
+end
+every 2s as noises : sound click
+stop noises                           # stop a name of “as name”: an every's plays today
+wait until meowth.x > 300             # plays today
+pikachu walk to meowth.back           # a path with no braces: the value it reads
+rocket fly to (target.centre + way * 70)   # a calculation between parentheses (points: step 4)
+race                                  # the first over wins, the others stopped (step 3)
+  agent run to exit
+  wait guard
+end
+meowth chase pikachu within 3s        # step 3
+murkrow wander until murkrow sees agent    # step 5
+when guard sees agent : guard emote exclaim      # an event: step 5
+whenever rocket hits meowth           # each time: step 5
+  meowth hurt back 10
+end
+on stop                               # played when its block is stopped, at once (step 3)
+  gone crosshair
+end
+let plan = [target: meowth, shots: 3]        # a record (step 4)
+let near = villagers where it.x < 300 sorted by distance(it, boom)   # step 4
+let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
+```
+
+- **Values read on a name** (`a.head`, `a.head.x`, `a.velocity.y`, `meowth.weight`, `camera.zoom`, `place.width`): the registry below, each with where its value comes from and whether a line reads it yet. `a.head_x` is `a.head.x`, kept. A number read in a line plays today; a point is read by its `.x` and `.y` (or as a line's place: `walk to meowth.back`); a point, a list, a record kept as a value wait for step 4.
+- **Typing**, before anything plays (and in the editors): a property no value of its type has (`E-PROP-UNKNOWN`, the nearest put in), a value of another type than the one wanted (`E-TYPE`: `walk to 3s`, “did you mean `in 3s`”, a point added to a point, a test that is a point), a recipe that lasts called inside a calculation (`E-TIME-IN-EXPR`: alone, `let n = volley(a)`, it is waited for), a line that lasts in `on stop` (`E-STOP-TIME`), an event not known (`E-EVENT`), `it` outside `where`, `sorted by`, `nearest` (`E-IT`); in a recipe, a bare number where a distance is wanted is taken as pixels (`R-UNIT`, its `px` put in).
+- **Events** a line can wait for, test or react to: `a arrives`, `a leaves`, `a near b 40px`, `a touches b`, `a hits b`, `a sees b [within 120px]`, `a could_see b`, `a strikes`, `a goes_off`, `a lands`, `a says`, `a said`, `music reaches 12s`, `after 2s`, `e1 or e2`, `any grenade goes_off`, a test.
+
+**What a film reads**, by the type of the value (`engine/src/props/`, the registry):
+
+<!-- values: written by film/src/tests/docs.rs, from engine/src/props/values.rs -->
+
+**`pokemon`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `name` | text | film: its name in the film (`floe = prinplup`) | no | read, not in a line yet (step 4) | its name, as the film calls it |
+| `species` | text | ROM: the species' names (monsters.txt) | no (but transform) | read, not in a line yet (step 4) | its species |
+| `shown` | text | film: the name given it, else its species' | no | read, not in a line yet (step 4) | the name its dialogue box shows |
+| `feet` | point | scene: where it stands (Actor) | yes | yes | where its feet are on the place |
+| `x` | distance | scene: where it stands (Actor) | yes | yes | its feet, from left to right (also `feet.x`) |
+| `y` | distance | scene: where it stands (Actor) | yes | yes | its feet, from top to bottom (also `feet.y`) |
+| `height` | distance | scene: how high it is over the ground (a jump, a flight, a ride) | yes | yes | how high over the ground |
+| `head` | point | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | where its head is now, as drawn |
+| `hands` | point | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | between its two hands, now |
+| `left_hand` | point | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its left hand, now |
+| `right_hand` | point | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its right hand, now |
+| `centre` | point | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its middle, now |
+| `middle` | point | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its middle, now (also `centre`) |
+| `head_x` | distance | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its head, from left to right (also `head.x`) |
+| `head_y` | distance | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its head, from top to bottom (also `head.y`) |
+| `hands_x` | distance | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its hands, from left to right (also `hands.x`) |
+| `hands_y` | distance | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its hands, from top to bottom (also `hands.y`) |
+| `middle_x` | distance | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its middle, from left to right (also `centre.x`) |
+| `middle_y` | distance | ROM: sprites/<n>.txt, four points a frame by animation and direction (else points.txt, one set per species) | yes | yes | its middle, from top to bottom (also `centre.y`) |
+| `top` | distance | derived: the top of the opaque pixels of the frame showing (sprites/<n>_*.png), measured once | yes | yes | how high its picture goes: the y of its top |
+| `mouth` | point | derived: its head pushed a quarter of its width towards where it faces (the ROM has no mouth) | yes | yes | about where its mouth is |
+| `back` | point | derived: its middle, a quarter of its width behind it (as `ride` seats a rider) | yes | yes | its back, where a rider sits |
+| `belly` | point | derived: its middle, a quarter of its width before it | yes | yes | its belly |
+| `front(d)` | point | derived: from its feet and where it faces | yes | not yet (step 4) | so far before it |
+| `behind(d)` | point | derived: from its feet and where it faces | yes | not yet (step 4) | so far behind it |
+| `left(d)` | point | derived: from its feet and where it faces | yes | not yet (step 4) | so far to its left |
+| `right(d)` | point | derived: from its feet and where it faces | yes | not yet (step 4) | so far to its right |
+| `width` | distance | derived: the opaque box of the frame showing, at its size | yes | yes | how wide what shows of it is |
+| `tall` | distance | derived: the opaque box of the frame showing, at its size | yes | yes | how tall what shows of it is |
+| `cell` | point | ROM: sprites.txt, its sheet's cell | no | not yet (step 4) | the size of its sprite's cell |
+| `footing` | distance | ROM: the species' shadow (Species.shadow): 16, 24 or 40 | no (but transform) | yes | how wide it stands on the ground |
+| `body_size` | text | ROM: the species' shadow (Species.shadow) | no (but transform) | read, not in a line yet (step 4) | small, medium or big |
+| `facing` | direction | scene: the way it faces (Actor.direction) | yes | read, not in a line yet (step 4) | the way it faces: one of the game's eight |
+| `pose` | text | scene: what it shows (its cue, its pose) | yes | not yet (step 4) | the pose it holds |
+| `animation` | text | scene: what it shows | yes | not yet (step 4) | the animation showing |
+| `frame` | number | scene: what it shows | yes | not yet (step 4) | the frame of its animation showing, from 1 |
+| `frames` | number | ROM: sprites.txt | per animation | not yet (step 4) | how many frames its animation has |
+| `anim_length` | duration | ROM: sprites.txt, the durations of its frames | per animation | not yet (step 4) | how long its animation lasts |
+| `hit_frame` | number | ROM: the mark 2 (HIT_MARK) of sprites/<n>.txt | per animation | not yet (step 4) | the frame of its animation that strikes |
+| `hit_at` | duration | ROM: the mark 2 (HIT_MARK) of sprites/<n>.txt | per animation | not yet (step 4) | how long into its animation it strikes |
+| `has_animation(name)` | bool | ROM: sprites.txt | no | not yet (step 4) | whether its sprite has that animation |
+| `faces` | list&lt;face&gt; | ROM: portraits/<species>_<face>.png | no | not yet (step 4) | the faces its portraits have |
+| `speed` | number | scene: its pace (slow, brisk, run) | yes | yes | how fast it walks, in pixels a second |
+| `velocity` | vector | scene: its way: where it goes, how fast | yes | yes | where it goes and how fast, in pixels a second |
+| `moving` | bool | scene: its way | yes | yes | whether it is on its way somewhere |
+| `going_to` | point? | scene: its way | yes | yes | where it goes (its feet when it stands still) |
+| `hp` | number | derived: the fight's; out of a fight, the species' base and growth at level 30 | yes | not yet (step 4) | its life left |
+| `max_hp` | number | derived: the fight's; out of a fight, the species' base and growth at level 30 | yes | not yet (step 4) | its whole life |
+| `level` | number | derived: the fight's; out of a fight, 30 | yes | not yet (step 4) | its level |
+| `types` | list&lt;text&gt; | ROM: the species' table (Species, dungeons.bin) | no (but transform) | read, not in a line yet (step 4) | its one or two types |
+| `weight` | number | ROM: the species' table (Species, dungeons.bin) | no (but transform) | yes | how heavy it is (who wins a shove) |
+| `movement` | text | ROM: the species' table (Species, dungeons.bin) | no (but transform) | read, not in a line yet (step 4) | how it goes about: walks, hovers, ghost, water or lava |
+| `gender` | text | ROM: the species' table (Species, dungeons.bin) | no | not yet (step 4) | its gender |
+| `family` | number | ROM: Species.family | no (but transform) | yes | its family: those of one evolution line share it |
+| `next_form` | text? | ROM: Species.evolution | no (but transform) | not yet (step 4) | what it evolves into |
+| `learnset` | list&lt;text&gt; | ROM: Species.learnset | no (but transform) | not yet (step 4) | the moves it learns |
+| `its_move` | text | ROM: Species.learnset | no (but transform) | not yet (step 4) | the move most its own |
+| `holds` | thing? | scene: what it carries in its hands | yes | read, not in a line yet (step 4) | what it holds |
+| `mount` | pokemon? | scene: who carries it on its back | yes | read, not in a line yet (step 4) | who it rides |
+| `riders` | list&lt;pokemon&gt; | scene: who rides it | yes | read, not in a line yet (step 4) | who rides it |
+| `carries` | list | scene: what and who it carries | yes | read, not in a line yet (step 4) | what and who it carries, held, wielded or on its back |
+| `carried_by` | pokemon? | scene: who carries it | yes | read, not in a line yet (step 4) | who carries it, holds it or has it on its back |
+| `status` | list&lt;text&gt; | scene: the statuses shown on it | yes | not yet (step 4) | its statuses |
+| `face` | face | scene: the face of its last line said | yes | not yet (step 4) | its mood: the face of its last line |
+| `emote` | text? | scene: the emote over it | yes | not yet (step 4) | the emote over it |
+| `visible` | bool | scene: hidden or faded away | yes | yes | whether it can be seen: not hidden, not faded away |
+| `opacity` | number | scene: how much of it shows | yes | yes | how much of it shows, 0 to 1 |
+| `on_screen` | bool | derived: its feet in the camera's view | yes | not yet (step 4) | whether it is in the view |
+| `covered` | number | derived: the share of it hidden (rehearsal/sight.rs) | yes | not yet (step 5) | how much of it something covers, 0 to 1 |
+| `hidden` | bool | derived: crouched behind something (hide), under the place's upper layer | yes | not yet (step 5) | whether it is hidden |
+| `flying` | bool | scene: those who fly | yes | yes | whether it flies |
+| `swimming` | bool | scene: those who swim now | yes | yes | whether it swims |
+| `sunk` | distance | scene: how deep it is sunk | yes | yes | how deep it is in the water or the sand |
+| `in_water` | bool | derived: the ground under its feet | yes | not yet (step 4) | whether it stands in water |
+| `team` | team? | film: the team it is put in | yes | not yet (step 4) | the team it is of |
+| `direction_to(other)` | vector | derived: from its feet to the other's, of length 1 | yes | not yet (step 4) | the way to someone or a point |
+
+**`thing`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `kind` | text | film: items.txt, objects.txt, props.txt, library/images/ | no | read, not in a line yet (step 4) | item, prop, picture or projectile |
+| `feet` | point | scene: where it stands (Actor) | yes | yes | where it is on the place |
+| `x` | distance | scene: where it stands (Actor) | yes | yes | where it is, from left to right (also `feet.x`) |
+| `y` | distance | scene: where it stands (Actor) | yes | yes | where it is, from top to bottom (also `feet.y`) |
+| `height` | distance | scene: how high it is over the ground | yes | yes | how high over the ground |
+| `centre` | point | derived: its feet, half its picture higher | yes | yes | its middle |
+| `size` | point | derived: its picture: the PNG's size, or its cell of props.txt | no | yes | how wide and high its picture is |
+| `holder` | pokemon? | scene: who holds it (hold, wield) | yes | read, not in a line yet (step 4) | who holds it |
+| `attached_to` | thing? | scene: what it is attached to (attach) | yes | not yet (step 4) | what it hangs on |
+| `flying` | bool | scene: thrown (throw, lob) | yes | yes | whether it is in the air, thrown |
+| `landing` | point? | scene: where a thrown thing comes down | yes | not yet (step 4) | where it will land |
+| `tip` | point? | ROM: rod_tips.txt, by Pokémon, animation and frame | yes | not yet (step 4) | the tip of a rod |
+| `armed` | bool | film: the grenade recipe | yes | not yet (step 6) | whether a grenade is armed |
+| `fuse_left` | duration? | film: the grenade recipe | yes | not yet (step 6) | how long before it goes off |
+| `visible` | bool | scene: hidden or faded away | yes | yes | whether it can be seen |
+| `opacity` | number | scene: how much of it shows | yes | yes | how much of it shows, 0 to 1 |
+
+**`place`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `name` | text | ROM: backdrops.txt | no | not yet (step 4) | its name |
+| `size` | point | ROM: grounds/, its tiles × 8 px | no | yes | how wide and high it is |
+| `width` | distance | ROM: grounds/, its tiles × 8 px | no | yes | how wide it is (also `size.x`) |
+| `height` | distance | ROM: grounds/, its tiles × 8 px | no | yes | how high it is (also `size.y`) |
+| `centre` | point | derived: half its size | no | yes | its middle |
+| `edges` | area | derived: its size | no | not yet (step 4) | its edges, as an area |
+| `ground_at(p)` | text | ROM: grounds/ (assets::tables::grounds, engine/src/base/ground.rs) | no | read, not in a line yet (step 4) | what the ground is there: walk or wall |
+| `walkable(p)` | bool | derived: the grid, and the bodies there if collisions are on | yes | read, not in a line yet (step 4) | whether one can stand there |
+| `free_near(p)` | point | derived: the grid: the nearest free tile | yes | read, not in a line yet (step 4) | the nearest point one can stand on |
+| `path(a, b)` | list&lt;point&gt; | derived: the grid: a way round the walls | yes | read, not in a line yet (step 4) | a way from one point to another |
+| `spots` | list&lt;point&gt; | film: the decor's spots, the film's `spot` | no | read, not in a line yet (step 4) | its spots, by name |
+| `entrances` | list&lt;point&gt; | film: the decor's ways in (levels.txt, .decor) | no | read, not in a line yet (step 4) | its ways in |
+| `exits` | list&lt;point&gt; | film: the decor's ways out (levels.txt, .decor) | no | read, not in a line yet (step 4) | its ways out |
+| `zones` | list&lt;area&gt; | film: the decor's zones (.decor) | no | not yet (step 4) | its zones |
+| `upper_layer_at(p)` | bool | film: the decor's upper layer | no | not yet (step 4) | whether the upper layer covers there |
+| `music` | music | ROM: library/place_songs.txt | no | not yet (step 4) | its own music |
+| `palette` | list&lt;colour&gt; | derived: the colours of its tileset, for a tint | no | not yet (step 4) | its colours |
+| `residents` | list&lt;pokemon&gt; | film: the decor's [life] | yes | not yet (step 4) | who lives there |
+| `daytime` | text | scene: the time of day | yes | not yet (step 4) | the time of day |
+| `weather` | text | scene: the weather | yes | not yet (step 4) | the weather |
+
+**`camera`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `centre` | point | scene: where the view is told to be (stage/camera/) | yes | yes | what the view is on |
+| `zoom` | number | scene: stage/camera/ | yes | yes | how close the view is (1: as the game) |
+| `view` | area | derived: 256×192 round its centre, at its zoom | yes | read, not in a line yet (step 4) | what shows of the place |
+| `follows` | pokemon? | scene: stage/camera/ | yes | read, not in a line yet (step 4) | who the view follows |
+| `gliding` | bool | scene: stage/camera/ | yes | yes | whether it glides somewhere |
+| `shaking` | bool | scene: stage/camera/ | yes | yes | whether it shakes or quakes |
+| `sees(x)` | bool | derived: the view and what is shown | yes | not yet (step 4) | whether that shows in the view |
+| `to_screen(p)` | point | derived: the view | yes | not yet (step 4) | where a point of the place shows on the screen |
+| `box` | text | scene: the dialogue box: top, bottom, none | yes | not yet (step 4) | where the dialogue box is |
+
+**`effect`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `frames` | number | ROM: effects.txt, effects/ | no | read, not in a line yet (step 4) | how many frames it has |
+| `duration` | duration | ROM: effects.txt: its frames' durations added | no | read, not in a line yet (step 4) | how long it lasts |
+| `hit_at` | duration | ROM: effects.txt: its marked frame, else its half | no | not yet (step 4) | when it strikes |
+| `size` | point | ROM: effects.txt: its cell | no | read, not in a line yet (step 4) | how wide and high it is |
+| `screen_wide` | bool | ROM: effects.txt | no | read, not in a line yet (step 4) | whether it covers the whole screen (its rain) |
+| `sound` | sound? | ROM: effects.txt | no | read, not in a line yet (step 4) | the sound it plays |
+| `playing` | bool | scene: an effect started (`& as fx`) | yes | not yet (step 3) | whether it plays still |
+| `at` | point | scene: an effect started | yes | not yet (step 3) | where it plays |
+| `frame` | number | scene: an effect started | yes | not yet (step 3) | the frame it is at |
+
+**`sound`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `length` | duration | ROM: measured in sound.bin, as `resources sounds` does | no | not yet (step 4) | how long it lasts |
+| `playing` | bool | scene: the sounds playing | yes | not yet (step 4) | whether it plays |
+| `volume` | number | scene: the sounds playing | yes | not yet (step 4) | how loud it plays |
+| `pan` | number | scene: the sounds playing | yes | not yet (step 4) | from left (-1) to right (1) |
+
+**`music`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `name` | text | ROM: the songs' names | no | not yet (step 4) | its name |
+| `length` | duration | ROM: the song | no | not yet (step 4) | how long it lasts |
+| `clock` | duration | scene: how long it has played (MUSIC_CLOCK) | yes | yes | how long it has played |
+| `volume` | number | scene: the music playing | yes | not yet (step 4) | how loud it plays |
+
+**`team`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `count` | number | film: its members | yes | not yet (step 4) | how many it has |
+| `first` | pokemon | film: its members | yes | not yet (step 4) | its first |
+| `random` | pokemon | derived: one of them, by the scene's chance | yes | not yet (step 4) | one of them, by chance |
+| `centre` | point | derived: the middle of their feet | yes | not yet (step 4) | where they are, on the whole |
+| `leader` | pokemon | film: its first | yes | not yet (step 4) | who leads it |
+| `spread` | distance | derived: how far the farthest is from their centre | yes | not yet (step 4) | how far apart they are |
+| `alive` | list&lt;pokemon&gt; | derived: those not knocked out | yes | not yet (step 4) | those still standing |
+| `nearest(p)` | pokemon | derived: distances from their feet | yes | not yet (step 4) | the one nearest that point |
+| `farthest(p)` | pokemon | derived: distances from their feet | yes | not yet (step 4) | the one farthest from that point |
+
+**`crowd`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `species` | text | film: `crowd bidoof 12 area` | no | not yet (step 4) | its species |
+| `area` | area | film: `crowd bidoof 12 area` | no | not yet (step 4) | where it stands |
+
+**`task`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `running` | bool | scene: the task machine | yes | not yet (step 3) | whether it goes on |
+| `done` | bool | scene: the task machine | yes | not yet (step 3) | whether it ended of itself |
+| `stopped` | bool | scene: the task machine | yes | not yet (step 3) | whether it was stopped |
+| `elapsed` | duration | scene: the task machine | yes | not yet (step 3) | how long it has gone on |
+| `left` | duration? | derived: its lines' known times | yes | not yet (step 3) | how long it still lasts, when known |
+| `result` | any | scene: what its recipe returned | yes | not yet (step 6) | what it gave back |
+| `ends` | event | scene: the task machine | yes | not yet (step 3) | the event of its end |
+
+**`event`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `happened` | bool | scene: the events tested each frame | yes | not yet (step 5) | whether it has happened |
+| `count` | number | scene: the events tested each frame | yes | not yet (step 5) | how many times it has happened |
+| `who` | pokemon? | scene: what made it happen | yes | not yet (step 5) | its subject |
+| `other` | pokemon? | scene: what made it happen | yes | not yet (step 5) | the other one in it |
+| `at` | point? | scene: what made it happen | yes | not yet (step 5) | where it happened |
+| `time` | duration? | scene: what made it happen | yes | not yet (step 5) | when it happened |
+
+**`point`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `x` | distance | derived: the point | no | yes | from left to right |
+| `y` | distance | derived: the point | no | yes | from top to bottom |
+
+**`vector`**
+
+| Property | Type | Source | Live | In a line | What it is |
+|---|---|---|---|---|---|
+| `x` | number | derived: the vector | no | not yet (step 4) | across |
+| `y` | number | derived: the vector | no | not yet (step 4) | down |
+| `length` | distance | derived: the vector | no | not yet (step 4) | how long it is |
+| `direction` | vector | derived: the vector, of length 1 | no | not yet (step 4) | its way, of length 1 |
+| `turned(a)` | vector | derived: the vector | no | not yet (step 4) | turned by that angle, clockwise |
+<!-- end of values -->
+
 ## Your own words: recipe files
 
 A word of your own is a recipe in a file of its own, `library/recipes/<name>.film`: its recipes first (`define` … `end`, the comment just above each one is what it does), then a small scene that shows it, `example:` (written as `scene:`).
@@ -747,6 +1026,13 @@ Every problem has its code, a stable one: `E-…` an error (the film does not pl
 | `R-DS-ZOOM` | in a film for ds: a zoom, or a frame wider than the screen: Sky has no zoom |
 | `R-DS-SPECIES` | in a film for ds: a Pokémon or form SpriteCollab adds with no sheets in the data to put in the ROM: drawn as its base species or a stand-in |
 | `R-DS-LEFT` | in a film for ds: what the export leaves out: an engine's command with no DS operation (not on an item, which is shown) |
+| `E-NOT-YET` | read and checked, not played yet: a construct or a value of the language v3, the step that brings it said |
+| `E-TYPE` | a value of another type than the one wanted there (the fix when one fits) |
+| `E-TIME-IN-EXPR` | a recipe that lasts called in a calculation: only instant ones are |
+| `E-STOP-TIME` | a line that lasts in an on stop block: it tidies up at once |
+| `E-EVENT` | an event the language does not know |
+| `E-IT` | it outside where, sorted by, nearest |
+| `R-UNIT` | in a recipe, a bare number where a distance is wanted, taken as pixels |
 | `E-SERVER-REQUEST` | server: a line that is not a request |
 | `E-SERVER-COMMAND` | server: no command of this name |
 | `E-SERVER-NO-FILM` | server: no film loaded (load one first) |

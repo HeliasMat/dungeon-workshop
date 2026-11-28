@@ -55,12 +55,12 @@ impl Writer {
     fn stmt(&mut self, stmt: &Stmt, depth: usize) {
         match &stmt.kind {
             Kind::Blank => self.blank_line(),
-            Kind::Block(block) if !block.short => self.block(block, depth),
+            Kind::Block(block) if !block.short => self.block(block, depth, stmt.beside.as_ref()),
             _ => self.line(depth, &with_comment(stmt_text(stmt), stmt.comment.as_deref())),
         }
     }
 
-    fn block(&mut self, block: &Block, depth: usize) {
+    fn block(&mut self, block: &Block, depth: usize, beside: Option<&Beside>) {
         self.line(depth, &with_comment(opening_text(block), block.opening_comment.as_deref()));
         self.stmts(&block.body, depth + 1);
         for part in &block.parts {
@@ -72,7 +72,8 @@ impl Writer {
             self.line(depth, &with_comment(head, part.comment.as_deref()));
             self.stmts(&part.body, depth + 1);
         }
-        self.line(depth, &with_comment("end".to_string(), block.end_comment.as_deref()));
+        let end = format!("end{}", beside.map(beside_text).unwrap_or_default());
+        self.line(depth, &with_comment(end, block.end_comment.as_deref()));
     }
 }
 
@@ -100,7 +101,8 @@ pub fn stmt_text(stmt: &Stmt) -> String {
             let mut made = said.who.text.clone();
             if !said.manners.is_empty() {
                 let manners: Vec<&str> = said.manners.iter().map(|manner| manner.text.as_str()).collect();
-                made += &format!(" ({})", manners.join(", "));
+                // (Who left out, in a `track`: its manners first.)
+                made += &format!("{}({})", if made.is_empty() { "" } else { " " }, manners.join(", "));
             }
             made.push(':');
             if !said.text.is_empty() {
@@ -123,6 +125,9 @@ pub fn stmt_text(stmt: &Stmt) -> String {
         Kind::Return(Some(value)) => format!("return {}", expression(value)),
         Kind::Break => "break".to_string(),
         Kind::Continue => "next".to_string(),
+        Kind::Stop(name) => format!("stop {}", name.text),
+        Kind::Until { line, event } => format!("{} until {}", stmt_text(line), event_text(event)),
+        Kind::Within { line, limit } => format!("{} within {}", stmt_text(line), expression(limit)),
         Kind::Unreadable(raw) => raw.clone(),
         Kind::Block(block) => {
             let inner = block.body.first().map(stmt_text).unwrap_or_default();
@@ -145,6 +150,8 @@ fn beside_text(beside: &Beside) -> String {
 /// An argument as written; a calculation in order.
 pub fn arg_text(arg: &Arg) -> String {
     match &arg.kind {
+        // (`(…)`: a calculation written with no braces.)
+        ArgKind::Value(value) if arg.text.starts_with('(') => format!("({})", expression(value)),
         ArgKind::Value(value) => format!("{{{}}}", expression(value)),
         _ => arg.text.clone(),
     }
@@ -161,6 +168,11 @@ pub fn opening_text(block: &Block) -> String {
         },
         Opening::While(test) => format!("while {}", expression(test)),
         Opening::Together => "together".to_string(),
+        Opening::Race => "race".to_string(),
+        Opening::Do => "do".to_string(),
+        Opening::Track(who) => format!("track {}", who.text),
+        Opening::Whenever(event) => format!("whenever {}", event_text(event)),
+        Opening::OnStop => "on stop".to_string(),
         Opening::Beside => match &block.named {
             Some(name) => return format!("beside {}", name.text),
             None => "beside".to_string(),
@@ -205,12 +217,26 @@ pub fn opening_text(block: &Block) -> String {
     made
 }
 
-fn event_text(event: &Event) -> String {
+pub fn event_text(event: &Event) -> String {
     match event {
         Event::Arrives(who) => format!("{} arrives", who.text),
         Event::Leaves(who) => format!("{} leaves", who.text),
         Event::Knocked(who) => format!("{} is ko", who.text),
         Event::Becomes(test) => expression(test),
+        Event::Happens(happening) => {
+            let mut made = if happening.any { format!("any {}", happening.who.text) } else { happening.who.text.clone() };
+            if happening.verb.text != happening.who.text {
+                made += &format!(" {}", happening.verb.text);
+            }
+            if let Some(other) = &happening.other {
+                made += &format!(" {}", other.text);
+            }
+            if let Some(measure) = &happening.measure {
+                made += &format!(" {}{}", if happening.within { "within " } else { "" }, expression(measure));
+            }
+            made
+        }
+        Event::Either(first, second) => format!("{} or {}", event_text(first), event_text(second)),
     }
 }
 
@@ -267,6 +293,7 @@ pub fn type_text(ty: &Type) -> String {
 fn binding(expr: &Expr) -> u8 {
     match &expr.kind {
         ExprKind::Binary(op, ..) => op.binding(),
+        ExprKind::Where(..) | ExprKind::SortedBy(..) | ExprKind::Nearest(..) => 0,
         ExprKind::Unary(..) => 6,
         _ => 7,
     }
@@ -281,6 +308,9 @@ pub fn expression(expr: &Expr) -> String {
     match &expr.kind {
         ExprKind::Number(number) => number_text(*number),
         ExprKind::Duration(duration) => duration.written(),
+        ExprKind::Distance(pixels, crate::ast::DistanceUnit::Tiles) => format!("{} tiles", number_text(pixels / crate::ast::TILE)),
+        ExprKind::Distance(pixels, _) => format!("{}px", number_text(*pixels)),
+        ExprKind::Angle(degrees) => format!("{}deg", number_text(*degrees)),
         ExprKind::Text(text) => format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"")),
         ExprKind::Bool(true) => "true".to_string(),
         ExprKind::Bool(false) => "false".to_string(),
@@ -306,5 +336,15 @@ pub fn expression(expr: &Expr) -> String {
         ExprKind::Index(base, index) => format!("{}[{}]", wrapped(base, binding(base) < 7), expression(index)),
         ExprKind::Unreadable(raw) => raw.clone(),
         ExprKind::Call(name, args) => format!("{}({})", name.text, args.iter().map(expression).collect::<Vec<_>>().join(", ")),
+        ExprKind::Method(base, name, args) => {
+            format!("{}.{}({})", wrapped(base, binding(base) < 7), name.text, args.iter().map(expression).collect::<Vec<_>>().join(", "))
+        }
+        ExprKind::Record(fields) => {
+            format!("[{}]", fields.iter().map(|(name, value)| format!("{}: {}", name.text, expression(value))).collect::<Vec<_>>().join(", "))
+        }
+        ExprKind::Where(list, test) => format!("{} where {}", wrapped(list, binding(list) < 1), expression(test)),
+        ExprKind::SortedBy(list, by) => format!("{} sorted by {}", wrapped(list, binding(list) < 1), expression(by)),
+        ExprKind::Nearest(list, to) => format!("{} nearest {}", wrapped(list, binding(list) < 1), expression(to)),
+        ExprKind::New(made) => format!("new {}", made.text),
     }
 }

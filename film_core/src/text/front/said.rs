@@ -86,11 +86,30 @@ impl Lower<'_> {
             Kind::Said(said) if said.who.text == "transition" && said.manners.is_empty() => {
                 self.made(number, format!("transition: {}", said.text), Shape::Transition(said.text.trim().to_string()));
             }
+            // (Its who left out, in a `track`: the track's.)
+            Kind::Said(said) if said.who.text.is_empty() => match self.track.clone() {
+                Some(who) => {
+                    let mut said = said.clone();
+                    said.who.text = who;
+                    let pieces = said.languages.iter().find(|other| other.code.text == self.language).map_or(&said.pieces, |other| &other.pieces).clone();
+                    self.said_line(stmt, &said, &pieces, number, false);
+                }
+                None => self.error(stmt.span, "a line said starts with who says it (only a `track` leaves him out)"),
+            },
             Kind::Said(said) => {
                 // (In the language played, if the line gives it; else in English.)
                 let chosen = &self.language;
                 let pieces = said.languages.iter().find(|other| other.code.text == *chosen).map_or(&said.pieces, |other| &other.pieces).clone();
                 self.said_line(stmt, said, &pieces, number, false);
+            }
+            // (In a `track who`: who first.)
+            Kind::Call(call) if self.tracked(call).is_some() => {
+                let who = self.tracked(call).unwrap_or_default();
+                let mut args = vec![language::ast::Arg { span: call.word.span, text: call.word.text.clone(), kind: ArgKind::Word }];
+                args.extend(call.args.iter().cloned());
+                let call = language::ast::Call { word: language::ast::Name { text: who, span: call.word.span }, args };
+                let stmt = Stmt { kind: Kind::Call(call), ..stmt.clone() };
+                self.statement(&stmt);
             }
             Kind::Call(call) => {
                 // (`cease sound rain`, `cease ambient wind`, `cease anim a`: a sound's, a word's.)
@@ -163,6 +182,7 @@ impl Lower<'_> {
             Kind::Break => self.flow(number, FlowBeat::Break),
             Kind::Continue => self.flow(number, FlowBeat::Continue),
             Kind::Block(block) => self.block(stmt, block, number),
+            Kind::Stop(_) | Kind::Until { .. } | Kind::Within { .. } => self.v3_stmt(stmt, number),
             Kind::Unreadable(_) => {}
         }
     }

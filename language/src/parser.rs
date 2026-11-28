@@ -2,7 +2,7 @@
 //! their opening to their `end`, the scenes apart. Nothing stops it: what
 //! does not read is kept as written, and said.
 
-use crate::ast::{Block, File, Kind, Opening, Part, PartKind, Scene, Stmt};
+use crate::ast::{Beside, Block, File, Kind, Opening, Part, PartKind, Scene, Stmt};
 use crate::diag::{Diagnostic, codes};
 use crate::line::{Read, line};
 use crate::span::Span;
@@ -46,14 +46,14 @@ impl Builder {
     }
 
     /// Closes the innermost block at that `end`.
-    fn close(&mut self, end: Span, comment: Option<String>) {
+    fn close(&mut self, end: Span, comment: Option<String>, beside: Option<Beside>) {
         let Some(mut open) = self.open.pop() else {
             self.diagnostics.push(Diagnostic::error(codes::STRAY_END, end, "one “end” too many: no block is open").fix("remove this line", end, ""));
             self.push(Stmt { span: end, kind: Kind::Unreadable("end".to_string()), beside: None, comment });
             return;
         };
         open.block.end_comment = comment;
-        self.push(Stmt { span: open.start.to(end), kind: Kind::Block(Box::new(open.block)), beside: None, comment: None });
+        self.push(Stmt { span: open.start.to(end), kind: Kind::Block(Box::new(open.block)), beside, comment: None });
     }
 
     /// Closes every block left open, each said.
@@ -68,7 +68,7 @@ impl Builder {
                     "end\n",
                 ),
             );
-            self.close(Span::new(at.start, at.start), None);
+            self.close(Span::new(at.start, at.start), None, None);
         }
     }
 
@@ -155,11 +155,81 @@ pub fn parse_with(text: &str, holds: &dyn Fn(&crate::ast::Call) -> bool) -> Pars
             Read::ElseIf(test) => builder.part(PartKind::ElseIf(test), span, comment),
             Read::Else => builder.part(PartKind::Else, span, comment),
             Read::Option(kind) => builder.part(kind, span, comment),
-            Read::End => builder.close(span, comment),
+            Read::End(beside) => builder.close(span, comment, beside),
         }
         start += raw.len();
     }
     builder.close_all(Span::new(text.len(), text.len()));
-    let Builder { file, diagnostics, .. } = builder;
+    let Builder { mut file, diagnostics, .. } = builder;
+    stops(&mut file);
+    fight_turns(&mut file, text);
     Parsed { file, diagnostics }
+}
+
+/// A directed fight's turns are its own (`random until the end`): no
+/// `until` nor `within` read off their end.
+fn fight_turns(file: &mut File, text: &str) {
+    fn walk(stmts: &mut [Stmt], text: &str, fighting: bool) {
+        for stmt in stmts {
+            match &mut stmt.kind {
+                Kind::Until { .. } | Kind::Within { .. } if fighting => {
+                    if let Some((kind, beside)) = crate::line::plain_words(&text[stmt.span.start..stmt.span.end], stmt.span.start) {
+                        (stmt.kind, stmt.beside) = (kind, beside);
+                    }
+                }
+                Kind::Block(block) => {
+                    let fighting = fighting || matches!(block.opening, Opening::Fight(_));
+                    walk(&mut block.body, text, fighting);
+                    block.parts.iter_mut().for_each(|part| walk(&mut part.body, text, fighting));
+                }
+                _ => {}
+            }
+        }
+    }
+    walk(&mut file.head, text, false);
+    file.scenes.iter_mut().for_each(|scene| walk(&mut scene.body, text, false));
+}
+
+/// `stop name` of a name some `as name` gives (a line beside, a block): a
+/// stop of what it names, not the word `stop` said of someone.
+fn stops(file: &mut File) {
+    fn named(stmts: &[Stmt], into: &mut Vec<String>) {
+        for stmt in stmts {
+            if let Some(name) = stmt.beside.as_ref().and_then(|beside| beside.named.as_ref()) {
+                into.push(name.text.clone());
+            }
+            match &stmt.kind {
+                Kind::Block(block) => {
+                    into.extend(block.named.iter().map(|name| name.text.clone()));
+                    named(&block.body, into);
+                    block.parts.iter().for_each(|part| named(&part.body, into));
+                }
+                Kind::Until { line, .. } | Kind::Within { line, .. } => named(std::slice::from_ref(&**line), into),
+                _ => {}
+            }
+        }
+    }
+    fn stopped(stmts: &mut [Stmt], names: &[String]) {
+        for stmt in stmts {
+            match &mut stmt.kind {
+                Kind::Call(call) if call.word.text == "stop" && call.args.len() == 1 && names.contains(&call.args[0].text) => {
+                    let arg = &call.args[0];
+                    stmt.kind = Kind::Stop(crate::ast::Name { text: arg.text.clone(), span: arg.span });
+                }
+                Kind::Block(block) => {
+                    stopped(&mut block.body, names);
+                    block.parts.iter_mut().for_each(|part| stopped(&mut part.body, names));
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut names = Vec::new();
+    named(&file.head, &mut names);
+    file.scenes.iter().for_each(|scene| named(&scene.body, &mut names));
+    if names.is_empty() {
+        return;
+    }
+    stopped(&mut file.head, &names);
+    file.scenes.iter_mut().for_each(|scene| stopped(&mut scene.body, &names));
 }

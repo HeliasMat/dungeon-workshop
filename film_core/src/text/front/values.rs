@@ -9,6 +9,8 @@ impl Lower<'_> {
     /// A word of a line, put for what it stands for in a block played out.
     pub(super) fn arg(&mut self, arg: &Arg, number: usize) -> String {
         match &arg.kind {
+            // (`(300, 200)` in a line's place: its two numbers.)
+            ArgKind::Value(value) if matches!(value.kind, ExprKind::Point(..)) => self.point_word(value, number).unwrap_or_else(|| arg.text.clone()),
             ArgKind::Value(value) => {
                 if let Some(folded) = folded(value) {
                     return number_text(folded.round());
@@ -21,6 +23,10 @@ impl Lower<'_> {
                     Some(field) => format!("{{{field}}}"),
                     None => arg.text.clone(),
                 }
+            }
+            // (`meowth.back`, a path with no braces: the value it reads.)
+            ArgKind::Word if arg.text.contains('.') && !self.put.contains_key(&arg.text) => {
+                self.path_word(arg, number).unwrap_or_else(|| self.given_word(&arg.text))
             }
             _ => self.given_word(&arg.text),
         }
@@ -271,6 +277,8 @@ impl Lower<'_> {
                 self.flow(number, FlowBeat::EndIf);
                 made
             }
+            // (A value of the registry's: `a.head.x`, `a.velocity.y`, `camera.zoom`.)
+            ExprKind::Field(..) if !Self::flat_field(value) => return self.read_path(value, number, false).and_then(|read| read.into_iter().next()),
             ExprKind::Field(base, field) => {
                 let ExprKind::Name(who) = &base.kind else {
                     self.error(value.span, "“.x”, “.head_y”... are read on someone: “a.x”");
@@ -299,6 +307,11 @@ impl Lower<'_> {
                 if across { x } else { y }
             }
             ExprKind::Call(called, args) => return self.called(value.span, &called.text, args, number),
+            ExprKind::Record(_) | ExprKind::Where(..) | ExprKind::SortedBy(..) | ExprKind::Nearest(..) | ExprKind::New(_) | ExprKind::Method(..) => {
+                self.not_played(value.span, &format!("“{}”", expression(value)), 4);
+                return None;
+            }
+            ExprKind::Distance(..) | ExprKind::Angle(_) => unreachable!("folded"),
             ExprKind::Text(_) | ExprKind::List(_) | ExprKind::Point(..) | ExprKind::Index(..) => {
                 self.error(value.span, format!("“{}” gives no number here", expression(value)));
                 return None;

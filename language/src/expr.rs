@@ -23,6 +23,35 @@ pub fn expression(text: &str, base: usize) -> Result<Expr, Diagnostic> {
     Ok(made)
 }
 
+/// A word of a line that is a path, read as the calculation it is
+/// (`meowth.back`, `a.head.x`, written with no braces): a name, then one
+/// `.name` or more, each starting with a letter (`who.1`, `m25.1` are words;
+/// `f.png` reads as a path, and the meaning says which paths are values).
+pub fn bare_path(text: &str, base: usize) -> Option<Expr> {
+    let mut parts = text.split('.');
+    let head = parts.next()?;
+    let fields: Vec<&str> = parts.collect();
+    let plain = |part: &str| part.starts_with(|letter: char| letter.is_alphabetic() || letter == '_') && part.chars().all(crate::lexer::in_name);
+    if fields.is_empty() || !plain(head) || !fields.iter().all(|field| plain(field)) {
+        return None;
+    }
+    expression(text, base).ok()
+}
+
+/// A path's name and its fields, in order (`a.head.x`: `a`, where it is,
+/// then `head` and `x`); none if it does not start with a name.
+pub fn path_parts(value: &Expr) -> Option<(&str, Span, Vec<&Name>)> {
+    match &value.kind {
+        ExprKind::Name(name) => Some((name.as_str(), value.span, Vec::new())),
+        ExprKind::Field(base, field) => {
+            let (name, span, mut fields) = path_parts(base)?;
+            fields.push(field);
+            Some((name, span, fields))
+        }
+        _ => None,
+    }
+}
+
 fn span_text(text: &str, base: usize, span: Span) -> &str {
     text.get(span.start - base..span.end - base).unwrap_or("").trim()
 }
@@ -64,7 +93,28 @@ impl Reader<'_> {
         Err(self.missing(&format!("“{sign}”")))
     }
 
+    /// A calculation, then what picks among a list: `where test`, `sorted by
+    /// value`, `nearest who` (looser than all the others).
     fn or(&mut self) -> Result<Expr, Diagnostic> {
+        let mut made = self.either()?;
+        loop {
+            let pick: fn(Box<Expr>, Box<Expr>) -> ExprKind = if self.is_name("where") {
+                ExprKind::Where
+            } else if self.is_name("nearest") {
+                ExprKind::Nearest
+            } else if self.is_name("sorted") && matches!(self.tokens.get(self.at + 1), Some(Lexed { token: Token::Name(by), .. }) if by == "by") {
+                self.at += 1;
+                ExprKind::SortedBy
+            } else {
+                return Ok(made);
+            };
+            self.at += 1;
+            let right = self.either()?;
+            made = Expr { span: made.span.to(right.span), kind: pick(Box::new(made), Box::new(right)) };
+        }
+    }
+
+    fn either(&mut self) -> Result<Expr, Diagnostic> {
         let mut made = self.and()?;
         while self.is_name("or") {
             self.at += 1;
@@ -165,10 +215,18 @@ impl Reader<'_> {
                 let end = self.expect("]")?;
                 made = Expr { span: made.span.to(end), kind: ExprKind::Index(Box::new(made), Box::new(index)) };
             } else if self.is_sign("(") {
-                let ExprKind::Name(called) = &made.kind else {
-                    return Err(Diagnostic::error(codes::EXPRESSION, made.span, "only a name is called, as “health(a)”"));
+                // (`health(a)`; `v.turned(90deg)`, a property given what it takes.)
+                let called = match made.kind {
+                    ExprKind::Name(ref called) => Ok(Name { text: called.clone(), span: made.span }),
+                    ExprKind::Field(_, _) => Err(()),
+                    _ => {
+                        return Err(Diagnostic::error(
+                            codes::EXPRESSION,
+                            made.span,
+                            "only a name is called, as “health(a)”, or a property, as “v.turned(90deg)”",
+                        ));
+                    }
                 };
-                let called = Name { text: called.clone(), span: made.span };
                 self.at += 1;
                 let mut args = Vec::new();
                 if !self.is_sign(")") {
@@ -181,7 +239,12 @@ impl Reader<'_> {
                     }
                 }
                 let end = self.expect(")")?;
-                made = Expr { span: made.span.to(end), kind: ExprKind::Call(called, args) };
+                let span = made.span.to(end);
+                made = match (called, made.kind) {
+                    (Ok(called), _) => Expr { span, kind: ExprKind::Call(called, args) },
+                    (Err(()), ExprKind::Field(base, field)) => Expr { span, kind: ExprKind::Method(base, field, args) },
+                    (Err(()), kind) => Expr { span, kind },
+                };
             } else {
                 return Ok(made);
             }
@@ -194,8 +257,20 @@ impl Reader<'_> {
         };
         self.at += 1;
         let kind = match token.token {
+            // (`5 tiles`: a distance, its unit apart.)
+            Token::Number(number) if self.is_name("tiles") || self.is_name("tile") => {
+                let unit = self.next().map(|unit| unit.span).unwrap_or_default();
+                return Ok(Expr { span: token.span.to(unit), kind: ExprKind::Distance(number * crate::ast::TILE, crate::ast::DistanceUnit::Tiles) });
+            }
             Token::Number(number) => ExprKind::Number(number),
             Token::Duration(duration) => ExprKind::Duration(duration),
+            Token::Distance(pixels, unit) => ExprKind::Distance(pixels, unit),
+            Token::Angle(degrees) => ExprKind::Angle(degrees),
+            // (`new grenade`: a thing made as the line plays.)
+            Token::Name(name) if name == "new" && matches!(self.peek(), Some(Lexed { token: Token::Name(_), .. })) => {
+                let Some(Lexed { token: Token::Name(made), span }) = self.next().cloned() else { unreachable!("a name") };
+                return Ok(Expr { span: token.span.to(span), kind: ExprKind::New(Name { text: made, span }) });
+            }
             Token::Text(text) => ExprKind::Text(text),
             Token::Name(name) => match name.as_str() {
                 "true" => ExprKind::Bool(true),
@@ -207,6 +282,26 @@ impl Reader<'_> {
                 }
                 _ => ExprKind::Name(name),
             },
+            // (`[target: meowth, shots: 3]`: a record, each value by its name.)
+            Token::Sign("[")
+                if matches!(self.peek(), Some(Lexed { token: Token::Name(_), .. }))
+                    && matches!(self.tokens.get(self.at + 1), Some(Lexed { token: Token::Sign(":"), .. })) =>
+            {
+                let mut fields = Vec::new();
+                loop {
+                    let Some(Lexed { token: Token::Name(name), span }) = self.next().cloned() else {
+                        return Err(self.missing("the name of a field (“name: value”)"));
+                    };
+                    self.expect(":")?;
+                    fields.push((Name { text: name, span }, self.or()?));
+                    if !self.is_sign(",") {
+                        break;
+                    }
+                    self.at += 1;
+                }
+                let end = self.expect("]")?;
+                return Ok(Expr { span: token.span.to(end), kind: ExprKind::Record(fields) });
+            }
             Token::Sign("[") => {
                 let mut items = Vec::new();
                 if !self.is_sign("]") {

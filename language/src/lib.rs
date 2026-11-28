@@ -22,6 +22,8 @@ pub mod span;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_v3;
 
 pub use diag::{Diagnostic, Edit, Fix, Location, Severity};
 pub use diagnostics::text;

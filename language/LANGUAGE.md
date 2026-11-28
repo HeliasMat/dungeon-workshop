@@ -137,6 +137,11 @@ Each block opens with its word and closes with `end`.
 | `choice` / `option text` … / `end` | the player chooses; one branch per `option`; `option "text" [if test] [once]`: offered only when the test holds, only until taken |
 | `fight directed a b against c d [level n] [winner a]` … `end` | a fight; its lines are turns (§7) |
 | `define form [-> type]` … `end` | a recipe (§5) |
+| `do` … `end` | lines that count as one, a branch; `end &` (`end & as name`): alongside |
+| `track who` … `end` | alongside, its lines said or done by who, his name left out (`run to 420 228`, `(happy): Faster!`) |
+| `race` … `end` | its lines at once; the first over wins, the others are stopped (step 3, not played yet) |
+| `whenever event` … `end` | alongside, each time the event happens (step 5, not played yet) |
+| `on stop` … `end` | instant lines played when the block holding it is stopped (step 3, not played yet) |
 
 - **Short form**: `when`, `at`, `every` and `after` can also be written on one line, with no
   `end`: `when piplup arrives : emote pikachu question`.
@@ -144,28 +149,44 @@ Each block opens with its word and closes with `end`.
   the end of its opening (`every random(3s, 4s) as noises : sound click`). `wait name`
   waits for it, `cease name` stops it. `beside name` is the short form of `beside as name`.
 - **Inside a loop**: `break` leaves the loop, `next` goes on to the next turn.
+- **Stopped lines** (the v3): `stop name` stops what `as name` names (an `every`'s plays today; a
+  line or a block alongside waits for step 3); `line until event` and `line within 3s` stop a
+  line when the event happens or the time is up (step 3, 5); `wait until test` waits until the
+  test holds (plays today). `stop who` (someone) stays the engine's word.
 
 ## 4. Values, calculations, variables
 
 A calculation is written after `let x =`, `x =`, `if`, `while`, `repeat`, `return`, `for each … in`,
-between the parentheses of a call, and between braces everywhere else.
+between the parentheses of a call, and between braces everywhere else. In a line of words, a
+calculation can also be written between parentheses (`rocket fly to (target.centre + way * 70)`,
+`walk to (300, 200)`), and a path alone (`pikachu walk to meowth.back`): no braces.
 
 - **Types**:
   - `number` (whole or decimal), `text`, `bool` (`true`, `false`), `duration`;
   - `pokemon`, `place` (a point, a spot, someone), `thing`, `face`, `music`, `sound`;
   - `list<T>`, and `none` (an optional argument not given).
+  - the v3's: `distance` (`40px`, `5 tiles`, a tile is 8 px; a bare number where a distance is
+    wanted is pixels, `R-UNIT` in a recipe), `angle` (`45deg`), `point`, `vector` (`p - q`, `p + v`,
+    `v * 2`), `direction`, `area`, `colour`, records (`[target: meowth, shots: 3]`, `plan.target`),
+    `T?`; a Pokémon, a thing, the place, the camera, an effect, a sound, the music, a team, a
+    crowd, a task, an event, each with the properties of the registry (`film/FILMS.md`, “What a film
+    reads”: `a.head`, `a.head.x`, `a.velocity`, `meowth.weight`, `camera.zoom`, `place.width`).
 - **Literals**:
   - `3`, `0.5`, `"text"`, `true`, `1.5s`, `6f`;
   - `[a, b, c]` (a list);
   - `(480, 108)` (a point).
+  - `40px`, `5 tiles`, `45deg`; `[name: value, …]` (a record); `new grenade` (a thing made).
 - **Operators**, from the tightest to the loosest:
   - `.` (`a.x`, `a.hp`, `l.length`) and `[i]` (`l[1]`, from 1);
+  - a property given what it takes: `v.turned(90deg)`, `a.front(20px)`;
   - `not`, `-`;
   - `* / %`;
   - `+ -` (`+` also joins two texts or two lists);
   - `< <= > >= = !=`;
   - `and`;
-  - `or`.
+  - `or`;
+  - looser still, what goes through a list, `it` each of it: `villagers where it.x < 300`,
+    `villagers sorted by distance(it, boom)`, `villagers nearest boom`.
 - **Functions**: `chance(50)` (true one time in two), `random(1, 6)`, `div(7, 2)` (whole-number
   division: 3; `7 / 2` is 3.5), `distance(a, b)`,
   `health(a)` (their HP, as a percentage), `position(a)`, `abs`, `min`, `max`, `round`. A recipe
@@ -187,7 +208,13 @@ between the parentheses of a call, and between braces everywhere else.
   - `hero`, `partner`, `narrator`.
 
 Types are checked before playing: `wait 30` (a number where a duration is expected)
-is an error, with its fix `wait 0.5s`.
+is an error, with its fix `wait 0.5s`. The typing (`film_core/src/text/front/types.rs`) infers each value's type and
+tells, each with its line, its column and its fix: `E-PROP-UNKNOWN` (`meowth.hed`: the nearest,
+`head`, put in), `E-TYPE` (`walk to 3s`: “did you mean `in 3s`”; a point added to a point; a test
+that is a point), `E-TIME-IN-EXPR` (a recipe that lasts called inside a calculation: alone, `let n =
+volley(a)`, it is waited for), `E-STOP-TIME` (a line that lasts in `on stop`), `E-EVENT` (an event not
+known), `E-IT`, `R-UNIT`; and `E-NOT-YET` for what is read and checked but not played yet, with
+the step that brings it. Each recipe is classed instant (no line takes time) or lasting.
 
 ## 5. Forms and recipes
 
@@ -252,6 +279,10 @@ let n = long_cast(pikachu, (480, 108), 5)       # as a function
   - `when a leaves`: a starts moving;
   - `when a is ko`: in a fight, no health left (like `when health(a) <= 0`);
   - `when expr`: as soon as the calculation becomes true, once (`when health(kyogre) <= 50`).
+  - the v3's events (read and checked, played with step 5): `a near b 40px`, `a touches b`,
+    `a hits b`, `a sees b [within 120px]`, `a could_see b`, `a strikes`, `a goes_off`, `a lands`,
+    `a says`, `a said`, `music reaches 12s`, `after 2s`, `e1 or e2`, `any grenade goes_off`;
+    `whenever event` each time, `when event` once.
 - **Marks**: `mark name` notes the clock. Then `at name + 2s : line`.
 - **The pace**: `pace slow`, `pace brisk`, `pace 1.5` make the waits said after it
   (`wait 2s`) longer or shorter, a word's own time staying its own; `pace normal` as written.
@@ -327,8 +358,12 @@ What the language already reads, but the engine does not play yet (the reader sa
   receives (`*who`).
 - **`health(a)`** can only be read in a fight: `when health(c) <= 50`. **`position(a)`** is written
   `a.x` and `a.y`; where a part of one is now, as drawn, `a.head_x`, `a.head_y`, `a.hands_x`,
-  `a.hands_y`, `a.middle_x`, `a.middle_y`, and the top of its picture `a.top` (one flat name
-  each, not `a.head.x`).
+  `a.hands_y`, `a.middle_x`, `a.middle_y`, and the top of its picture `a.top`; with the registry,
+  `a.head.x`, `a.velocity.y`, `a.weight`, `camera.zoom`, `place.width` (the flat names stay, the
+  same). A point, a list, a record kept as a value (`let p = a.head`) wait for step 4.
+- **The v3** (`race`, `on stop`, `whenever`, events, `until`, `within`, `stop` of a line or a
+  block, records, `where`, `sorted by`, `nearest`, `new`): read and checked, told `E-NOT-YET` with
+  the step that brings it.
 - **Threads alongside** (`beside`, `when`, `every`) do not ask `choice`s, as before.
 - **Recipes** are kept as the language reads them, and written out at each call with what
   they are given (calculations done, `if a` and `for each x in *who` decided at the call,
@@ -346,35 +381,42 @@ What the language already reads, but the engine does not play yet (the reader sa
 ```
 file         = { line } ;
 line         = [ instruction ] [ comment ] end_of_line ;
-instruction  = header | species_name | spoken | variable | block | return | call [ suffix ] ;
+instruction  = header | species_name | spoken | variable | block | return | stop
+             | call [ "until" event | "within" DURATION ] [ suffix ] ;
+stop         = "stop" NAME ;            (a NAME some "as NAME" gives)
 header       = ("title" | "scene" | "moment") ":" rest ;
 species_name = NAME "=" NAME ;
-spoken       = who [ "(" manner { "," manner } ")" ] ":" text [ "#" ID ] [ suffix ] ;
+spoken       = [ who ] [ "(" manner { "," manner } ")" ] ":" text [ "#" ID ] [ suffix ] ;
 variable     = ("let" | "keep") NAME "=" expr | NAME "=" expr ;
 return       = "return" [ expr ] ;
 call         = WORD { argument } ;
-argument     = WORD | NUMBER | DURATION | TEXT | "{" expr "}" ;
+argument     = WORD | NUMBER | DURATION | TEXT | "{" expr "}" | "(" expr ")" | path ;
+path         = NAME "." NAME { "." NAME } ;
 suffix       = "&" [ "as" NAME ] ;
-block        = opening end_of_line { line | middle } "end"
+block        = opening end_of_line { line | middle } "end" [ suffix ]
              | short_opening ":" instruction ;
 opening      = "if" expr | "repeat" expr | "for" "each" NAME [ "," NAME ] "in" expr
              | "while" expr | "together" | "beside" [ NAME ] | "when" event
              | "at" NAME [ ("+" | "-") DURATION ] | "every" expr | "after" expr
              | "choice" | "fight" "directed" { argument } | "define" form [ "->" type ] ;
+             | "race" | "do" | "track" NAME | "whenever" event | "on" "stop" ;
 short_opening = "when" event | "at" NAME [ ("+" | "-") DURATION ] | "every" expr | "after" expr ;
                                    (an opening alongside can end with "as" NAME)
 middle       = "else" [ "if" expr ] | "option" ( rest | TEXT [ "if" expr ] [ "once" ] ) ;
-event        = NAME ("arrives" | "arrive" | "leaves" | "is" "ko") | expr ;
-expr         = or ;
+event        = NAME ("arrives" | "arrive" | "leaves" | "is" "ko") | expr | happening | event "or" event ;
+happening    = [ "any" ] NAME NAME [ NAME ] [ [ "within" ] expr ] | "after" expr ;
+expr         = pick ;
+pick         = or { ("where" | "sorted" "by" | "nearest") or } ;
 or           = and { "or" and } ;
 and          = cmp { "and" cmp } ;
 cmp          = sum [ ("<" | "<=" | ">" | ">=" | "=" | "!=") sum ] ;
 sum          = product { ("+" | "-") product } ;
 product      = unary { ("*" | "/" | "%") unary } ;
 unary        = ("not" | "-") unary | postfix ;
-postfix      = atom { "." NAME | "[" expr "]" | "(" [ expr { "," expr } ] ")" } ;
-atom         = NUMBER | DURATION | TEXT | "true" | "false" | "none" | NAME
-             | "[" [ expr { "," expr } ] "]" | "(" expr [ "," expr ] ")" ;
+postfix      = atom { "." NAME [ "(" [ expr { "," expr } ] ")" ] | "[" expr "]" | "(" [ expr { "," expr } ] ")" } ;
+atom         = NUMBER | DURATION | DISTANCE | ANGLE | NUMBER "tiles" | TEXT | "true" | "false" | "none" | NAME
+             | "new" NAME | "[" [ expr { "," expr } ] "]" | "[" NAME ":" expr { "," NAME ":" expr } "]"
+             | "(" expr [ "," expr ] ")" ;
 form         = WORD { element } ;
 element      = NAME ":" type [ "=" argument ] | "*" NAME [ ":" type ] | NAME "..." [ "=" argument ]
              | WORD (a literal word) | "[" { element } "]" | element "|" element ;
@@ -394,6 +436,11 @@ option fight define return let keep break next uses
 
 - **`at`** is a mark only if it is followed by the name of a mark. `at: Yes.` and
   `at (joyous): Yes.` remain spoken lines.
+- **`race`, `do`, `track`, `whenever`, `on stop`** open a block only as written above (`race`
+  alone, `track` and one name, `end &`): `track rocket y / 40 150` stays the engine's command,
+  `wait race` a wait.
+- **`where`, `sorted by`, `nearest`, `it`, `new`** are words of calculations only where they
+  stand between values (`where.x` stays a name). **`until`** and **`within`** end a line of words.
 - **`and`, `or`, `not`, `true`, `false`, `none`** are reserved in calculations only;
   **`as`** only after `&`.
 - **`name = species`**: before the first scene, `NAME = NAME` (a single name on the right) gives a name

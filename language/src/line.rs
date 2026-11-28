@@ -1,7 +1,9 @@
 //! One line: what it is (a said line, words, a variable, a block's opening,
 //! an `else`, an `end`…), its arguments, its `&`, its comment.
 
-use crate::ast::{Arg, ArgKind, Beside, Call, Duration, Element, Event, Expr, Form, Kind, Language, Name, Opening, PartKind, Piece, Recipe, Said, Type};
+use crate::ast::{
+    Arg, ArgKind, Beside, Call, Duration, Element, Event, Expr, Form, Happening, Kind, Language, Name, Opening, PartKind, Piece, Recipe, Said, Stmt, Type,
+};
 use crate::diag::{Diagnostic, codes};
 use crate::expr::expression;
 use crate::lexer::{Token, in_name, name_length, number_word, quoted};
@@ -32,7 +34,8 @@ pub enum Read {
     ElseIf(Expr),
     Else,
     Option(PartKind),
-    End,
+    /// `end`, or `end &` (`end & as name`): the block played beside the film.
+    End(Option<Beside>),
 }
 
 /// A line read: what it is, its span (without its comment), its comment.
@@ -137,6 +140,14 @@ fn statement(text: &str, start: usize, before_scenes: bool, diagnostics: &mut Ve
     if let Some((colon, manners)) = said_head(text) {
         return Some(said(text, start, colon, manners, diagnostics));
     }
+    // (`(bubble, happy): Faster!`: said by who a `track` is of, his name left out.)
+    if text.starts_with('(')
+        && let Some(close) = text.find(')')
+        && text[close + 1..].trim_start().starts_with(':')
+    {
+        let colon = close + 1 + (text[close + 1..].len() - text[close + 1..].trim_start().len());
+        return Some(said(text, start, colon, Some((1, close)), diagnostics));
+    }
     let (word, rest, rest_at) = split_word(text);
     let rest_start = start + rest_at;
     let header = text.find(':').map(|colon| text[..colon].trim());
@@ -152,10 +163,22 @@ fn statement(text: &str, start: usize, before_scenes: bool, diagnostics: &mut Ve
         _ => {}
     }
     let read = match word {
-        "end" if rest.is_empty() => Read::End,
+        "end" if rest.is_empty() => Read::End(None),
+        // (`do` … `end &`: the block beside the film.)
+        "end" if rest == "&" || rest.split_whitespace().collect::<Vec<_>>().starts_with(&["&", "as"]) => {
+            let mut found = args(rest, rest_start, diagnostics);
+            found.insert(0, Arg { span: Span::new(start, start + 3), text: "end".to_string(), kind: ArgKind::Word });
+            match beside_end(&mut found) {
+                Some(beside) if found.len() == 1 => Read::End(Some(beside)),
+                _ => {
+                    diagnostics.push(Diagnostic::error(codes::EXTRA, span, "“end” is followed by nothing, “&” or “& as name”"));
+                    Read::End(None)
+                }
+            }
+        }
         "endif" if rest.is_empty() => {
             diagnostics.push(old(span, "“endif” has become “end”").fix("write “end”", span, "end"));
-            Read::End
+            Read::End(None)
         }
         "else" => {
             if rest.is_empty() {
@@ -214,12 +237,21 @@ fn statement(text: &str, start: usize, before_scenes: bool, diagnostics: &mut Ve
             let opening = if word == "choice" { Opening::Choice } else { Opening::Together };
             Read::Opens { opening, named: None, short: None, extra: (!rest.is_empty()).then(|| rest.to_string()) }
         }
+        // (`race`, `do` alone or `as name`; `track who`; `on stop`.)
+        "race" | "do" if rest.is_empty() || (rest.starts_with("as ") && rest.split_whitespace().count() == 2) => {
+            let (_, named) = named_end(rest, rest_start);
+            Read::Opens { opening: if word == "race" { Opening::Race } else { Opening::Do }, named, short: None, extra: None }
+        }
+        "track" if rest.split_whitespace().count() == 1 && name_length(rest) == rest.len() && !rest.is_empty() => {
+            Read::Opens { opening: Opening::Track(name_at(rest, rest_start)), named: None, short: None, extra: None }
+        }
+        "on" if rest == "stop" => opens(Opening::OnStop),
         "beside" => {
             let (opening_text, named) = named_end(rest, rest_start);
             let named = named.or_else(|| (!opening_text.is_empty()).then(|| name_at(opening_text, rest_start)));
             Read::Opens { opening: Opening::Beside, named, short: None, extra: None }
         }
-        "when" | "every" | "after" | "at" => beside_block(word, rest, rest_start, span, before_scenes, diagnostics)?,
+        "when" | "whenever" | "every" | "after" | "at" => beside_block(word, rest, rest_start, span, before_scenes, diagnostics)?,
         "fight" if !rest.starts_with("directed") => call_line(text, start, diagnostics)?,
         "fight" => {
             let fight = &rest["directed".len()..];
@@ -268,6 +300,19 @@ fn statement(text: &str, start: usize, before_scenes: bool, diagnostics: &mut Ve
 
 /// `word argument…`
 fn call_line(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> Option<Read> {
+    words_line(text, start, diagnostics, true)
+}
+
+/// A line of words as it is, no `until` nor `within` read off its end (a
+/// directed fight's turn: `random until the end`).
+pub(crate) fn plain_words(text: &str, start: usize) -> Option<(Kind, Option<Beside>)> {
+    match words_line(text, start, &mut Vec::new(), false)? {
+        Read::Stmt(kind, beside) => Some((kind, beside)),
+        _ => None,
+    }
+}
+
+fn words_line(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>, modifiers: bool) -> Option<Read> {
     let mut found = args(text, start, diagnostics);
     let beside = beside_end(&mut found);
     if found.is_empty() {
@@ -281,7 +326,30 @@ fn call_line(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> Opt
         diagnostics.push(Diagnostic::error(codes::UNREADABLE, word.span, format!("a line starts with a word, not with “{}”", word.text)));
         return None;
     }
-    Some(Read::Stmt(Kind::Call(Call { word: Name { text: word.text, span: word.span }, args: found }), beside))
+    let word = Name { text: word.text, span: word.span };
+    // (`line until event`, `line within 3s`: the line, stopped by them.)
+    let plain = |arg: &Arg, said: &str| matches!(arg.kind, ArgKind::Word) && arg.text == said;
+    if let Some(at) = found.iter().position(|arg| plain(arg, "until")).filter(|at| modifiers && *at + 1 < found.len()) {
+        let from = found[at + 1].span.start;
+        let event_text = &text[from - start..found[found.len() - 1].span.end - start];
+        let event = event(event_text, from, diagnostics)?;
+        let line_span = found[..at].last().map_or(word.span, |last| word.span.to(last.span));
+        found.truncate(at);
+        let line = Stmt { span: line_span, kind: Kind::Call(Call { word, args: found }), beside: None, comment: None };
+        return Some(Read::Stmt(Kind::Until { line: Box::new(line), event }, beside));
+    }
+    if modifiers
+        && found.len() >= 2
+        && plain(&found[found.len() - 2], "within")
+        && let ArgKind::Duration(limit) = found[found.len() - 1].kind
+    {
+        let limit = Expr { span: found[found.len() - 1].span, kind: crate::ast::ExprKind::Duration(limit) };
+        found.truncate(found.len() - 2);
+        let line_span = found.last().map_or(word.span, |last| word.span.to(last.span));
+        let line = Stmt { span: line_span, kind: Kind::Call(Call { word, args: found }), beside: None, comment: None };
+        return Some(Read::Stmt(Kind::Within { line: Box::new(line), limit }, beside));
+    }
+    Some(Read::Stmt(Kind::Call(Call { word, args: found }), beside))
 }
 
 fn opens(opening: Opening) -> Read {
@@ -395,6 +463,7 @@ fn beside_block(word: &str, rest: &str, start: usize, span: Span, before_scenes:
     };
     let (opening_text, named) = named_end(opening_text, start);
     let opening = match word {
+        "whenever" => Opening::Whenever(event(opening_text, start, diagnostics)?),
         "when" => {
             if opening_text.contains('|') {
                 diagnostics.push(old(span, "“when c 50 | line” has become “when health(c) <= 50 : line”"));
@@ -517,8 +586,79 @@ fn event(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> Option<
         [who, "arrives"] if plain(who) => Some(Event::Arrives(name_at(who, start))),
         [who, "leaves"] if plain(who) => Some(Event::Leaves(name_at(who, start))),
         [who, "is", "ko"] if plain(who) => Some(Event::Knocked(name_at(who, start))),
-        _ => Some(Event::Becomes(expr_or_note(text, start, diagnostics)?)),
+        _ => match expression(text, start) {
+            Ok(test) => Some(Event::Becomes(test)),
+            // (Not a test: something that happens, `guard sees agent`, `a near b 40px`.)
+            Err(wrong) => happens(text, start).or_else(|| {
+                diagnostics.push(wrong);
+                None
+            }),
+        },
     }
+}
+
+/// Something that happens (`guard sees agent`, `a near b 40px`, `any
+/// grenade goes_off`, `after 2s`), or the first of two (`e1 or e2`).
+fn happens(text: &str, start: usize) -> Option<Event> {
+    if let Some(at) = outside_brackets_word(text, " or ") {
+        let (first, second) = (&text[..at], &text[at + 4..]);
+        let lead = second.len() - second.trim_start().len();
+        let either = |part: &str, from: usize| {
+            let mut quiet = Vec::new();
+            event(part.trim(), from, &mut quiet).filter(|_| quiet.is_empty())
+        };
+        return Some(Event::Either(Box::new(either(first, start)?), Box::new(either(second, start + at + 4 + lead)?)));
+    }
+    let mut words: Vec<(usize, &str)> = Vec::new();
+    let mut at = 0;
+    for word in text.split_whitespace() {
+        let found = text[at..].find(word).map_or(at, |found| at + found);
+        words.push((found, word));
+        at = found + word.len();
+    }
+    let plain = |word: &str| !word.is_empty() && name_length(word) == word.len() && word.starts_with(|letter: char| letter.is_alphabetic() || letter == '_');
+    let any = words.first().is_some_and(|(_, word)| *word == "any");
+    let rest = if any { &words[1..] } else { &words[..] };
+    let ([(who_at, who), more @ ..], _) = (rest, ()) else { return None };
+    if !plain(who) {
+        return None;
+    }
+    let who = name_at(who, start + who_at);
+    // (`after 2s`: so long after; the verb is the word itself.)
+    let (verb, more) = match more {
+        [(verb_at, verb), more @ ..] if plain(verb) && who.text != "after" => (name_at(verb, start + verb_at), more),
+        _ if who.text == "after" => (who.clone(), more),
+        _ => return None,
+    };
+    let (other, more) = match more {
+        [(other_at, other), more @ ..] if plain(other) && *other != "within" => (Some(name_at(other, start + other_at)), more),
+        _ => (None, more),
+    };
+    let (within, more) = match more {
+        [(_, "within"), more @ ..] => (true, more),
+        _ => (false, more),
+    };
+    let measure = match more.first() {
+        Some((measure_at, _)) => Some(expression(text[*measure_at..].trim_end(), start + measure_at).ok()?),
+        None => None,
+    };
+    let last = text.trim_end().len();
+    Some(Event::Happens(Happening { span: Span::new(start, start + last), any, who, verb, other, measure, within }))
+}
+
+/// Where a word of several letters is in a text, outside brackets and quotes.
+fn outside_brackets_word(text: &str, wanted: &str) -> Option<usize> {
+    let (mut depth, mut quoted_now) = (0_i32, false);
+    for (at, letter) in text.char_indices() {
+        match letter {
+            '"' => quoted_now = !quoted_now,
+            '(' | '[' | '{' if !quoted_now => depth += 1,
+            ')' | ']' | '}' if !quoted_now => depth -= 1,
+            _ if depth == 0 && !quoted_now && text[at..].starts_with(wanted) => return Some(at),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The first `:` out of brackets and texts.
@@ -793,6 +933,25 @@ fn option(rest: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> PartKi
     PartKind::Option { text: rest.to_string(), words: words.to_string(), pieces: pieces(words, start + 1, diagnostics), test, once }
 }
 
+/// Where the `)` that closes the `(` starting this text is.
+fn closing_paren(text: &str) -> Option<usize> {
+    let (mut depth, mut quoted_now) = (0_i32, false);
+    for (at, letter) in text.char_indices() {
+        match letter {
+            '"' => quoted_now = !quoted_now,
+            '(' if !quoted_now => depth += 1,
+            ')' if !quoted_now => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Where the `}` that closes the `{` starting this text is.
 fn closing(text: &str) -> Option<usize> {
     let mut depth = 0;
@@ -836,6 +995,19 @@ pub fn args(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> Vec<
                 None => {
                     let span = Span::new(from, start + text.len());
                     diagnostics.push(Diagnostic::error(codes::UNCLOSED_MARK, span, "a “{” is not closed").fix("close it", Span::new(span.end, span.end), "}"));
+                    (rest.len(), ArgKind::Word)
+                }
+            }
+        } else if letter == '(' {
+            // (`(target.centre + way * 70)`: a calculation with no braces.)
+            match closing_paren(rest) {
+                Some(close) => {
+                    let value = expr_or_note(&rest[..=close], from, diagnostics);
+                    (close + 1, value.map_or(ArgKind::Word, ArgKind::Value))
+                }
+                None => {
+                    let span = Span::new(from, start + text.len());
+                    diagnostics.push(Diagnostic::error(codes::UNCLOSED_MARK, span, "a “(” is not closed").fix("close it", Span::new(span.end, span.end), ")"));
                     (rest.len(), ArgKind::Word)
                 }
             }

@@ -59,6 +59,9 @@ pub(super) fn folded(value: &Expr) -> Option<f64> {
     match &value.kind {
         ExprKind::Number(number) => Some(*number),
         ExprKind::Duration(duration) => Some(duration.frames()),
+        // (`40px`, `5 tiles`: pixels; `45deg`: degrees.)
+        ExprKind::Distance(pixels, _) => Some(*pixels),
+        ExprKind::Angle(degrees) => Some(*degrees),
         ExprKind::Bool(truth) => Some(f64::from(u8::from(*truth))),
         ExprKind::Unary(UnOp::Minus, inner) => folded(inner).map(|number| -number),
         ExprKind::Binary(op, left, right) => {
