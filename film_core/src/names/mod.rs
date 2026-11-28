@@ -2,6 +2,7 @@
 //! (`krabby2`, a second one; a variant's own word), a crowd by its name; and
 //! things, places, ways (`things`, `places`).
 
+mod facts;
 pub mod places;
 pub mod things;
 

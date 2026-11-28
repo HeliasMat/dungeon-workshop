@@ -6,7 +6,10 @@
 //! tables and the machine outputs read it; nothing keeps a list of its own.
 //!
 //! - `value`: the one value grammar every word shares (durations, pixels,
-//!   angles, factors, percentages, colours, points, relative values).
+//!   angles, factors, percentages, colours, points, relative values);
+//! - `values`: what a film reads, by the kind of value it reads it on
+//!   (`Readable`: a Pokémon's head, the place's size, a task's end), with
+//!   where each comes from and whether a line can read it yet.
 //!
 //! A property is added here, once: its line in [`PROPS`], its [`PropId`],
 //! and where the stage keeps it (`Stage::get`, `Stage::put`,
@@ -18,8 +21,10 @@ use diagnostics::text::{distance, nearest};
 #[cfg(test)]
 mod tests;
 mod value;
+mod values;
 
 pub use value::*;
+pub use values::*;
 
 /// A kind of node: what a scene shows, each with its properties.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

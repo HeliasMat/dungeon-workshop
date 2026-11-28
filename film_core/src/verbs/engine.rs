@@ -63,6 +63,8 @@ pub const WORDS: &[Word] = &[
     Word::new("layer", &["thing... over|under|normal"], "layer"),
     Word::new("position", &["who:word x:word y:word"], "position"),
     Word::new("bodypoint", &["who:word part:word x:word y:word"], "bodypoint"),
+    Word::new("read", &["who:word property:word x:word y:word"], "read"),
+    Word::new("readview", &["property:word x:word y:word"], "readview"),
     Word::new("calc", &["name:word a:word op:word b:word"], "calc"),
     Word::new("rise", &["who:word height:number d:duration"], "rise").lasts(),
     Word::new("approach", &["who:pokemon other:word d:duration"], "approach").lasts(),

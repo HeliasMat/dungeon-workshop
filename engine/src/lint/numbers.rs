@@ -26,7 +26,8 @@ fn given_by(fields: &[String]) -> Vec<String> {
     match fields[0].as_str() {
         // (Where someone stands, as two numbers.)
         "position" => fields.iter().skip(2).take(2).cloned().collect(),
-        "bodypoint" => fields.iter().skip(3).take(2).cloned().collect(),
+        "bodypoint" | "read" => fields.iter().skip(3).take(2).cloned().collect(),
+        "readview" => fields.iter().skip(2).take(2).cloned().collect(),
         "facing" => fields.iter().skip(1).take(2).cloned().collect(),
         // (Where a place was found.)
         "find" | "seats" => fields.get(1).map(|var| vec![format!("{var}_x"), format!("{var}_y")]).unwrap_or_default(),

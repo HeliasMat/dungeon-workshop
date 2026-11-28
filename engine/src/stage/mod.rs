@@ -38,6 +38,7 @@ mod light;
 mod motion;
 pub mod node;
 mod placing;
+mod reads;
 pub(crate) use placing::{scatter, side_of};
 mod shots;
 #[cfg(test)]

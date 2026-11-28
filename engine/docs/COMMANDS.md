@@ -407,6 +407,8 @@ Numbers by name, kept in the story's save (a choice in chapter 2 counts in chapt
 | `measure <name> <a> <b>` | the distance between the two, in pixels |
 | `position <who> <x> <y>` | two numbers take where they stand |
 | `bodypoint <who> <head\|hands\|middle\|top> <x> <y>` | two numbers take where a part of them is now, as drawn: their sprite's points (turned and grown with them, in the air as they are), the top of their picture; about where they are on one of usual size when the sprite says none. A film reads them as `a.head_x`, `a.head_y`, `a.hands_x`, `a.hands_y`, `a.middle_x`, `a.middle_y`, `a.top` |
+| `read <who> <property> <x> <y>` | two numbers take a property of them as it is now, by its name in the registry of what a film reads (film/FILMS.md, “What a film reads”): a point its x and y, a number or a yes (1) the first, 0 the second. A film reads them as `a.velocity`, `a.width`, `a.moving`… |
+| `readview <property> <x> <y>` | the same of the camera (`camera.zoom`, `camera.centre`) or the place (`place.width`, `place.centre`) |
 | `list <name> <a,b,c>` | a list: `name1`, `name2`, `name3`, and `name_count` (how many); read by its rank with `{name{i}}` or `set x name{i}` |
 | `sees <name> <watcher> <who> [distance] [angle]` | 1 if the watcher sees them: close enough (64 pixels), in front of them in this cone (90 degrees), with no wall between them |
 | `settext <name> <words>` | words kept under this name, put into texts by `{name}`; kept in the save |
@@ -721,6 +723,8 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `quake` | `quake strength:number [frames:duration]` · `quake` |
 | `random` | `random name:word n:number` · `random name:word a:word b:number` |
 | `react` | `react [rest...]` |
+| `read` | `read who:code property:word x:coordinate y:coordinate` |
+| `readview` | `readview property:word x:coordinate y:coordinate` |
 | `recoil` | `recoil who:code from:word [distance:number]` |
 | `reset` | `reset who:code` |
 | `resume` | `resume who:code` |

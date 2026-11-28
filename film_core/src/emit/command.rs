@@ -28,6 +28,15 @@ impl Film {
     /// its form read them as (`bound`; none: a line written for the engine
     /// as it is, `>`), made into its beat; what is wrong, told.
     pub fn engine_command(&mut self, verb: &str, words: &[String], bound: Option<&Bound>) {
+        // (What the game's data says of someone's species, `read pikachu
+        // weight _x _y`: known now, the same all the film long.)
+        if let ("read", [who, prop, x, y]) = (verb, words)
+            && let Some((a, b)) = self.actor(who).and_then(|code| self.fact(&code, prop)).and_then(|read| read.numbers())
+        {
+            self.beat(crate::emit::set(x, engine::Value::Number(a)));
+            self.beat(crate::emit::set(y, engine::Value::Number(b)));
+            return;
+        }
         let said: Vec<Said> = (0..words.len()).map(|at| said_at(bound, at)).collect();
         let Some((args, from)) = self.typed(verb, words, &said) else { return };
         if self.short_form(verb, words, &args) {

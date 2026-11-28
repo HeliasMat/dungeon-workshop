@@ -192,3 +192,33 @@ fn blends_by_name() {
     }
     assert_eq!(Blend::default(), Blend::Normal);
 }
+
+#[test]
+fn every_owner_reads_something_each_name_once_its_aliases_known() {
+    for owner in Owner::ALL {
+        let own: Vec<&Readable> = READABLE.iter().filter(|prop| prop.owner == owner).collect();
+        assert!(!own.is_empty(), "{owner:?} reads nothing");
+        for (at, prop) in own.iter().enumerate() {
+            assert!(own[..at].iter().all(|other| other.name != prop.name), "{}.{} twice", owner.name(), prop.name);
+            if let Some(alias) = prop.alias {
+                let (base, _) = alias.split_once('.').unwrap_or((alias, ""));
+                assert!(readable(owner, base).is_some(), "{}.{}: an alias of {alias}, not known", owner.name(), prop.name);
+            }
+        }
+    }
+    assert_eq!(Owner::named("crowd"), Some(Owner::Crowd));
+    // (A crowd is a team: it reads its count.)
+    assert!(readable(Owner::Crowd, "count").is_some());
+    assert_eq!(nearest_readable(Owner::Pokemon, "hed"), Some("head"));
+    assert_eq!(readable(Owner::Pokemon, "front").map(Readable::written), Some("front(d)".to_string()));
+    assert_eq!(readable(Owner::Task, "done").map(|prop| prop.ready.step()), Some(Some(3)));
+}
+
+#[test]
+fn the_values_table_has_every_owner() {
+    let table = values_table();
+    for owner in Owner::ALL {
+        assert!(table.contains(&format!("**`{}`**", owner.name())), "{owner:?}");
+    }
+    assert!(table.contains("| `head` | point |"));
+}

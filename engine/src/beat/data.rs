@@ -49,6 +49,21 @@ pub enum DataBeat {
         x: String,
         y: String,
     },
+    /// Two numbers given a property of someone or something as it is now,
+    /// by its name in the registry (`props::READABLE`): a point its x and
+    /// y, a number or a yes (1) its x, 0 its y.
+    Read {
+        who: Who,
+        prop: String,
+        x: String,
+        y: String,
+    },
+    /// The same of the camera (`camera.zoom`) or the place (`place.width`).
+    ReadView {
+        prop: String,
+        x: String,
+        y: String,
+    },
     /// A number given whether one sees another: near enough, in front of
     /// it within that angle (degrees, the whole cone), no wall between.
     Sees {
@@ -82,6 +97,8 @@ declare! {
     "sees" => Sees { var: Text, who: Who, other: Who, distance: f32 = 64.0, angle: f32 = 90.0 },
     "position" => Position { who: Who, x: Text, y: Text },
     "bodypoint" => BodyPoint { who: Who, part: Text, x: Text, y: Text },
+    "read" => Read { who: Who, prop: Text, x: Text, y: Text },
+    "readview" => ReadView { prop: Text, x: Text, y: Text },
 }
 
 /// Each of these commands as a film writes it: its forms (`name:kind`, a
@@ -100,6 +117,16 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         "bodypoint",
         &["who:code head_or_hands_or_middle_or_top:word x:coordinate y:coordinate"],
         "two numbers take where a part of them is now, as drawn: their sprite's points (turned and grown with them, in the air as they are), the top of their picture; about where they are on one of usual size when the sprite says none. A film reads them as `a.head_x`, `a.head_y`, `a.hands_x`, `a.hands_y`, `a.middle_x`, `a.middle_y`, `a.top`",
+    ),
+    Form::new(
+        "read",
+        &["who:code property:word x:coordinate y:coordinate"],
+        "two numbers take a property of them as it is now, by its name in the registry of what a film reads (film/FILMS.md, “What a film reads”): a point its x and y, a number or a yes (1) the first, 0 the second. A film reads them as `a.velocity`, `a.width`, `a.moving`…",
+    ),
+    Form::new(
+        "readview",
+        &["property:word x:coordinate y:coordinate"],
+        "the same of the camera (`camera.zoom`, `camera.centre`) or the place (`place.width`, `place.centre`)",
     ),
     Form::new("random", &["name:word n:number", "name:word a:word b:number"], "at random from 0 to n-1 / from a to b"),
     Form::new(

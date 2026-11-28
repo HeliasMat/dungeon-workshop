@@ -283,11 +283,30 @@ impl Director {
                     self.vars.insert(y, at.y.round() as f64);
                 }
             }
+            DataBeat::Read { who, prop, x, y } => self.keep_read(stage.read(who, &prop), x, y),
+            DataBeat::ReadView { prop, x, y } => {
+                let read = match prop.split_once('.') {
+                    Some(("camera", prop)) => stage.read_camera(prop),
+                    Some(("place", prop)) => stage.read_place(prop, &[]),
+                    _ => None,
+                };
+                self.keep_read(read, x, y);
+            }
             DataBeat::Measure { var, a, b } => {
                 if let (Some(a), Some(b)) = (stage.cast.get(&a), stage.cast.get(&b)) {
                     self.vars.insert(var, a.position.distance(b.position).round() as f64);
                 }
             }
+        }
+    }
+
+    /// A value read kept as two numbers (a point's pixels whole, as `position`).
+    fn keep_read(&mut self, read: Option<crate::props::Reading>, x: String, y: String) {
+        let point = matches!(read, Some(crate::props::Reading::Point(_)));
+        if let Some((a, b)) = read.and_then(|read| read.numbers()) {
+            let kept = |value: f64| if point { value.round() } else { value };
+            self.vars.insert(x, kept(a));
+            self.vars.insert(y, kept(b));
         }
     }
 
