@@ -19,8 +19,10 @@
 //! A recipe stays as the language wrote it (`define`: `RecipeText`), and
 //! is written at each call with what that call gives it (`called`): its
 //! names put in, its reckonings worked out, `if name` and `for each x
-//! in *who` played out, its own numbers that call's (`_x_<call>`), what
-//! it gives back `_return_<name>`.
+//! in *who` played out, a test of numbers known now (`if n > 0`) kept to
+//! the lines that hold, its own numbers that call's (`_x_<call>`), what
+//! it gives back that call's (`_return_<call>`, copied to `_return_<name>`
+//! as the call ends, `recipes`).
 
 use std::collections::HashMap;
 use std::sync::Arc;

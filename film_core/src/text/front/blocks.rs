@@ -338,6 +338,21 @@ impl Lower<'_> {
             }
         }
         let Some(tests) = tests.into_iter().collect::<Option<Vec<Test>>>() else { return };
+        // (In a recipe's call, tests of numbers known now, `if n > 0` with
+        // `n` given 3: only the lines whose test holds are kept, so that a
+        // recipe calling itself stops where its numbers say.)
+        if self.call.is_some()
+            && let Some(known) = tests.iter().map(known_now).collect::<Option<Vec<bool>>>()
+        {
+            let elifs = block.parts.iter().filter(|part| matches!(part.kind, PartKind::ElseIf(_))).map(|part| part.body.as_slice());
+            let parts: Vec<&[Stmt]> = std::iter::once(block.body.as_slice()).chain(elifs).collect();
+            let otherwise = || block.parts.iter().find(|part| matches!(part.kind, PartKind::Else)).map(|part| part.body.as_slice());
+            if let Some(kept) = known.iter().position(|holds| *holds).map(|at| parts[at]).or_else(otherwise) {
+                let body = self.apart(kept);
+                self.out.extend(body);
+            }
+            return;
+        }
         self.flow(number, FlowBeat::If(tests[0].clone()));
         let body = self.apart(&block.body);
         self.out.extend(body);
@@ -549,6 +564,21 @@ fn test_words(test: &Test) -> Option<String> {
         }
     }
     (!words.is_empty()).then(|| words.join(" "))
+}
+
+/// Whether a test holds, if all its numbers are known now (`3 > 0`).
+pub(super) fn known_now(test: &Test) -> Option<bool> {
+    let mut any = false;
+    for all in &test.any {
+        let mut holds = true;
+        for condition in all {
+            let left: f64 = condition.var.parse().ok()?;
+            let Value::Number(right) = condition.value else { return None };
+            holds &= condition.compare.holds(left, right);
+        }
+        any |= holds;
+    }
+    Some(any)
 }
 
 /// A block beside the film: `beside`, or `beside name` if it is named.

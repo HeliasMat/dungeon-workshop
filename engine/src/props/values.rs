@@ -444,7 +444,7 @@ pub const READABLE: &[Readable] = &[
     of(O::Task, "stopped", "bool", Scene("the task machine"), Frame, Played, "whether it was stopped"),
     of(O::Task, "elapsed", "duration", Scene("the task machine"), Frame, Played, "how long it has gone on"),
     of(O::Task, "left", "duration?", Derived("its lines' known times"), Frame, Later(3), "how long it still lasts, when known"),
-    of(O::Task, "result", "any", Scene("what its recipe returned"), Frame, Later(6), "what it gave back"),
+    of(O::Task, "result", "number", Scene("what its recipe returned (`return n`)"), Frame, Played, "what its recipe gave back, once it is over"),
     of(O::Task, "ends", "event", Scene("the task machine"), Frame, Later(3), "the event of its end"),
     // An event.
     of(O::Event, "happened", "bool", Scene("the events tested each frame"), Frame, Played, "whether it has happened"),

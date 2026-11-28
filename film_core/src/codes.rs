@@ -70,6 +70,9 @@ pub const IT: &str = "E-IT";
 /// In a recipe, a bare number where a distance is wanted: taken as pixels
 /// (`40` is `40px`).
 pub const UNIT: &str = "R-UNIT";
+/// A recipe calling recipes (or itself) more than 64 deep: the chain of
+/// calls told.
+pub const DEPTH: &str = "E-DEPTH";
 
 /// What the words of a film say, with no code of their own yet, as the
 /// language's service tells it (`crate::service::diagnostics`).
@@ -106,6 +109,7 @@ pub const ALL: &[(&str, &str)] = &[
     (EVENT, "an event the language does not know"),
     (IT, "it outside where, sorted by, nearest"),
     (UNIT, "in a recipe, a bare number where a distance is wanted, taken as pixels"),
+    (DEPTH, "a recipe calling recipes, or itself, more than 64 deep: the chain of calls told"),
 ];
 
 #[cfg(test)]

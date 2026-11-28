@@ -511,6 +511,14 @@ pub fn texts(form: &str) -> Vec<String> {
 }
 
 /// The names of a form, and their kinds.
+/// The names a form gives, in their order (a recipe called with its
+/// values in turn, `f(a, b)`).
+pub fn names_of(form: &[Piece]) -> Vec<String> {
+    let mut out = Vec::new();
+    named(form, &mut out);
+    out.into_iter().map(|(name, _)| name).collect()
+}
+
 fn named(form: &[Piece], out: &mut Vec<(String, Kind)>) {
     for piece in form {
         match piece {

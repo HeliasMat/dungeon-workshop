@@ -354,8 +354,13 @@ impl Lower<'_> {
             }
             _ => {
                 // (A recipe that gives back a value: called on its line, then read.)
+                // (Its values in turn, apart by “,”: each is given to the
+                // recipe's names in their order, `recipes::positional`.)
                 let mut line = called.to_string();
-                for arg in args {
+                for (at, arg) in args.iter().enumerate() {
+                    if at > 0 {
+                        line.push_str(" ,");
+                    }
                     line.push(' ');
                     line.push_str(&self.given(arg, number)?);
                 }
@@ -478,6 +483,22 @@ impl Lower<'_> {
             ExprKind::Duration(duration) => Some(duration.written()),
             ExprKind::Name(name) if self.variable(name).is_none() => Some(self.put.get(name).cloned().unwrap_or_else(|| name.clone())),
             ExprKind::Text(text) => Some(text.clone()),
+            // (A team written, each given: those of `*targets`.)
+            ExprKind::List(items) => {
+                let mut words = Vec::new();
+                for item in items {
+                    words.push(self.given(item, number)?);
+                }
+                Some(words.join(" "))
+            }
+            // (A team kept by a name, its members known as written.)
+            ExprKind::Name(name) if matches!(self.kinds.get(name), Some(super::live::Live::Team(..))) => match self.live(arg, number)? {
+                super::live::Val::Team(members, super::live::Picked::All) if members.iter().all(|member| !member.starts_with('_')) => Some(members.join(" ")),
+                other => {
+                    self.error(arg.span, format!("“{name}” is {}, picked as the film plays: a recipe is given a team written out (“[a, b]”)", other.said()));
+                    None
+                }
+            },
             _ => {
                 let field = self.value(arg, number)?;
                 Some(if field.parse::<f64>().is_ok() { field } else { format!("{{{field}}}") })

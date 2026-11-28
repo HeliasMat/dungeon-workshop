@@ -236,6 +236,11 @@ pub struct Film {
     pub notes: Vec<(usize, String)>,
     /// How many recipes were called: each call's own numbers (`$px`).
     pub recipe_calls: usize,
+    /// The recipes being called, the outermost first: how deep a call is
+    /// (`E-DEPTH` past 64), and the chain told.
+    pub call_chain: Vec<String>,
+    /// A call too deep was told: none is unfolded past it any more.
+    pub too_deep: bool,
     /// The recipes the film writes and uses, each once: checked alone
     /// once the film is read (`text::checked`).
     pub defined: Vec<crate::verbs::Defined>,
@@ -297,6 +302,8 @@ impl Film {
             for_ds: None,
             notes: Vec::new(),
             recipe_calls: 0,
+            call_chain: Vec::new(),
+            too_deep: false,
             defined: Vec::new(),
             read_as: Default::default(),
             number: 0,

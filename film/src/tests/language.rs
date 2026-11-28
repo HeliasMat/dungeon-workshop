@@ -145,9 +145,10 @@ fn a_recipe_gives_back_a_value_from_anywhere() {
     // (A recipe stays as the language wrote it: its lines are written at each call.)
     let lines = written("define signe x:number -> number\n  if x < 0\n    return -1\n  end\n  return 1\nend\n");
     assert_eq!(lines, ["define signe x:number"]);
-    // (Each call its own mark: called twice, two marks.)
+    // (Each call its own mark: called twice, two marks; given numbers known
+    // only as the film plays, its test asked then.)
     let (played, problems) = super::engine_lines(
-        "define signe x:number -> number\n  if x < 0\n    return -1\n  end\n  return 1\nend\nscene: beach pikachu\nlet a = signe(-3)\nlet b = signe(2)\npikachu: {a} {b}\n",
+        "define signe x:number -> number\n  if x < 0\n    return -1\n  end\n  return 1\nend\nscene: beach pikachu\nlet v = -3\nlet a = signe(v)\nlet b = signe(v + 5)\npikachu: {a} {b}\n",
     );
     assert!(problems.is_empty(), "{problems:?}");
     let marks: Vec<&String> = played.iter().filter(|fields| fields[0] == "label" && fields[1].starts_with("_returned")).map(|fields| &fields[1]).collect();
@@ -161,7 +162,9 @@ fn a_recipe_gives_back_a_value() {
     // (Called with 4: worked out with what it was given, at once.)
     let (played, problems) = super::engine_lines(film);
     assert!(problems.is_empty(), "{problems:?}");
-    assert!(played.iter().any(|fields| super::starts(fields, &["set", "_return_double", "8"])), "{played:?}");
+    // (Its call's own, then the recipe's, read by the line that called it.)
+    let own = played.iter().find(|fields| fields.len() == 3 && fields[0] == "set" && fields[1].starts_with("_return_") && fields[2] == "8").expect("its own");
+    assert!(played.iter().any(|fields| super::starts(fields, &["set", "_return_double", &own[1]])), "{played:?}");
 }
 
 /// A line every so often: a word's line, the engine's own `every`; a line

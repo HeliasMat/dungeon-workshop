@@ -178,8 +178,10 @@ impl Lower<'_> {
                     self.error(stmt.span, "“return” only makes sense in a recipe");
                     return;
                 };
+                // (This call's own: copied to the recipe's as the call ends, `recipes`.)
                 if let Some(value) = value {
-                    self.assign(&format!("_return_{recipe}"), value, number);
+                    let own = self.call.as_ref().map_or_else(|| format!("_return_{recipe}"), |call| format!("_return_{}", call.id));
+                    self.assign(&own, value, number);
                 }
                 // (Before its end: the rest of the recipe left, to its end's mark,
                 // one of this call's own.)

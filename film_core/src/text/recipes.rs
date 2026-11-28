@@ -26,7 +26,17 @@
 //! number of this call only; `if a` … `end` lines kept only if `a` was given
 //! (`if not a`, if not). Called with `&`, a recipe is played beside
 //! the film (`beside` ... `end`), and `& as wind` names it, for `wait
-//! wind`.
+//! wind` and `wind.result`.
+//!
+//! A call is a function's (the language v3, step 6): its own numbers, its
+//! own events; waited for and starting tasks of its own (`owns_tasks`: a
+//! `when`, an `every`, `& as`, `on stop`…), a task of its own (`beside
+//! _call<n>`, then `wait _call<n>`), so that they stop with it; else its
+//! lines in its caller's. What it gives back is its own (`_return_<n>`),
+//! then the recipe's (`_return_<name>`) as it ends. Recipes call each
+//! other and themselves up to `DEEPEST` deep (`E-DEPTH`, the chain told).
+//! Called in a calculation, `volley(a, [b, c])`, its values come in turn,
+//! apart by “,” (`positional`).
 //!
 //! Everywhere, `there` is the last point a line was given, and `team` the last
 //! team a line named: one line goes on where the one before left off.
@@ -49,8 +59,9 @@ use crate::verbs::Lexicon;
 use crate::verbs::{Defined, Recipe};
 use crate::words::{frames_of, plain};
 
-/// How deep a recipe may call others.
-const DEEPEST: usize = 8;
+/// How deep a recipe may call others (itself among them): past it,
+/// `E-DEPTH` with the chain of calls.
+pub const DEEPEST: usize = 64;
 
 /// The words that are words said, or that carry them: no `there` nor `team`
 /// is read in them.
@@ -375,7 +386,7 @@ fn given(film: &mut Film, recipe: &Recipe, said: &[String]) -> Result<Vec<Given>
 /// A recipe's lines, written for this call with what it was given (by
 /// `front`, from what the language wrote); what is wrong in them told on
 /// the line that calls it.
-fn cooked(film: &mut Film, recipe: &Recipe, given: &[Given], number: usize) -> Vec<Instr> {
+fn cooked(film: &mut Film, recipe: &Recipe, given: &[Given], number: usize) -> (usize, Vec<Instr>) {
     film.recipe_calls += 1;
     // (As the game writes them, only those the recipe says so: `{who}`.)
     let written = &recipe.text.text[recipe.text.span.start..recipe.text.span.end];
@@ -393,7 +404,7 @@ fn cooked(film: &mut Film, recipe: &Recipe, given: &[Given], number: usize) -> V
         let at = told_at(&recipe.file, source.position(wrong.bytes().start).line);
         film.wrong(number, format!("in the recipe “{}” ({at}): {}", recipe.name, wrong.message));
     }
-    read.lines
+    (film.recipe_calls, read.lines)
 }
 
 /// Words a recipe is given, as the game writes them in words said: someone
@@ -680,7 +691,21 @@ fn play_word(instr: &Instr, verb: &String, words: &[String], wait: bool, depth: 
     // (Words said, kept as they are; a recipe of that word still plays them.)
     let line = word_line(instr, verb, words, wait);
     let said = said_word(verb, &line);
-    let known = recipes.get(verb).filter(|_| depth < DEEPEST).cloned();
+    // (A call too deep: told once, with its chain; nothing more is unfolded
+    // past it, so that calls that branch do not go on and on.)
+    if recipes.contains_key(verb) && film.call_chain.len() >= DEEPEST {
+        if !film.too_deep {
+            let chain = chain_told(&film.call_chain, verb);
+            let message = format!(
+                "“{}”: recipes called more than {DEEPEST} deep ({chain}); a recipe that calls itself stops on a value known before the film plays (a number it is given: “if n > 0”)",
+                instr.text
+            );
+            film.wrong_coded(number, crate::codes::DEPTH, message);
+            film.too_deep = true;
+        }
+        return;
+    }
+    let known = recipes.get(verb).cloned();
     if said && !recipes.contains_key(verb) {
         out.push(instr.clone());
         return;
@@ -705,8 +730,17 @@ fn play_word(instr: &Instr, verb: &String, words: &[String], wait: bool, depth: 
     let mut why = Vec::new();
     let mut fits = None;
     for recipe in &known {
-        match given(film, recipe, &written[1..]) {
+        let said = match positional(&recipe.form, &written[1..]) {
+            Ok(said) => said,
+            Err(reason) => {
+                why.push(format!("“{}”: {reason}", recipe.shape()));
+                continue;
+            }
+        };
+        match given(film, recipe, &said) {
             Ok(given) => {
+                written.truncate(1);
+                written.extend(said);
                 fits = Some((recipe.clone(), given));
                 break;
             }
@@ -780,15 +814,113 @@ fn play_recipe(call: &Called, recipe: &Recipe, given: &[Given], depth: usize, re
             film.last_team = named;
         }
     }
-    let lines = cooked(film, recipe, given, number);
-    // (With `&`: all of it beside the film, a block of its own.)
+    let (id, mut lines) = cooked(film, recipe, given, number);
+    // (What it gives back, its call's own: the recipe's, read by the line
+    // that called it, and its task's, `& as t` read by `t.result`.)
+    if gives_back(&recipe.text.body) {
+        let own = engine::Value::Var(format!("_return_{id}"));
+        lines.push(Instr::beat(number, crate::emit::set(format!("_return_{}", recipe.name), own.clone())));
+        if let (true, Some(name)) = (meanwhile, name) {
+            lines.push(Instr::beat(number, crate::emit::set(engine::task_var(&plain(name), "result"), own)));
+        }
+    }
+    film.call_chain.push(recipe.name.clone());
+    // (With `&`: all of it beside the film, a block of its own. Waited for
+    // and starting tasks of its own (a `when`, an `every`, a line `& as`,
+    // `on stop`): a task too, waited for, so that what it started stops
+    // with it. Else its lines in the caller's, no one able to tell.)
+    let owned = owns_tasks(&recipe.text.body, recipes);
     if meanwhile {
         let mut held = Vec::new();
         play(&lines, depth + 1, recipes, film, &mut held);
         out.push(beside_block(number, name, held));
+    } else if owned {
+        let mut held = Vec::new();
+        play(&lines, depth + 1, recipes, film, &mut held);
+        let task = format!("_call{id}");
+        out.push(beside_block(number, &Some(task.clone()), held));
+        out.push(Instr::word(number, "wait", &[task], true));
     } else {
         play(&lines, depth + 1, recipes, film, out);
     }
+    film.call_chain.pop();
+}
+
+/// A recipe's words as a line gives them: as they are, or, called in a
+/// calculation with its values in turn (`volley(floe, [a, b])`, its values
+/// apart by “,”), each given its name in the order of the recipe's form,
+/// its very words put in (`floe at a b`).
+fn positional(form: &[Piece], said: &[String]) -> Result<Vec<String>, String> {
+    if !said.iter().any(|word| word == ",") {
+        return Ok(said.to_vec());
+    }
+    let values: Vec<&[String]> = said.split(|word| word == ",").collect();
+    let names = grammar::names_of(form);
+    if values.len() > names.len() {
+        return Err(format!("{} values given, it takes {} ({})", values.len(), names.len(), names.join(", ")));
+    }
+    let given: Vec<(&str, &[String])> = names.iter().map(String::as_str).zip(values).collect();
+    grammar::write(form, &given).ok_or_else(|| format!("its values in turn are {}", names.join(", ")))
+}
+
+/// The chain of calls told: each recipe once in a row, with how many
+/// times (`countdown ×64 → shout`).
+fn chain_told(chain: &[String], next: &str) -> String {
+    let mut runs: Vec<(&str, usize)> = Vec::new();
+    for name in chain.iter().map(String::as_str).chain(std::iter::once(next)) {
+        match runs.last_mut() {
+            Some((last, times)) if *last == name => *times += 1,
+            _ => runs.push((name, 1)),
+        }
+    }
+    runs.iter().map(|(name, times)| if *times > 1 { format!("{name} ×{times}") } else { name.to_string() }).collect::<Vec<_>>().join(" → ")
+}
+
+/// Whether a recipe's lines give a value back (`return x`), wherever.
+fn gives_back(stmts: &[language::ast::Stmt]) -> bool {
+    use language::ast::{Kind as Line, Opening};
+    stmts.iter().any(|stmt| match &stmt.kind {
+        Line::Return(Some(_)) => true,
+        Line::Block(block) if !matches!(block.opening, Opening::Recipe(_)) => gives_back(&block.body) || block.parts.iter().any(|part| gives_back(&part.body)),
+        _ => false,
+    })
+}
+
+/// Whether a recipe's lines start tasks of their own, which must stop
+/// with the call: a block beside (`when`, `whenever`, `every`, `after`,
+/// `at`, `race`, `track`, `on stop`, `beside`, `do … end &`), a line `&
+/// as name`, a recipe called `&`, a line `until` or `within`.
+fn owns_tasks(stmts: &[language::ast::Stmt], recipes: &Recipes) -> bool {
+    use language::ast::{Kind as Line, Opening};
+    stmts.iter().any(|stmt| {
+        let beside = match (&stmt.beside, &stmt.kind) {
+            (Some(beside), _) if beside.named.is_some() => true,
+            (Some(_), Line::Call(call)) => {
+                recipes.contains_key(&plain(&call.word.text)) || call.args.first().is_some_and(|arg| recipes.contains_key(&plain(&arg.text)))
+            }
+            (Some(_), Line::Said(_)) => false,
+            (Some(_), _) => true,
+            (None, _) => false,
+        };
+        beside
+            || match &stmt.kind {
+                Line::Until { .. } | Line::Within { .. } => true,
+                Line::Block(block) => match &block.opening {
+                    Opening::Recipe(_) => false,
+                    Opening::Beside
+                    | Opening::Race
+                    | Opening::Track(_)
+                    | Opening::Whenever(_)
+                    | Opening::OnStop
+                    | Opening::When(_)
+                    | Opening::At { .. }
+                    | Opening::Every(_)
+                    | Opening::After(_) => true,
+                    _ => owns_tasks(&block.body, recipes) || block.parts.iter().any(|part| owns_tasks(&part.body, recipes)),
+                },
+                _ => false,
+            }
+    })
 }
 
 /// A text read by the language (`front`), its numbers from `base`: its
