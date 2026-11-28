@@ -73,6 +73,26 @@ pub enum DataBeat {
         distance: f32,
         angle: f32,
     },
+    /// A value of the registry's (`props::READABLE`) read as it is now and
+    /// kept by a name, one way for each type (`script::query`): on
+    /// someone or something (his code, or a number that holds someone),
+    /// `camera`, `place`, `vector` (given its two numbers), or a list kept
+    /// before; given what the property takes, as words (numbers, names of
+    /// numbers, someone).
+    Get {
+        var: String,
+        of: String,
+        prop: String,
+        args: Vec<String>,
+    },
+    /// A number given 1 if the two are the same, else 0: words kept (a
+    /// text, `movement`), someone (by his code, or a number holding him),
+    /// a number, a word as written.
+    Same {
+        var: String,
+        a: String,
+        b: String,
+    },
     /// Words kept by a name (`{name}` in words puts them in).
     SetText {
         var: String,
@@ -90,7 +110,7 @@ pub enum DataBeat {
 
 declare! {
     DataBeat;
-    hand: "calc", "random", "settext", "timer";
+    hand: "calc", "get", "random", "same", "settext", "timer";
     "set" => Set { var: Text, value: Value },
     "add" => Add { var: Text, value: Value = Value::parse("1") },
     "measure" => Measure { var: Text, a: Who, b: Who },
@@ -128,7 +148,13 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         &["property:word x:coordinate y:coordinate"],
         "the same of the camera (`camera.zoom`, `camera.centre`) or the place (`place.width`, `place.centre`)",
     ),
+    Form::new(
+        "get",
+        &["name:word who:code property:word rest..."],
+        "a value of the registry of what a film reads (film/FILMS.md, “What a film reads”) as it is now, kept by a name one way for each type: a number as it is, a point as `name_x` `name_y`, a text as words, someone as his number, a list as `name_count` and `name_1`…; read on someone, `camera`, `place`, `vector` (its two numbers given), or a list kept before (`count`, `first`, `item i`, `nearest x y`); given what the property takes (`front 20`, `ground_at x y`, `direction_to b`). A film reads them as `a.front(20px)`, `place.exits`, `v.length`…",
+    ),
     Form::new("random", &["name:word n:number", "name:word a:word b:number"], "at random from 0 to n-1 / from a to b"),
+    Form::new("same", &["name:word first:word second:word"], "1 if the two are the same (words kept, someone, a number, a word), else 0"),
     Form::new(
         "sees",
         &["name:word watcher:word who:code [distance:number] [angle:number]"],
@@ -148,6 +174,19 @@ pub(super) fn read(fields: &Fields) -> Option<DataBeat> {
         return Some(beat);
     }
     Some(match fields.verb()? {
+        // (Each word as written, someone by his code: read as the scene plays.)
+        "get" => {
+            let words = fields.spelled();
+            let (var, of, prop) = (words.get(1)?.clone(), words.get(2)?.clone(), words.get(3)?.clone());
+            DataBeat::Get { var, of, prop, args: words[4..].to_vec() }
+        }
+        "same" => {
+            let words = fields.spelled();
+            if words.len() != 4 {
+                return None;
+            }
+            DataBeat::Same { var: words[1].clone(), a: words[2].clone(), b: words[3].clone() }
+        }
         "settext" => DataBeat::SetText { var: fields.named(1, "a name")?.to_string(), text: fields.named(2, "words")?.trim().to_string() },
         // (`timer 30s`, `timer off`; named, as many as wanted: `timer bomb 30s`.)
         "timer" => {

@@ -30,6 +30,8 @@ impl DataBeat {
             DataBeat::Random { .. } => return None,
             DataBeat::Calc { var, a, op, b } => line(&["calc", var, &value(a)?, op, &value(b)?]),
             DataBeat::SetText { var, text } => line(&["settext", var, text]),
+            DataBeat::Get { var, of, prop, args } => ["get", var, of, prop].into_iter().map(str::to_string).chain(args.iter().cloned()).collect(),
+            DataBeat::Same { var, a, b } => line(&["same", var, a, b]),
             DataBeat::Timer { var, frames: time } => {
                 let time = match time {
                     None => "off".to_string(),

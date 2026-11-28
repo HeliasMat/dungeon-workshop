@@ -31,9 +31,9 @@ pub const WORDS: &[Word] = &[
     ).family("Time").ds_direct("nothing: the waits are written already paced")
     .maybe(paced)
     .instant(),
-    Word::new("_endless", &["[name:word]"], "_endless [name] … end: a beside of a block that never ends by itself (an every): stopped at its block's end, not waited for (task … endless)").family("Advanced").maybe(endless).instant(),
-    Word::new("_onstop", &[""], "_onstop … end: lines played at once if the task they are in is stopped (onstop)").family("Advanced").maybe(on_stop).instant(),
-    Word::new("_race", &["names..."], "_race a b: waits until one of the tasks so named is over, then stops the others (waituntil, cancel)").family("Advanced").does(race).until(),
+    Word::new("_endless", &["[name:word]"], "_endless [name] … end: a beside of a block that never ends by itself (an every): stopped at its block's end, not waited for (task … endless)").family("Advanced").ds_none("a task of the task machine, played as the film plays: Sky's scripts have none").maybe(endless).instant(),
+    Word::new("_onstop", &[""], "_onstop … end: lines played at once if the task they are in is stopped (onstop)").family("Advanced").ds_none("a task of the task machine, played as the film plays: Sky's scripts have none").maybe(on_stop).instant(),
+    Word::new("_race", &["names..."], "_race a b: waits until one of the tasks so named is over, then stops the others (waituntil, cancel)").family("Advanced").ds_none("a task of the task machine, played as the film plays: Sky's scripts have none").does(race).until(),
     Word::new("together", &[""], "together … end: each line starts at the same time (task), and the film waits for the longest (waituntil)").family("Time").ds_direct("each one's moves told at once (actors move on their own), then their WaitExecuteLives; its waits are lost").maybe(together_said).until(),
 ];
 

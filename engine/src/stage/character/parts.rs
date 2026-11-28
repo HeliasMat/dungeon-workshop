@@ -89,6 +89,21 @@ impl Body {
     }
 }
 
+/// What its sprite shows now, as the one showing it says (none: not
+/// said, a check with no pictures): its animation, the step of it (from
+/// 0), how many it has, the step's mark (`assets::tables::HIT_MARK`
+/// strikes), the step that strikes and the frames from the animation's
+/// start to it, if its sprite marks one.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Showing {
+    pub animation: usize,
+    pub step: usize,
+    pub steps: usize,
+    pub mark: u8,
+    pub hit_step: Option<usize>,
+    pub hit_at: Option<f32>,
+}
+
 /// Where it goes, and how.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Way {

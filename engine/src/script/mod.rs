@@ -27,6 +27,7 @@ use crate::beat::Beat;
 use crate::who::Who;
 
 pub(crate) mod channels;
+pub mod query;
 #[cfg(test)]
 mod tests;
 

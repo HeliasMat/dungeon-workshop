@@ -32,6 +32,7 @@ mod story;
 mod tasks;
 #[cfg(test)]
 mod tests;
+mod values;
 mod ways;
 
 pub use names::MUSIC_CLOCK;

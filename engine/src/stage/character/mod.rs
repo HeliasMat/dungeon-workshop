@@ -56,6 +56,8 @@ pub struct Actor {
     /// whose way shows no steps, as the one showing it says: its idle shows
     /// instead (a rehearsal tells it).
     pub lacks: Option<usize>,
+    /// What its sprite shows now (see [`Showing`]).
+    pub showing: Option<Showing>,
     pub(crate) way: Way,
     pub(crate) air: Air,
     pub(crate) habits: Habits,
@@ -80,6 +82,7 @@ impl Actor {
             body: None,
             drawn: None,
             lacks: None,
+            showing: None,
             way: Way { to: position, left: 0.0, slide: false, pace: WALK, route: VecDeque::new(), running: false, then_face: None, halted: None },
             air: Air {
                 height: 0.0,

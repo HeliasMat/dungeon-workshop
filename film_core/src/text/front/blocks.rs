@@ -367,6 +367,10 @@ impl Lower<'_> {
     }
 
     pub(super) fn for_each(&mut self, block: &Block, name: &language::ast::Name, rank: Option<&language::ast::Name>, list: &Expr, number: usize, end: usize) {
+        // (A team kept, picked by `where` or `sorted by`; a list the stage gives.)
+        if self.for_each_live(block, name, rank, list, number, end) {
+            return;
+        }
         match &list.kind {
             ExprKind::List(items) => {
                 for (at, item) in items.iter().enumerate() {

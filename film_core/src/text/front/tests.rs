@@ -40,15 +40,52 @@ fn a_property_not_known_is_told_with_the_nearest() {
 #[test]
 fn types_that_do_not_go_together_are_told() {
     assert!(codes_of(&format!("{SCENE}let p = meowth.head + pikachu.head\n")).contains(&crate::codes::TYPE));
-    // (A vector kept: typed well, played with the values of step 4.)
+    // (A vector kept: typed well, played.)
     let codes = codes_of(&format!("{SCENE}let v = meowth.head - pikachu.head\nlet q = meowth.feet + v * 2\n"));
-    assert!(!codes.contains(&crate::codes::TYPE) && codes.contains(&crate::codes::NOT_YET), "{codes:?}");
+    assert!(
+        codes.is_empty(),
+        "{:?}",
+        read(&format!(
+            "{SCENE}let v = meowth.head - pikachu.head
+let q = meowth.feet + v * 2
+"
+        ))
+        .diagnostics
+    );
     let wrong = read(&format!("{SCENE}pikachu walk to 3s\n"));
     let (_, told) = wrong.diagnostics.iter().find(|(_, told)| told.code == Some(crate::codes::TYPE)).expect("told");
     assert!(told.message.contains("in 3s") && told.fixes[0].edits[0].text == "in");
     assert!(codes_of(&format!("{SCENE}if meowth.head\n  log yes\nend\n")).contains(&crate::codes::TYPE));
     assert_eq!(codes_of(&format!("{SCENE}let x = it.x\n")), [crate::codes::IT]);
-    assert_eq!(codes_of(&format!("{SCENE}let near = [meowth, pikachu] where it.x < 300\n")), [crate::codes::NOT_YET]);
+    assert!(codes_of(&format!("{SCENE}let near = [meowth, pikachu] where it.x < 300\n")).is_empty());
+}
+
+#[test]
+fn live_values_are_read_as_the_line_plays() {
+    // (A point kept, worked out, in a line's place as its two numbers.)
+    let made =
+        texts(&format!("{SCENE}let way = meowth.direction_to(pikachu)\nlet goal = pikachu.centre + way * 70\nmeowth walk to goal\nlet l = way.length\n"));
+    assert!(made.iter().any(|line| line.starts_with(">get _t") && line.ends_with("meowth direction_to pikachu")), "{made:?}");
+    assert!(made.iter().any(|line| line.starts_with("walk meowth to {_goal_x} {_goal_y}")), "{made:?}");
+    assert!(made.iter().any(|line| line.contains("vector length")), "{made:?}");
+    // (Words compared with `same`; someone held, compared, there or not.)
+    let made = texts(&format!("{SCENE}if meowth.movement = hovers\n  log floats\nend\nlet h = pikachu.holds\nif h\n  log holds\nend\n"));
+    assert!(made.iter().any(|line| line.ends_with("meowth movement")), "{made:?}");
+    assert!(made.iter().any(|line| line.starts_with(">same ") && line.ends_with(" hovers")), "{made:?}");
+    assert!(made.iter().any(|line| line.ends_with("pikachu holds")), "{made:?}");
+    // (A team: its nearest, who is played for whichever he is; `for each` through those picked.)
+    let made = texts(&format!(
+        "{SCENE}let squad = [meowth, pikachu]\nlet n = squad.nearest((100, 100))\nn jump 10 1s\nfor each v in squad where it.x < 300\n  log {{v.x}}\nend\n"
+    ));
+    assert!(made.iter().any(|line| line.contains("meowth itself")), "{made:?}");
+    assert!(made.iter().filter(|line| line.starts_with("jump ") || line.starts_with("n jump") || line.contains(" jump ")).count() >= 2, "{made:?}");
+    assert!(made.iter().filter(|line| line.starts_with("log ")).count() == 2, "{made:?}");
+    // (A list the stage gives, gone through.)
+    let made = texts(&format!("{SCENE}for each p in place.exits\n  meowth walk to p\nend\n"));
+    assert!(made.iter().any(|line| line.contains("place exits")) && made.iter().any(|line| line.contains(" item ")), "{made:?}");
+    let read =
+        read(&format!("{SCENE}let way = meowth.direction_to(pikachu)\nlet squad = [meowth, pikachu]\nlet c = squad.count\nlet f = meowth.front(20px)\n"));
+    assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
 }
 
 #[test]

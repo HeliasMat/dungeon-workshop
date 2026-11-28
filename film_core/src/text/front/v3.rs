@@ -265,10 +265,9 @@ impl Lower<'_> {
         }
         let point = prop.ty.starts_with("point") || prop.ty.starts_with("vector");
         match (point, &axis, want_point) {
-            // (A point kept as a value, `let p = a.head`: the values of step 4.)
+            // (A point where a number is wanted.)
             (true, None, false) => {
-                let what = format!("“{}”, a point kept as a value (its “.x” and its “.y” are read today)", language::format::expression(value));
-                self.not_played(value.span, &what, 4);
+                self.error(value.span, format!("“{}” is a point, not a number: read its “.x” or its “.y”", language::format::expression(value)));
                 return None;
             }
             (false, Some(_), _) if prop.alias.is_none() => {

@@ -279,7 +279,12 @@ impl Director {
                     self.vars.insert(y, at.y.round() as f64);
                 }
             }
-            DataBeat::Read { who, prop, x, y } => self.keep_read(stage.read(who, &prop), x, y),
+            DataBeat::Read { who, prop, x, y } => self.keep_read(stage.query(&crate::script::query::Of::Who(who), &prop, &[]), x, y),
+            DataBeat::Get { var, of, prop, args } => self.get(stage, &var, &of, &prop, &args),
+            DataBeat::Same { var, a, b } => {
+                let same = self.key_of(&a) == self.key_of(&b);
+                self.vars.insert(var, f64::from(u8::from(same)));
+            }
             DataBeat::ReadView { prop, x, y } => {
                 let read = match prop.split_once('.') {
                     Some(("camera", prop)) => stage.read_camera(prop),

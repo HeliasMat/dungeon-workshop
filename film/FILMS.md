@@ -626,7 +626,7 @@ when clock > 600: narrator: Time goes by.
 
 ### Time, values and events (the language v3, read today)
 
-The language's v3 is read and checked now, and its time plays (the task machine, step 3); what else of it plays waits for the steps of its making (4: the live values, 5: the events, 6: the recipes run). A line that needs a step not made yet is told `E-NOT-YET`, with its step: it is never left to do nothing.
+The language's v3 is read and checked now; its time plays (the task machine, step 3) and its live values (step 4); what else of it plays waits for the steps of its making (5: the events, 6: the recipes run). A line that needs a step not made yet is told `E-NOT-YET`, with its step: it is never left to do nothing.
 
 ```text
 do                                    # lines that count as one (plays today)
@@ -641,7 +641,8 @@ every 2s as noises : sound click
 stop noises                           # stops what “as name” names: a block, a line, an every, a branch
 wait until meowth.x > 300
 pikachu walk to meowth.back           # a path with no braces: the value it reads
-rocket fly to (target.centre + way * 70)   # a calculation between parentheses (points: step 4)
+let way = who.direction_to(target)    # a vector kept: way.x, way.length, way.turned(90deg)
+rocket fly to (target.centre + way * 70)   # a point worked out, in a line's place
 race                                  # the first over wins, the others stopped
   agent run to exit as escape         # a branch named (no “&” in a race)
   wait guard
@@ -659,13 +660,19 @@ end
 on stop                               # played at once when the task it is in is stopped
   gone crosshair
 end
-let plan = [target: meowth, shots: 3]        # a record (step 4)
-let near = villagers where it.x < 300 sorted by distance(it, boom)   # step 4
+let squad = [floe, ledger, bubbles]   # a team: .count, .first, .random, .nearest(p), .centre
+for each v in squad where distance(it, boom) < 60px   # those picked, as they are now
+  v jump 8 12f &
+end
+let h = pikachu.holds                 # someone (or no one): if h, h = apple, h.x
+if meowth.movement = hovers           # words compared
+  meowth (happy): I float!
+end
 let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 ```
 
 - **Tasks** (the task machine, `engine/src/script/`): every line beside the film is a task held by the one that started it, never outliving it: a block beside at its end waits for its own and stops those that never end (`every`); a new scene stops them all. Stopped, a task stops its own first, the most recent first; a walk stops where it is, a line said closes, what is short (a jump in the air, a fade, an exit) finishes, then its `on stop` plays. An actor has four channels, movement, gaze, body and speech: an order overtakes the one before on its channel only, and a line waiting for a move overtaken goes on; two tasks giving one channel of one actor in the same frame are remarked (`R-OVERTAKEN`). Each task draws its own chance, from the scene's and its name: one more task changes nothing of what the others draw.
-- **Values read on a name** (`a.head`, `a.head.x`, `a.velocity.y`, `meowth.weight`, `camera.zoom`, `place.width`): the registry below, each with where its value comes from and whether a line reads it yet. `a.head_x` is `a.head.x`, kept. A number read in a line plays today; a point is read by its `.x` and `.y` (or as a line's place: `walk to meowth.back`); a point, a list, a record kept as a value wait for step 4.
+- **Values read on a name** (`a.head`, `a.head.x`, `a.velocity.y`, `meowth.weight`, `camera.zoom`, `place.width`): the registry below, each with where its value comes from and whether a line reads it yet. `a.head_x` is `a.head.x`, kept. Each is read anew each time the line plays (a name is a live reference; `let p = a.head` keeps a copy), by the engine's `get`, kept one way for each type: a number as it is, a point or a vector as two, words, someone as his number (none: no one), a list as its count and each of it. Points and vectors add, take away and multiply by a number (`p - q`, `p + v * 2`), and have `.x`, `.y`, `.length`, `.direction`, `.turned(a)`; `distance(p, q)` takes points or someone. Words and someone are compared with `=`; someone in a word's line (`n jump 10 1s`, `n` a team's nearest) plays it for whichever of those he may be he is (the team's, else the scene's cast). A team written (`[a, b]`) has `.count`, `.first`, `.random` (the scene's chance), `.nearest(p)`, `.farthest(p)`, `.centre`, and `where`, `sorted by`, `nearest` with `it`; `for each` goes through those picked as they are as it plays, and through a list the stage gives (`place.exits`, `a.riders`, `place.path(a, b)`). The sprite's frame (`a.frame`, `a.hit_frame`) is read where its pictures are (a check, a picture of the film), not in a rehearsal with none. Records and `new` wait for step 6.
 - **Typing**, before anything plays (and in the editors): a property no value of its type has (`E-PROP-UNKNOWN`, the nearest put in), a value of another type than the one wanted (`E-TYPE`: `walk to 3s`, “did you mean `in 3s`”, a point added to a point, a test that is a point), a recipe that lasts called inside a calculation (`E-TIME-IN-EXPR`: alone, `let n = volley(a)`, it is waited for), a line that lasts in `on stop` (`E-STOP-TIME`), an event not known (`E-EVENT`), `it` outside `where`, `sorted by`, `nearest` (`E-IT`); in a recipe, a bare number where a distance is wanted is taken as pixels (`R-UNIT`, its `px` put in).
 - **Events** a line can wait for, test or react to: `a arrives`, `a leaves`, `a near b 40px`, `a touches b`, `a hits b`, `a sees b [within 120px]`, `a could_see b`, `a strikes`, `a goes_off`, `a lands`, `a says`, `a said`, `music reaches 12s`, `after 2s`, `e1 or e2`, `any grenade goes_off`, a test.
 
@@ -700,23 +707,23 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 | `mouth` | point | derived: its head pushed a quarter of its width towards where it faces (the ROM has no mouth) | yes | yes | about where its mouth is |
 | `back` | point | derived: its middle, a quarter of its width behind it (as `ride` seats a rider) | yes | yes | its back, where a rider sits |
 | `belly` | point | derived: its middle, a quarter of its width before it | yes | yes | its belly |
-| `front(d)` | point | derived: from its feet and where it faces | yes | not yet (step 4) | so far before it |
-| `behind(d)` | point | derived: from its feet and where it faces | yes | not yet (step 4) | so far behind it |
-| `left(d)` | point | derived: from its feet and where it faces | yes | not yet (step 4) | so far to its left |
-| `right(d)` | point | derived: from its feet and where it faces | yes | not yet (step 4) | so far to its right |
+| `front(d)` | point | derived: from its feet and where it faces | yes | yes | so far before it |
+| `behind(d)` | point | derived: from its feet and where it faces | yes | yes | so far behind it |
+| `left(d)` | point | derived: from its feet and where it faces | yes | yes | so far to its left |
+| `right(d)` | point | derived: from its feet and where it faces | yes | yes | so far to its right |
 | `width` | distance | derived: the opaque box of the frame showing, at its size | yes | yes | how wide what shows of it is |
 | `tall` | distance | derived: the opaque box of the frame showing, at its size | yes | yes | how tall what shows of it is |
 | `cell` | point | ROM: sprites.txt, its sheet's cell | no | not yet (step 4) | the size of its sprite's cell |
 | `footing` | distance | ROM: the species' shadow (Species.shadow): 16, 24 or 40 | no (but transform) | yes | how wide it stands on the ground |
-| `body_size` | text | ROM: the species' shadow (Species.shadow) | no (but transform) | read, not in a line yet (step 4) | small, medium or big |
-| `facing` | direction | scene: the way it faces (Actor.direction) | yes | read, not in a line yet (step 4) | the way it faces: one of the game's eight |
+| `body_size` | text | ROM: the species' shadow (Species.shadow) | no (but transform) | yes | small, medium or big |
+| `facing` | direction | scene: the way it faces (Actor.direction) | yes | yes | the way it faces: one of the game's eight |
 | `pose` | text | scene: what it shows (its cue, its pose) | yes | not yet (step 4) | the pose it holds |
 | `animation` | text | scene: what it shows | yes | not yet (step 4) | the animation showing |
-| `frame` | number | scene: what it shows | yes | not yet (step 4) | the frame of its animation showing, from 1 |
-| `frames` | number | ROM: sprites.txt | per animation | not yet (step 4) | how many frames its animation has |
+| `frame` | number | scene: what it shows | yes | yes | the frame of its animation showing, from 1 |
+| `frames` | number | ROM: sprites.txt | per animation | yes | how many frames its animation has |
 | `anim_length` | duration | ROM: sprites.txt, the durations of its frames | per animation | not yet (step 4) | how long its animation lasts |
-| `hit_frame` | number | ROM: the mark 2 (HIT_MARK) of sprites/<n>.txt | per animation | not yet (step 4) | the frame of its animation that strikes |
-| `hit_at` | duration | ROM: the mark 2 (HIT_MARK) of sprites/<n>.txt | per animation | not yet (step 4) | how long into its animation it strikes |
+| `hit_frame` | number | ROM: the mark 2 (HIT_MARK) of sprites/<n>.txt | per animation | yes | the frame of its animation that strikes |
+| `hit_at` | duration | ROM: the mark 2 (HIT_MARK) of sprites/<n>.txt | per animation | yes | how long into its animation it strikes |
 | `has_animation(name)` | bool | ROM: sprites.txt | no | not yet (step 4) | whether its sprite has that animation |
 | `faces` | list&lt;face&gt; | ROM: portraits/<species>_<face>.png | no | not yet (step 4) | the faces its portraits have |
 | `speed` | number | scene: its pace (slow, brisk, run) | yes | yes | how fast it walks, in pixels a second |
@@ -726,25 +733,25 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 | `hp` | number | derived: the fight's; out of a fight, the species' base and growth at level 30 | yes | not yet (step 4) | its life left |
 | `max_hp` | number | derived: the fight's; out of a fight, the species' base and growth at level 30 | yes | not yet (step 4) | its whole life |
 | `level` | number | derived: the fight's; out of a fight, 30 | yes | not yet (step 4) | its level |
-| `types` | list&lt;text&gt; | ROM: the species' table (Species, dungeons.bin) | no (but transform) | read, not in a line yet (step 4) | its one or two types |
+| `types` | list&lt;text&gt; | ROM: the species' table (Species, dungeons.bin) | no (but transform) | yes | its one or two types |
 | `weight` | number | ROM: the species' table (Species, dungeons.bin) | no (but transform) | yes | how heavy it is (who wins a shove) |
-| `movement` | text | ROM: the species' table (Species, dungeons.bin) | no (but transform) | read, not in a line yet (step 4) | how it goes about: walks, hovers, ghost, water or lava |
+| `movement` | text | ROM: the species' table (Species, dungeons.bin) | no (but transform) | yes | how it goes about: walks, hovers, ghost, water or lava |
 | `gender` | text | ROM: the species' table (Species, dungeons.bin) | no | not yet (step 4) | its gender |
 | `family` | number | ROM: Species.family | no (but transform) | yes | its family: those of one evolution line share it |
 | `next_form` | text? | ROM: Species.evolution | no (but transform) | not yet (step 4) | what it evolves into |
 | `learnset` | list&lt;text&gt; | ROM: Species.learnset | no (but transform) | not yet (step 4) | the moves it learns |
 | `its_move` | text | ROM: Species.learnset | no (but transform) | not yet (step 4) | the move most its own |
-| `holds` | thing? | scene: what it carries in its hands | yes | read, not in a line yet (step 4) | what it holds |
-| `mount` | pokemon? | scene: who carries it on its back | yes | read, not in a line yet (step 4) | who it rides |
-| `riders` | list&lt;pokemon&gt; | scene: who rides it | yes | read, not in a line yet (step 4) | who rides it |
-| `carries` | list | scene: what and who it carries | yes | read, not in a line yet (step 4) | what and who it carries, held, wielded or on its back |
-| `carried_by` | pokemon? | scene: who carries it | yes | read, not in a line yet (step 4) | who carries it, holds it or has it on its back |
+| `holds` | thing? | scene: what it carries in its hands | yes | yes | what it holds |
+| `mount` | pokemon? | scene: who carries it on its back | yes | yes | who it rides |
+| `riders` | list&lt;pokemon&gt; | scene: who rides it | yes | yes | who rides it |
+| `carries` | list | scene: what and who it carries | yes | yes | what and who it carries, held, wielded or on its back |
+| `carried_by` | pokemon? | scene: who carries it | yes | yes | who carries it, holds it or has it on its back |
 | `status` | list&lt;text&gt; | scene: the statuses shown on it | yes | not yet (step 4) | its statuses |
 | `face` | face | scene: the face of its last line said | yes | not yet (step 4) | its mood: the face of its last line |
 | `emote` | text? | scene: the emote over it | yes | not yet (step 4) | the emote over it |
 | `visible` | bool | scene: hidden or faded away | yes | yes | whether it can be seen: not hidden, not faded away |
 | `opacity` | number | scene: how much of it shows | yes | yes | how much of it shows, 0 to 1 |
-| `on_screen` | bool | derived: its feet in the camera's view | yes | not yet (step 4) | whether it is in the view |
+| `on_screen` | bool | derived: its feet in the camera's view | yes | yes | whether it is in the view |
 | `covered` | number | derived: the share of it hidden (rehearsal/sight.rs) | yes | not yet (step 5) | how much of it something covers, 0 to 1 |
 | `hidden` | bool | derived: crouched behind something (hide), under the place's upper layer | yes | not yet (step 5) | whether it is hidden |
 | `flying` | bool | scene: those who fly | yes | yes | whether it flies |
@@ -752,7 +759,7 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 | `sunk` | distance | scene: how deep it is sunk | yes | yes | how deep it is in the water or the sand |
 | `in_water` | bool | derived: the ground under its feet | yes | not yet (step 4) | whether it stands in water |
 | `team` | team? | film: the team it is put in | yes | not yet (step 4) | the team it is of |
-| `direction_to(other)` | vector | derived: from its feet to the other's, of length 1 | yes | not yet (step 4) | the way to someone or a point |
+| `direction_to(other)` | vector | derived: from its feet to the other's, of length 1 | yes | yes | the way to someone or a point |
 
 **`thing`**
 
@@ -765,7 +772,7 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 | `height` | distance | scene: how high it is over the ground | yes | yes | how high over the ground |
 | `centre` | point | derived: its feet, half its picture higher | yes | yes | its middle |
 | `size` | point | derived: its picture: the PNG's size, or its cell of props.txt | no | yes | how wide and high its picture is |
-| `holder` | pokemon? | scene: who holds it (hold, wield) | yes | read, not in a line yet (step 4) | who holds it |
+| `holder` | pokemon? | scene: who holds it (hold, wield) | yes | yes | who holds it |
 | `attached_to` | thing? | scene: what it is attached to (attach) | yes | not yet (step 4) | what it hangs on |
 | `flying` | bool | scene: thrown (throw, lob) | yes | yes | whether it is in the air, thrown |
 | `landing` | point? | scene: where a thrown thing comes down | yes | not yet (step 4) | where it will land |
@@ -785,13 +792,13 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 | `height` | distance | ROM: grounds/, its tiles × 8 px | no | yes | how high it is (also `size.y`) |
 | `centre` | point | derived: half its size | no | yes | its middle |
 | `edges` | area | derived: its size | no | not yet (step 4) | its edges, as an area |
-| `ground_at(p)` | text | ROM: grounds/ (assets::tables::grounds, engine/src/base/ground.rs) | no | read, not in a line yet (step 4) | what the ground is there: walk or wall |
-| `walkable(p)` | bool | derived: the grid, and the bodies there if collisions are on | yes | read, not in a line yet (step 4) | whether one can stand there |
-| `free_near(p)` | point | derived: the grid: the nearest free tile | yes | read, not in a line yet (step 4) | the nearest point one can stand on |
-| `path(a, b)` | list&lt;point&gt; | derived: the grid: a way round the walls | yes | read, not in a line yet (step 4) | a way from one point to another |
-| `spots` | list&lt;point&gt; | film: the decor's spots, the film's `spot` | no | read, not in a line yet (step 4) | its spots, by name |
-| `entrances` | list&lt;point&gt; | film: the decor's ways in (levels.txt, .decor) | no | read, not in a line yet (step 4) | its ways in |
-| `exits` | list&lt;point&gt; | film: the decor's ways out (levels.txt, .decor) | no | read, not in a line yet (step 4) | its ways out |
+| `ground_at(p)` | text | ROM: grounds/ (assets::tables::grounds, engine/src/base/ground.rs) | no | yes | what the ground is there: walk or wall |
+| `walkable(p)` | bool | derived: the grid, and the bodies there if collisions are on | yes | yes | whether one can stand there |
+| `free_near(p)` | point | derived: the grid: the nearest free tile | yes | yes | the nearest point one can stand on |
+| `path(a, b)` | list&lt;point&gt; | derived: the grid: a way round the walls | yes | yes | a way from one point to another |
+| `spots` | list&lt;point&gt; | film: the decor's spots, the film's `spot` | no | yes | its spots, by name |
+| `entrances` | list&lt;point&gt; | film: the decor's ways in (levels.txt, .decor) | no | yes | its ways in |
+| `exits` | list&lt;point&gt; | film: the decor's ways out (levels.txt, .decor) | no | yes | its ways out |
 | `zones` | list&lt;area&gt; | film: the decor's zones (.decor) | no | not yet (step 4) | its zones |
 | `upper_layer_at(p)` | bool | film: the decor's upper layer | no | not yet (step 4) | whether the upper layer covers there |
 | `music` | music | ROM: library/place_songs.txt | no | not yet (step 4) | its own music |
@@ -806,12 +813,12 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 |---|---|---|---|---|---|
 | `centre` | point | scene: where the view is told to be (stage/camera/) | yes | yes | what the view is on |
 | `zoom` | number | scene: stage/camera/ | yes | yes | how close the view is (1: as the game) |
-| `view` | area | derived: 256×192 round its centre, at its zoom | yes | read, not in a line yet (step 4) | what shows of the place |
-| `follows` | pokemon? | scene: stage/camera/ | yes | read, not in a line yet (step 4) | who the view follows |
+| `view` | area | derived: 256×192 round its centre, at its zoom | yes | yes | what shows of the place |
+| `follows` | pokemon? | scene: stage/camera/ | yes | yes | who the view follows |
 | `gliding` | bool | scene: stage/camera/ | yes | yes | whether it glides somewhere |
 | `shaking` | bool | scene: stage/camera/ | yes | yes | whether it shakes or quakes |
-| `sees(x)` | bool | derived: the view and what is shown | yes | not yet (step 4) | whether that shows in the view |
-| `to_screen(p)` | point | derived: the view | yes | not yet (step 4) | where a point of the place shows on the screen |
+| `sees(x)` | bool | derived: the view and what is shown | yes | yes | whether that shows in the view |
+| `to_screen(p)` | point | derived: the view | yes | yes | where a point of the place shows on the screen |
 | `box` | text | scene: the dialogue box: top, bottom, none | yes | not yet (step 4) | where the dialogue box is |
 
 **`effect`**
@@ -850,15 +857,15 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 
 | Property | Type | Source | Live | In a line | What it is |
 |---|---|---|---|---|---|
-| `count` | number | film: its members | yes | not yet (step 4) | how many it has |
-| `first` | pokemon | film: its members | yes | not yet (step 4) | its first |
-| `random` | pokemon | derived: one of them, by the scene's chance | yes | not yet (step 4) | one of them, by chance |
-| `centre` | point | derived: the middle of their feet | yes | not yet (step 4) | where they are, on the whole |
-| `leader` | pokemon | film: its first | yes | not yet (step 4) | who leads it |
+| `count` | number | film: its members | yes | yes | how many it has |
+| `first` | pokemon | film: its members | yes | yes | its first |
+| `random` | pokemon | derived: one of them, by the scene's chance | yes | yes | one of them, by chance |
+| `centre` | point | derived: the middle of their feet | yes | yes | where they are, on the whole |
+| `leader` | pokemon | film: its first | yes | yes | who leads it |
 | `spread` | distance | derived: how far the farthest is from their centre | yes | not yet (step 4) | how far apart they are |
 | `alive` | list&lt;pokemon&gt; | derived: those not knocked out | yes | not yet (step 4) | those still standing |
-| `nearest(p)` | pokemon | derived: distances from their feet | yes | not yet (step 4) | the one nearest that point |
-| `farthest(p)` | pokemon | derived: distances from their feet | yes | not yet (step 4) | the one farthest from that point |
+| `nearest(p)` | pokemon | derived: distances from their feet | yes | yes | the one nearest that point |
+| `farthest(p)` | pokemon | derived: distances from their feet | yes | yes | the one farthest from that point |
 
 **`crowd`**
 
@@ -901,11 +908,11 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 
 | Property | Type | Source | Live | In a line | What it is |
 |---|---|---|---|---|---|
-| `x` | number | derived: the vector | no | not yet (step 4) | across |
-| `y` | number | derived: the vector | no | not yet (step 4) | down |
-| `length` | distance | derived: the vector | no | not yet (step 4) | how long it is |
-| `direction` | vector | derived: the vector, of length 1 | no | not yet (step 4) | its way, of length 1 |
-| `turned(a)` | vector | derived: the vector | no | not yet (step 4) | turned by that angle, clockwise |
+| `x` | number | derived: the vector | no | yes | across |
+| `y` | number | derived: the vector | no | yes | down |
+| `length` | distance | derived: the vector | no | yes | how long it is |
+| `direction` | vector | derived: the vector, of length 1 | no | yes | its way, of length 1 |
+| `turned(a)` | vector | derived: the vector | no | yes | turned by that angle, clockwise |
 <!-- end of values -->
 
 ## Your own words: recipe files

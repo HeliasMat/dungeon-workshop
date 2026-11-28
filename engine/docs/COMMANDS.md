@@ -409,6 +409,8 @@ Numbers by name, kept in the story's save (a choice in chapter 2 counts in chapt
 | `bodypoint <who> <head\|hands\|middle\|top> <x> <y>` | two numbers take where a part of them is now, as drawn: their sprite's points (turned and grown with them, in the air as they are), the top of their picture; about where they are on one of usual size when the sprite says none. A film reads them as `a.head_x`, `a.head_y`, `a.hands_x`, `a.hands_y`, `a.middle_x`, `a.middle_y`, `a.top` |
 | `read <who> <property> <x> <y>` | two numbers take a property of them as it is now, by its name in the registry of what a film reads (film/FILMS.md, “What a film reads”): a point its x and y, a number or a yes (1) the first, 0 the second. A film reads them as `a.velocity`, `a.width`, `a.moving`… |
 | `readview <property> <x> <y>` | the same of the camera (`camera.zoom`, `camera.centre`) or the place (`place.width`, `place.centre`) |
+| `get <name> <who> <property> …` | a value of the registry of what a film reads (film/FILMS.md, “What a film reads”) as it is now, kept by a name one way for each type: a number as it is, a point as `name_x` `name_y`, a text as words, someone as his number, a list as `name_count` and `name_1`…; read on someone, `camera`, `place`, `vector` (its two numbers given), or a list kept before (`count`, `first`, `item i`, `nearest x y`); given what the property takes (`front 20`, `ground_at x y`, `direction_to b`). A film reads them as `a.front(20px)`, `place.exits`, `v.length`… |
+| `same <name> <first> <second>` | 1 if the two are the same (words kept, someone, a number, a word), else 0 |
 | `list <name> <a,b,c>` | a list: `name1`, `name2`, `name3`, and `name_count` (how many); read by its rank with `{name{i}}` or `set x name{i}` |
 | `sees <name> <watcher> <who> [distance] [angle]` | 1 if the watcher sees them: close enough (64 pixels), in front of them in this cone (90 degrees), with no wall between them |
 | `settext <name> <words>` | words kept under this name, put into texts by `{name}`; kept in the save |
@@ -654,6 +656,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `game` | `game talk who:code rest...` |
 | `gathers` | `gathers var:word spot:word step:word rest...` |
 | `gauge` | `gauge [rest...]` · `gauge [place:word] off` |
+| `get` | `get name:word who:code property:word rest...` |
 | `ghosts` | `ghosts who:code` |
 | `give` | `give item:word from:word to:word [frames:duration] [keep]` |
 | `glance` | `glance who:code [frames:duration] [wait]` · `glance @ x:coordinate y:coordinate rest...` |
@@ -743,6 +746,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `runstep` | `runstep rest...` |
 | `runto` | `runto rest...` |
 | `said` | `said [text...]` |
+| `same` | `same name:word first:word second:word` |
 | `savegame` | `savegame` |
 | `say` | `say who:code face:word text...` |
 | `scale` | `scale who:code size:number [frames:duration]` |

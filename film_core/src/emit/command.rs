@@ -37,6 +37,27 @@ impl Film {
             self.beat(crate::emit::set(y, engine::Value::Number(b)));
             return;
         }
+        // (The same with `get var who prop`: kept as the value is, one way
+        // for each type, see `engine::script::query`.)
+        if let ("get", [var, who, prop]) = (verb, words)
+            && let Some(read) = self.actor(who).and_then(|code| self.fact(&code, prop))
+        {
+            let text = |var: &str, text: &str| Beat::Data(engine::DataBeat::SetText { var: var.to_string(), text: text.to_string() });
+            match read {
+                engine::props::Reading::Text(said) => self.beat(text(var, &said)),
+                engine::props::Reading::Texts(all) => {
+                    self.beat(crate::emit::set(format!("{var}_count"), engine::Value::Number(all.len() as f64)));
+                    for (at, said) in all.iter().enumerate() {
+                        self.beat(text(&format!("{var}_{}", at + 1), said));
+                    }
+                }
+                read => {
+                    let (number, _) = read.numbers().unwrap_or_default();
+                    self.beat(crate::emit::set(var, engine::Value::Number(number)));
+                }
+            }
+            return;
+        }
         let said: Vec<Said> = (0..words.len()).map(|at| said_at(bound, at)).collect();
         let Some((args, from)) = self.typed(verb, words, &said) else { return };
         if self.short_form(verb, words, &args) {

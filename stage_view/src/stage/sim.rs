@@ -367,6 +367,18 @@ impl Sim {
             let point = |at: (i32, i32)| Vec2::new(at.0 as f32, at.1 as f32);
             let now = shown.picture(way_of(actor.direction)).and_then(|frame| frame.points);
             actor.body = now.map(|now| Body { now: now.map(point), standing: [0, 1, 2, 3].map(|at| point(facts.art.point(monster, at))) });
+            // (What it shows, for a film to read: its step, the one that strikes.)
+            let steps = shown.steps(way_of(actor.direction));
+            let hit_step = steps.iter().position(|frame| frame.mark == assets::tables::HIT_MARK);
+            let step = shown.step().min(steps.len().saturating_sub(1));
+            actor.showing = Some(engine::Showing {
+                animation: shown.showing(),
+                step,
+                steps: steps.len(),
+                mark: steps.get(step).map_or(0, |frame| frame.mark),
+                hit_step,
+                hit_at: hit_step.map(|hit| steps[..hit].iter().map(|frame| frame.ticks as f32).sum()),
+            });
             // (A way its animation has no steps for: nothing of it shows.)
             if shown.steps(way_of(actor.direction)).is_empty() {
                 actor.lacks = Some(shown.showing());

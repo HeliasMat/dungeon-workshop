@@ -38,7 +38,9 @@ use crate::lines::holds;
 use crate::verbs::Lexicon;
 
 mod blocks;
+mod events;
 mod helpers;
+mod live;
 mod said;
 pub mod types;
 mod v3;
@@ -213,6 +215,11 @@ pub fn internal(lexicon: &'static Lexicon, text: &str, base: usize, language: &s
         track: None,
         everies: Default::default(),
         tasks: gathered_tasks(&parsed.file),
+        kinds: HashMap::new(),
+        cast: Vec::new(),
+        watched: HashMap::new(),
+        watches: 0,
+        switching: None,
     };
     for diagnostic in parsed.diagnostics {
         let number = lower.number(diagnostic.bytes());
@@ -281,6 +288,11 @@ pub fn called(lexicon: &'static Lexicon, recipe: &RecipeText, call: CallOf, lang
         track: None,
         everies: Default::default(),
         tasks: Default::default(),
+        kinds: HashMap::new(),
+        cast: Vec::new(),
+        watched: HashMap::new(),
+        watches: (id as u32 + 1) * 1000,
+        switching: None,
     };
     v3::task_names(&recipe.body, &mut lower.tasks);
     for (name, words) in found {
@@ -347,6 +359,18 @@ struct Lower<'a> {
     everies: std::collections::HashSet<String>,
     /// The tasks the text names (`as name`): their `.done` is read.
     tasks: std::collections::HashSet<String>,
+    /// What each number kept by a name is, past a number (`live`): a point,
+    /// words, someone, a team, a list.
+    kinds: HashMap<String, live::Live>,
+    /// The scene's cast as its line writes it: who someone read may be.
+    cast: Vec<String>,
+    /// The events kept by a name (`let seen = guard sees agent`): their numbers.
+    watched: HashMap<String, u32>,
+    /// The events tested so far, in the order written (`events`).
+    watches: u32,
+    /// Someone a line names who is known as it plays, and those he may be:
+    /// the line is played for whichever he is.
+    switching: Option<(String, Vec<String>)>,
 }
 
 impl Lower<'_> {

@@ -11,6 +11,8 @@ impl Lower<'_> {
         match &arg.kind {
             // (`(300, 200)` in a line's place: its two numbers.)
             ArgKind::Value(value) if matches!(value.kind, ExprKind::Point(..)) => self.point_word(value, number).unwrap_or_else(|| arg.text.clone()),
+            // (A value of the v3's: a point worked out, someone, words kept.)
+            ArgKind::Value(value) if self.wants_live(value) => self.live_word(value, number).unwrap_or_else(|| arg.text.clone()),
             ArgKind::Value(value) => {
                 if let Some(folded) = folded(value) {
                     return number_text(folded.round());
@@ -26,7 +28,15 @@ impl Lower<'_> {
             }
             // (`meowth.back`, a path with no braces: the value it reads.)
             ArgKind::Word if arg.text.contains('.') && !self.put.contains_key(&arg.text) => {
-                self.path_word(arg, number).unwrap_or_else(|| self.given_word(&arg.text))
+                match language::expr::bare_path(&arg.text, arg.span.start).filter(|value| self.is_live(value)) {
+                    Some(value) => self.live_word(&value, number).unwrap_or_else(|| arg.text.clone()),
+                    None => self.path_word(arg, number).unwrap_or_else(|| self.given_word(&arg.text)),
+                }
+            }
+            // (A name kept as a point, someone, words: what it holds.)
+            ArgKind::Word if self.variable(&arg.text).is_some_and(|var| self.kinds.get(&var).is_some_and(|kind| *kind != live::Live::Number)) => {
+                let value = Expr { kind: ExprKind::Name(arg.text.clone()), span: arg.span };
+                self.live_word(&value, number).unwrap_or_else(|| arg.text.clone())
             }
             _ => self.given_word(&arg.text),
         }
@@ -239,6 +249,17 @@ impl Lower<'_> {
             && let Some(Operand::Number(worked, _)) = self.reckon(value, number)
         {
             return Some(number_text(worked));
+        }
+        // (A value of the v3's read as a number: `v.length`, `squad.count`,
+        // `a.frame`; someone as his number, words by their name.)
+        if self.is_live(value) {
+            return match self.live(value, number)? {
+                live::Val::Num(field) | live::Val::Text(field) | live::Val::Who(field, _) => Some(field),
+                other => {
+                    self.error(value.span, format!("“{}” is {}, not a number: read its “.x”, its “.count”…", expression(value), other.said()));
+                    None
+                }
+            };
         }
         Some(match &value.kind {
             ExprKind::Number(_) | ExprKind::Duration(_) | ExprKind::Bool(_) => unreachable!("folded"),
@@ -467,6 +488,9 @@ impl Lower<'_> {
     /// A test as the engine asks it (`a < 3 and b`: its comparisons, all
     /// of them or any), the numbers it needs made first.
     pub(super) fn test(&mut self, value: &Expr, number: usize) -> Option<Test> {
+        if let Some(test) = self.live_test(value, number)? {
+            return Some(test);
+        }
         match &value.kind {
             ExprKind::Binary(op @ (BinOp::Less | BinOp::LessEq | BinOp::More | BinOp::MoreEq | BinOp::Equal | BinOp::NotEqual), left, right) => {
                 let (left, right) = (self.value(left, number)?, self.value(right, number)?);

@@ -23,6 +23,7 @@ impl Lower<'_> {
             self.made(number, format!("scene: {}", args.join(" ")), shape);
             let pending = std::mem::take(&mut self.pending);
             self.out.extend(pending);
+            self.cast = args.iter().skip(1).map(|name| name.split(':').next().unwrap_or(name).to_string()).collect();
             self.scopes.push(HashMap::new());
             self.stmts(&scene.body);
             self.scopes.pop();
@@ -123,9 +124,15 @@ impl Lower<'_> {
                 }
                 // (`pikachu walk to right`: who first, then the word; read
                 // as `walk pikachu to right`.)
-                let subject = self.fighting == 0 && self.lexicon.subject_first(&call.word.text, call.args.first().map(|arg| arg.text.as_str()), &self.text);
+                // (Someone kept by a name, known as it plays: who first too.)
+                let kept = !call.args.is_empty() && self.kept_who(&call.word.text);
+                let subject =
+                    self.fighting == 0 && (kept || self.lexicon.subject_first(&call.word.text, call.args.first().map(|arg| arg.text.as_str()), &self.text));
                 let (mut line, rest) = match subject {
-                    true => (format!("{} {}", call.args[0].text, self.given_word(&call.word.text)), &call.args[1..]),
+                    true => {
+                        let who = language::ast::Arg { span: call.word.span, text: call.word.text.clone(), kind: ArgKind::Word };
+                        (format!("{} {}", call.args[0].text, self.subject(&who, number)), &call.args[1..])
+                    }
                     false => (call.word.text.clone(), &call.args[..]),
                 };
                 for arg in rest {
@@ -133,7 +140,10 @@ impl Lower<'_> {
                     line.push_str(&self.arg(arg, number));
                 }
                 let line = Self::beside(stmt, line);
-                self.line_word(number, line);
+                // (Someone known as it plays: the line for whichever he is.)
+                if let Some(line) = self.switched(number, line) {
+                    self.line_word(number, line);
+                }
             }
             Kind::Let { kept, name, value } => {
                 let var = if *kept {
@@ -250,6 +260,10 @@ impl Lower<'_> {
     }
 
     pub(super) fn assign(&mut self, var: &str, value: &Expr, number: usize) {
+        // (A value of the v3's, past a number: a point, someone, a team, an event…)
+        if self.assign_live(var, value, number) || self.assign_event(var, value, number) {
+            return;
+        }
         if let ExprKind::Text(text) = &value.kind {
             self.flow(number, DataBeat::SetText { var: var.to_string(), text: text.replace(char::is_whitespace, "_") });
             return;

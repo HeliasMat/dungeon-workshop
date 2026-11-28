@@ -1051,3 +1051,19 @@ fn tasks_play_the_same_each_time_each_with_its_chance() {
     let more = text.replace("task\tone\n", "task\tother\ntask\tone\n").replace("return\n", "return\nlabel\tother\nrandom\tc\t1000\nreturn\n");
     assert_eq!(drawn(text), drawn(&more));
 }
+
+#[test]
+fn a_value_is_read_as_the_line_plays_and_kept_by_its_type() {
+    // (Someone held, no one; a point before one; a vector's length; two words the same.)
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t100\t100\tdown\nput\t10\t40\t100\tdown\n\
+                get\th\t0\tholds\nget\tf\t0\tfront\t20\nget\tl\tvector\tlength\t3\t4\nget\tme\t10\titself\nget\tto\t0\tdirection_to\t10\n\
+                settext\tm\thovers\nsame\ts\tm\thovers\nsame\tw\tme\t10\nsame\tn\tme\t0\nwait\t5\nend\n";
+    let (director, _) = played(text, 3);
+    let var = |name: &str| director.vars.get(name).copied();
+    assert_eq!(var("h"), Some(crate::NOBODY));
+    assert_eq!((var("f_x"), var("f_y")), (Some(100.0), Some(120.0)));
+    assert_eq!(var("l"), Some(5.0));
+    assert_eq!(var("me"), Some(10.0));
+    assert_eq!((var("to_x"), var("to_y")), (Some(-1.0), Some(0.0)));
+    assert_eq!((var("s"), var("w"), var("n")), (Some(1.0), Some(1.0), Some(0.0)));
+}
