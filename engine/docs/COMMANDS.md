@@ -587,7 +587,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `battlelog` | `battlelog frames:duration text...` |
 | `blink` | `blink who:code rest...` |
 | `body` | `body who:code wide:word high:word` |
-| `bodypoint` | `bodypoint who:code part:word x:coordinate y:coordinate` |
+| `bodypoint` | `bodypoint who:code head_or_hands_or_middle_or_top:word x:coordinate y:coordinate` |
 | `bounce` | `bounce who:code [height:number] [frames:duration]` |
 | `bounds` | `bounds left:word top:word right:word bottom:word` · `bounds off` |
 | `boxroom` | `boxroom [rest...]` |
@@ -679,7 +679,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `lands` | `lands who:code` |
 | `large` | `large item:word` · `large off` |
 | `layer` | `layer who:code rest...` |
-| `leaves` | `leaves who:code side_or_entrance:word [run]` |
+| `leaves` | `leaves who:code right_or_left_or_up_or_down_or_nearest_or_entrance:word [run]` |
 | `letterbox` | `letterbox 1` · `letterbox 0` |
 | `light` | `light ambience:word [frames:duration]` |
 | `lightning` | `lightning who:code` · `lightning @ x:coordinate y:coordinate` |

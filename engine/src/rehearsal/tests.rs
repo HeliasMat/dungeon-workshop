@@ -332,7 +332,10 @@ fn a_thing_held_over_its_holder_is_told() {
         stage.direct(Beat::Body(BodyBeat::Carry { what: thing, by: Some(who), hands: true }), centre);
         let director = Director::default();
         for _ in 0..60 {
-            let body = crate::stage::Body { now: [Vec2::new(0.0, -16.0), Vec2::new(-3.0, -8.0), Vec2::new(3.0, -8.0), Vec2::new(0.0, -8.0)], standing: [Vec2::ZERO; 4] };
+            let body = crate::stage::Body {
+                now: [Vec2::new(0.0, -16.0), Vec2::new(-3.0, -8.0), Vec2::new(3.0, -8.0), Vec2::new(0.0, -8.0)],
+                standing: [Vec2::ZERO; 4],
+            };
             stage.cast.get_mut(&who).expect("there").body = Some(body);
             stage.cast.get_mut(&who).expect("there").drawn = Some(Vec2::new(16.0, 18.0));
             stage.cast.get_mut(&thing).expect("there").drawn = Some(if small { Vec2::new(5.0, 5.0) } else { Vec2::new(14.0, 16.0) });

@@ -209,7 +209,9 @@ pub fn run(word: &str, rest: &[String], context: &Arc<Context>, debug: &preview:
         "spritecollab" => sprites::spritecollab(context, asked.first(), asked.has("--replace")),
         "grid" => places::grid(context, asked.first()),
         "ground" => places::ground(context, asked.first()),
-        "check" if asked.has("--json") => checking::check_json(&asked.words, context, !asked.has("--no-play"), checking::Strictness { strict: asked.has("--strict") }),
+        "check" if asked.has("--json") => {
+            checking::check_json(&asked.words, context, !asked.has("--no-play"), checking::Strictness { strict: asked.has("--strict") })
+        }
         "check" if asked.has("--no-play") => checking::read_only(&asked.words, context),
         "check" => checking::check(&asked.words, context, asked.has("--all"), checking::Strictness { strict: asked.has("--strict") }),
         "state" => looking::state(&Piece::find(context, asked.first())?, &owned(&asked.words[1..]), asked.has("--json")),

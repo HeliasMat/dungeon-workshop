@@ -130,7 +130,7 @@ pub struct Strictness {
 
 impl Strictness {
     /// Those remarks it fails on.
-    pub fn failing<'a>(self, remarks: &'a [Seen]) -> impl Iterator<Item = &'a Seen> {
+    pub fn failing(self, remarks: &[Seen]) -> impl Iterator<Item = &Seen> {
         remarks.iter().filter(move |seen| self.strict && seen.kind.strict())
     }
 }

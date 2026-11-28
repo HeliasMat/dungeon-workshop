@@ -454,7 +454,7 @@ pub(in crate::beat) const FORMS: &[Form] = &[
     Form::new("ground", &["place:word", "x:coordinate y:coordinate lines:word"], "the story carries on in a place where you walk"),
     Form::new(
         "leaves",
-        &["who:code side_or_entrance:word [run]"],
+        &["who:code right_or_left_or_up_or_down_or_nearest_or_entrance:word [run]"],
         "(`run`: running, scared) leaves the place by the nearest entrance on that side (the place's, otherwise its ground nearest the edge; `top` and `bottom` are up and down; `nearest`: the side nearest where it stands) or by that one, going around what is in the way, in a line behind whoever leaves that way, and disappears once outside",
     ),
     Form::new("roams", &["who:code wide:word"], "they stroll around, as wide as the ground allows"),

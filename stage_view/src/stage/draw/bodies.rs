@@ -226,7 +226,6 @@ impl Play {
             }
         }
     }
-
 }
 
 /// The smallest box around what is drawn of a picture (its pixels that show),

@@ -240,9 +240,6 @@ impl Screen {
         }
     }
 
-    /// A round light in pixels of the game, of three strengths: the brightest
-    /// at its middle.
-
     /// A picture about a point, laid as asked.
     pub fn layer(&mut self, rgba: &[u8], wide: usize, high: usize, centre: Vec2, close: f32, laid: Laid) {
         // (All of it or none: nothing to blend.)

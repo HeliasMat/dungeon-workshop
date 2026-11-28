@@ -118,7 +118,11 @@ impl Watch {
             if *frames == LASTS
                 && let Some(index) = lacks
             {
-                let text = told!("{} has no animation {} in its sprite (or none this way): its idle shows instead → another pose, or another sprite", *who, index.to_string());
+                let text = told!(
+                    "{} has no animation {} in its sprite (or none this way): its idle shows instead → another pose, or another sprite",
+                    *who,
+                    index.to_string()
+                );
                 self.tell(line, SeenKind::Unanimated, format!("unanimated {who} {index} {}", self.scene), text);
             }
         }

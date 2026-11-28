@@ -124,7 +124,12 @@ impl Watch {
         for (who, at) in kept {
             let shown = (at - centre) * zoom;
             if shown.x.abs() > HALF.x || shown.y.abs() > HALF.y {
-                self.tell(line, SeenKind::Frame, format!("frame {who} {scene}"), told!("{} stays {}, though the shot or the fight keeps them", who, side(at, centre, zoom)));
+                self.tell(
+                    line,
+                    SeenKind::Frame,
+                    format!("frame {who} {scene}"),
+                    told!("{} stays {}, though the shot or the fight keeps them", who, side(at, centre, zoom)),
+                );
             }
         }
     }

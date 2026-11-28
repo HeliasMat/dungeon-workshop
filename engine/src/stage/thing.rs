@@ -315,7 +315,8 @@ pub enum BodyPart {
 
 impl BodyPart {
     /// The parts, by their words.
-    pub const WORDS: [(&'static str, BodyPart); 4] = [("head", BodyPart::Head), ("hands", BodyPart::Hands), ("middle", BodyPart::Middle), ("top", BodyPart::Top)];
+    pub const WORDS: [(&'static str, BodyPart); 4] =
+        [("head", BodyPart::Head), ("hands", BodyPart::Hands), ("middle", BodyPart::Middle), ("top", BodyPart::Top)];
 
     pub fn named(word: &str) -> Option<BodyPart> {
         BodyPart::WORDS.iter().find(|(known, _)| *known == word).map(|(_, part)| *part)

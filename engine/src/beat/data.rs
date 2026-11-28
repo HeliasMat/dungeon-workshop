@@ -98,8 +98,8 @@ pub(in crate::beat) const FORMS: &[Form] = &[
     Form::new("position", &["who:code x:coordinate y:coordinate"], "two numbers take where they stand"),
     Form::new(
         "bodypoint",
-        &["who:code part:word x:coordinate y:coordinate"],
-        "two numbers take where a part of them is now, as drawn: `head`, `hands`, `middle` (their sprite's points), `top` (the top of their picture)",
+        &["who:code head_or_hands_or_middle_or_top:word x:coordinate y:coordinate"],
+        "two numbers take where a part of them is now, as drawn: their sprite's points (turned and grown with them, in the air as they are), the top of their picture; about where they are on one of usual size when the sprite says none. A film reads them as `a.head_x`, `a.head_y`, `a.hands_x`, `a.hands_y`, `a.middle_x`, `a.middle_y`, `a.top`",
     ),
     Form::new("random", &["name:word n:number", "name:word a:word b:number"], "at random from 0 to n-1 / from a to b"),
     Form::new(
