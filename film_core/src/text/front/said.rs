@@ -145,6 +145,14 @@ impl Lower<'_> {
                     self.line_word(number, line);
                 }
             }
+            // (`let g = new grenade`: one more of them, a name of its own
+            // (`grenade101`, a call's `grenade3001`), which `g` stands for.)
+            Kind::Let { kept: false, name, value: Expr { kind: ExprKind::New(thing), .. } } => {
+                self.news += 1;
+                let base = self.call.as_ref().map_or(100, |call| call.id * 1000);
+                let made = format!("{}{}", crate::words::plain(&thing.text), base + self.news);
+                self.put.insert(name.text.clone(), made);
+            }
             Kind::Let { kept, name, value } => {
                 let var = if *kept {
                     name.text.clone()

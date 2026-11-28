@@ -222,6 +222,7 @@ pub fn internal(lexicon: &'static Lexicon, text: &str, base: usize, language: &s
         watched: HashMap::new(),
         watches: 0,
         switching: None,
+        news: 0,
     };
     for diagnostic in parsed.diagnostics {
         let number = lower.number(diagnostic.bytes());
@@ -295,6 +296,7 @@ pub fn called(lexicon: &'static Lexicon, recipe: &RecipeText, call: CallOf, lang
         watched: HashMap::new(),
         watches: (id as u32 + 1) * 1000,
         switching: None,
+        news: 0,
     };
     v3::task_names(&recipe.body, &mut lower.tasks);
     for (name, words) in found {
@@ -373,6 +375,8 @@ struct Lower<'a> {
     /// Someone a line names who is known as it plays, and those he may be:
     /// the line is played for whichever he is.
     switching: Option<(String, Vec<String>)>,
+    /// The things made so far (`new grenade`), each a name of its own.
+    news: usize,
 }
 
 impl Lower<'_> {

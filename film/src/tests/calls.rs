@@ -130,3 +130,12 @@ fn a_task_ends_is_waited_for_and_reacted_to() {
     let (_, problems) = engine_lines("scene: beach pikachu\nwait until nothing ends\n");
     assert!(problems.iter().any(|problem| problem.contains("no task is named")), "{problems:?}");
 }
+
+#[test]
+fn a_thing_made_new_has_a_name_of_its_own() {
+    let film = "define two_more who:pokemon\n  let a = new grenade\n  let b = new grenade\n  who hold a\n  who throw a at 300 200\n  who hold b\n  who throw b at 320 200\nend\nscene: beach piplup\npiplup two_more\npiplup two_more\n";
+    let (lines, problems) = engine_lines(film);
+    assert!(problems.is_empty(), "{problems:?}");
+    // (Four things drawn, one each.)
+    assert_eq!(lines.iter().filter(|fields| fields[0] == "drawing").count(), 4, "{lines:?}");
+}
