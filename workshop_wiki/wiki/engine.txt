@@ -16,14 +16,14 @@ prop moon opacity 0.5
 == attach
 > Something hangs from a parent and follows it (turns and fades with it), at dx dy; inherit says what it takes.
 scene: beach pikachu piplup
-node raft group 200 180
+node raft group 320 200
 pikachu attach raft 0 -8
 prop raft x 300
 
 == detach
 > It no longer hangs from anything and stays where it is.
 scene: beach pikachu piplup
-node raft group 200 180
+node raft group 320 200
 pikachu attach raft 0 -8
 pikachu detach
 
@@ -484,3 +484,8 @@ scene: beach pikachu meowth
 put object bazooka 200 200
 wield bazooka pikachu
 pikachu face left
+
+== walkto
+> Walks to a point, round what is in the way: its numbers may be found as the film plays.
+scene: beach pikachu piplup
+pikachu walkto 330 200

@@ -99,7 +99,7 @@ scene: beach pikachu lapras
 pikachu put left
 lapras put center
 pikachu ride on lapras
-pikachu dismount to 200 150
+pikachu dismount to 330 200
 
 == swim
 > Someone is in the water and swims: a third of their body under it, the water's line waving on them, a little bob. Alone, where they are; to a place, straight across the water, rings in their wake; from x y, coming in from there.
@@ -154,7 +154,7 @@ scene: lake pidgey pikachu
 pidgey put 300 330
 pikachu put 260 330
 pidgey fly
-pidgey fly to 90 330
+pidgey fly to 200 300
 pikachu (surprised): Over the cliff!
 
 == hide
@@ -204,5 +204,5 @@ scene: lake pidgey pikachu
 pidgey put 300 330
 pikachu put 260 330
 pidgey fly
-pidgey land at 300 400
+pidgey land at 320 350
 pikachu: Nice landing.

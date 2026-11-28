@@ -84,6 +84,7 @@ pub struct Watch {
     /// its holder, an animation lacking, so many frames.
     pub(super) in_picture: HashMap<Who, Vec2>,
     pub(super) strayed: HashMap<Who, u32>,
+    pub(super) walked_out: HashSet<Who>,
     pub(super) barred: HashMap<Who, u32>,
     pub(super) hidden_by: HashMap<Who, u32>,
     pub(super) lacking: HashMap<Who, u32>,
@@ -130,6 +131,7 @@ impl Watch {
             (self.before, self.scene, self.scene_began) = (None, scene, self.frame);
             self.showing.clear();
             self.in_picture.clear();
+            self.walked_out.clear();
         }
         self.notes_of(stage);
         self.sounds_unknown(director, line);

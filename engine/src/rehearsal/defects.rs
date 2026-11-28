@@ -47,12 +47,20 @@ impl Watch {
                 if shown {
                     self.in_picture.insert(*who, actor.position);
                 }
+                self.walked_out.remove(who);
                 self.strayed.remove(who);
                 continue;
             }
-            let walked = self.in_picture.get(who).is_some_and(|was| was.distance(actor.position) > WALKED_OUT);
-            if !walked || actor.busy() {
+            // (Out on its own feet, from in the picture: not put there, nor
+            // left behind by the view.)
+            if actor.busy() {
+                if self.in_picture.get(who).is_some_and(|was| was.distance(actor.position) > WALKED_OUT) {
+                    self.walked_out.insert(*who);
+                }
                 self.strayed.remove(who);
+                continue;
+            }
+            if !self.walked_out.contains(who) {
                 continue;
             }
             let frames = self.strayed.entry(*who).or_insert(0);
