@@ -1023,3 +1023,18 @@ fn with_no_collisions_a_crowd_is_placed_whole() {
     stage.no_collisions = true;
     assert_eq!(stage.spots_around(Vec2::new(12.0, 12.0), 120, step).len(), 120);
 }
+
+#[test]
+fn a_jump_on_the_way_keeps_the_walk() {
+    let mut stage = Stage::default();
+    let who = Who::Character(1);
+    stage.put(who, Vec2::new(0.0, 0.0), 1);
+    stage.direct(Beat::Motion(MotionBeat::Go { who, at: Vec2::new(40.0, 0.0).into(), frames: Frames(40.0), slide: false }), Vec2::ZERO);
+    run(&mut stage, 10);
+    stage.direct(Beat::Body(BodyBeat::Jump { who, height: 6.0, frames: Frames(6.0) }), Vec2::ZERO);
+    run(&mut stage, 3);
+    assert!(stage.cast[&who].air.height > 0.0);
+    run(&mut stage, 60);
+    let actor = &stage.cast[&who];
+    assert_eq!((actor.position, actor.air.height, actor.air.arc), (Vec2::new(40.0, 0.0), 0.0, None));
+}

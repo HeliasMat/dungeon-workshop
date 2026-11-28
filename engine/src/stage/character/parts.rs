@@ -124,8 +124,8 @@ pub(crate) struct Air {
     /// still takes.
     pub(crate) height: f32,
     pub(crate) rise: Option<Tween<f32>>,
-    /// A jump: its height at the top and the frames of the whole jump.
-    pub(crate) arc: Option<(f32, f32)>,
+    /// A jump, up and down again on its own clock: a walk goes on under it.
+    pub(crate) arc: Option<Arc>,
     /// The height a thrown thing keeps all the way, over its arc: what it
     /// was at when thrown (a shot from a rifle flies at the rifle's height).
     pub(crate) lift: f32,
@@ -177,6 +177,21 @@ pub(crate) struct Habits {
     /// Going round a point (see [`Orbit`]).
     pub(crate) orbit: Option<Orbit>,
     pub(crate) fidgets: bool,
+}
+
+/// A jump: its height at the top, the frames of the whole jump, those gone.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Arc {
+    pub(crate) peak: f32,
+    pub(crate) whole: f32,
+    pub(crate) gone: f32,
+}
+
+impl Arc {
+    /// A jump so high, over so many frames (one at least).
+    pub(crate) fn new(peak: f32, frames: f32) -> Arc {
+        Arc { peak, whole: frames.max(1.0), gone: 0.0 }
+    }
 }
 
 /// Turning round on the spot: the turns left, the frames of a turn, those

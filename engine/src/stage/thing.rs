@@ -155,7 +155,7 @@ impl Stage {
         self.with(to, |actor| {
             actor.position = from.0;
             actor.go(there, CAST_FRAMES, true);
-            (actor.air.height, actor.air.arc) = (CAST_FROM, Some((CAST_HEIGHT, CAST_FRAMES)));
+            (actor.air.height, actor.air.arc) = (CAST_FROM, Some(Arc::new(CAST_HEIGHT, CAST_FRAMES)));
         });
     }
 
@@ -171,7 +171,7 @@ impl Stage {
                     self.with(handing.what, |actor| {
                         actor.habits.carried_by = None;
                         actor.go(there, handing.frames, true);
-                        (actor.air.height, actor.air.arc) = (OVER_HEAD, Some((HANDED_HEIGHT, handing.frames)));
+                        (actor.air.height, actor.air.arc) = (OVER_HEAD, Some(Arc::new(HANDED_HEIGHT, handing.frames)));
                     });
                     self.handing.push(Handing { flying: true, ..handing });
                 }

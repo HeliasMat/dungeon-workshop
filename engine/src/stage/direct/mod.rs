@@ -80,12 +80,11 @@ impl Stage {
                 actor.go(at.vec2(), frames.0, true);
                 // (From up there, it keeps that height, as a throw.)
                 actor.air.lift = actor.air.height;
-                actor.air.arc = Some((height, frames.0.max(1.0)));
+                actor.air.arc = Some(Arc::new(height, frames.0));
             }),
-            // (A jump where it stands: its arc, with no way to go.)
+            // (A jump: its arc alone, on its own clock; a walk goes on under it.)
             BodyBeat::Jump { who, height, frames } => self.with(who, |actor| {
-                actor.go(actor.position, frames.0, true);
-                actor.air.arc = Some((height, frames.0.max(1.0)));
+                actor.air.arc = Some(Arc::new(height, frames.0));
             }),
             BodyBeat::Spin { who, turns, frames, rotate } => self.with(who, |actor| actor.air.spin = Some(Spin::new(turns, frames.0, rotate))),
             BodyBeat::Opacity { who, to, frames } => self.with(who, |actor| match frames > Frames(0.0) {
@@ -161,7 +160,7 @@ impl Stage {
                         actor.go(there, frames.0, true);
                         // (Thrown from up there, it flies at that height.)
                         actor.air.lift = actor.air.height;
-                        actor.air.arc = Some((height, frames.0.max(1.0)));
+                        actor.air.arc = Some(Arc::new(height, frames.0));
                     });
                 }
             }
@@ -178,7 +177,7 @@ impl Stage {
             BodyBeat::Recoil { who, from, distance } if who == from => self.with(who, |actor| {
                 let away = -step_of(actor.direction).normalize_or(Vec2::X);
                 actor.go(actor.position + away * distance, 10.0, true);
-                (actor.air.arc, actor.air.tremble) = (Some((4.0, 10.0)), 14.0);
+                (actor.air.arc, actor.air.tremble) = (Some(Arc::new(4.0, 10.0)), 14.0);
                 actor.hits += 1;
                 actor.cue(Cue::Hurt);
             }),
@@ -188,7 +187,7 @@ impl Stage {
                         let away = (actor.position - there).try_normalize().unwrap_or(Vec2::X);
                         actor.direction = towards(actor.position, there).unwrap_or(actor.direction);
                         actor.go(actor.position + away * distance, 10.0, true);
-                        (actor.air.arc, actor.air.tremble) = (Some((4.0, 10.0)), 14.0);
+                        (actor.air.arc, actor.air.tremble) = (Some(Arc::new(4.0, 10.0)), 14.0);
                         actor.hits += 1;
                         actor.cue(Cue::Hurt);
                     });

@@ -173,7 +173,7 @@ impl Stage {
         }
         let mut thing = Actor::at(start, 1);
         thing.go(end, frames, true);
-        (thing.air.height, thing.air.arc, thing.habits.vanishes) = (14.0, Some((24.0, frames.max(1.0))), true);
+        (thing.air.height, thing.air.arc, thing.habits.vanishes) = (14.0, Some(Arc::new(24.0, frames)), true);
         self.cast.insert(what, thing);
         Some(start)
     }

@@ -121,6 +121,7 @@ impl Actor {
         !self.looks.frozen
             && (self.way.left > 0.0
                 || self.air.rise.is_some()
+                || self.air.arc.is_some()
                 || self.air.spin.is_some()
                 || self.air.turning.is_some()
                 || !self.way.route.is_empty()
@@ -292,10 +293,11 @@ impl Actor {
         }
         Tween::run(&mut self.air.rise, &mut self.air.height, frames);
         // (A jump: up and down again along the way.)
-        if let Some((peak, whole)) = self.air.arc {
-            let done = 1.0 - (self.way.left / whole).clamp(0.0, 1.0);
-            self.air.height = self.air.lift + 4.0 * peak * done * (1.0 - done);
-            if self.way.left <= 0.0 {
+        if let Some(arc) = &mut self.air.arc {
+            arc.gone = (arc.gone + frames).min(arc.whole);
+            let done = arc.gone / arc.whole;
+            self.air.height = self.air.lift + 4.0 * arc.peak * done * (1.0 - done);
+            if done >= 1.0 {
                 (self.air.height, self.air.arc, self.air.lift) = (0.0, None, 0.0);
             }
         }
