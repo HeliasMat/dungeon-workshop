@@ -283,7 +283,11 @@ impl Director {
             }
             Course::Say { entity, face, text, name, timed } => {
                 self.at = next;
+                if let Some(who) = entity {
+                    self.claim_one(who, crate::script::Channel::Speech);
+                }
                 self.say(entity, face, &text, name, stage, focus, calls);
+                self.schedule.said_by = None;
                 // (Its time, when it has one, is known as it shows: the box
                 // goes by itself from its first frame, keys or none.)
                 (self.timed, self.said_meanwhile) = (timed.map(Frames::get), false);

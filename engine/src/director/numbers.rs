@@ -40,6 +40,12 @@ impl Director {
 
     /// A number drawn by chance, below that.
     pub(super) fn chance(&mut self, below: u32) -> u32 {
+        // (A task draws from its own chance: one more does not change what
+        // the others draw.)
+        if self.schedule.tasks.playing.is_some() {
+            let playing = self.schedule.tasks.playing;
+            return self.schedule.tasks.draw(playing, &mut self.seed, below);
+        }
         self.seed = self.seed.wrapping_mul(1_103_515_245).wrapping_add(12_345) ^ (self.clocks.clock.to_bits() >> 4);
         (self.seed >> 16) % below.max(1)
     }

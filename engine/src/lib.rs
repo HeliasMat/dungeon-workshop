@@ -18,6 +18,9 @@
 //!   ([`Beat::parse`]);
 //! - `stage`: the stage frame by frame ([`Stage`]): who stands on it, the
 //!   view, the light, the words;
+//! - `script`: the task machine, what plays beside a scene's course:
+//!   tasks held by the one that started them, stopped cleanly, each with
+//!   its chance; an actor's four channels;
 //! - `director`: the story's events played beat after beat ([`Director`]);
 //! - `rehearsal`: a scene played through without anything shown, for what
 //!   goes wrong only when it plays ([`rehearse`]);
@@ -32,6 +35,7 @@ mod lint;
 mod problem;
 pub mod props;
 mod rehearsal;
+mod script;
 mod stage;
 mod vocabulary;
 mod who;
@@ -54,6 +58,7 @@ pub use language::{Lines, Script, read_fields, read_scene, speaker};
 pub use lint::Checker;
 pub use problem::{ParseError, SeenKind, codes};
 pub use rehearsal::{Rehearsal, Seen, Watch, rehearse};
+pub use script::task_var;
 pub use stage::framed;
 pub use stage::node;
 pub use stage::tracks;

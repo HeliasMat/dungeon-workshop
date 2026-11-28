@@ -85,9 +85,8 @@ fn a_scene_waits_for_time_lines_and_walkers() {
 
 #[test]
 fn passages_play_meanwhile() {
-    let mut director = story(
-        "event\t0\tE\nscene\t1\ta\nset\tn\t0\nparallel\tcompte\nwait\t25\nparallel\toff\nwait\t30\nend\nlabel\tcompte\nadd\tn\t1\nwait\t10\ngoto\tcompte\n",
-    );
+    let mut director =
+        story("event\t0\tE\nscene\t1\ta\nset\tn\t0\ntask\tcompte\nwait\t25\ncancel\tall\nwait\t30\nend\nlabel\tcompte\nadd\tn\t1\nwait\t10\ngoto\tcompte\n");
     let mut stage = Stage::default();
     director.tick(&mut stage, 1.0, Vec2::ZERO);
     assert_eq!(director.vars["n"], 0.0, "started, not played yet");
@@ -98,7 +97,7 @@ fn passages_play_meanwhile() {
     director.tick(&mut stage, 20.0, Vec2::ZERO);
     let stopped = director.vars["n"];
     director.tick(&mut stage, 20.0, Vec2::ZERO);
-    assert_eq!(director.vars["n"], stopped, "stopped by parallel off");
+    assert_eq!(director.vars["n"], stopped, "stopped by cancel all");
 }
 
 #[test]
@@ -375,7 +374,7 @@ fn words_compared() {
 
 #[test]
 fn a_line_said_meanwhile_goes_by_itself() {
-    let mut director = story("event\t0\tE\nscene\t1\ta\nparallel\tcomment\nwait\t300\nset\tdone\t1\nend\nlabel\tcomment\nsay\t-\t-\tGo!\nsaid\nreturn\n");
+    let mut director = story("event\t0\tE\nscene\t1\ta\ntask\tcomment\nwait\t300\nset\tdone\t1\nend\nlabel\tcomment\nsay\t-\t-\tGo!\nsaid\nreturn\n");
     let mut stage = Stage::default();
     let calls: Vec<Call> = (0..2).flat_map(|_| director.tick(&mut stage, 1.0, Vec2::ZERO)).collect();
     assert!(calls.iter().any(|call| matches!(call, Call::Say { text, .. } if text == "Go!")), "{calls:?}");
@@ -931,7 +930,7 @@ fn keys_timed_by_the_music_or_a_mark_are_so_many_frames_from_now() {
 /// its frames when they are over.
 #[test]
 fn the_film_s_lines_start_and_end_on_their_course() {
-    let text = "event\t0\tE\nscene\t1\ta\nfilmline\t1\nwait\t10\nfilmline\t2\tfor\t5\nfilmline\t3\nparallel\tfil1\nwait\t20\nfilmline\t5\nend\nlabel\tfil1\nfilmline\t4\nwait\t8\nreturn\n";
+    let text = "event\t0\tE\nscene\t1\ta\nfilmline\t1\nwait\t10\nfilmline\t2\tfor\t5\nfilmline\t3\ntask\tfil1\nwait\t20\nfilmline\t5\nend\nlabel\tfil1\nfilmline\t4\nwait\t8\nreturn\n";
     let (mut director, mut stage) = (story(text), Stage::default());
     director.author.spans = Some(Vec::new());
     let mut told: Vec<(usize, i32, Option<String>, bool)> = Vec::new();
@@ -962,4 +961,93 @@ fn a_way_out_reaches_its_circle_or_its_rectangle() {
     let zone = Reach::Rect(Vec2::new(32.0, 8.0));
     assert!(zone.holds(Vec2::new(30.0, 7.0)) && !zone.holds(Vec2::new(0.0, 12.0)) && !zone.holds(Vec2::new(33.0, 0.0)));
     assert_eq!((circle.half(), zone.half()), (Vec2::splat(10.0), Vec2::new(32.0, 8.0)));
+}
+
+/// A director playing a scene of engine lines, so many frames.
+fn played(text: &str, frames: usize) -> (Director, Stage) {
+    let (mut director, mut stage) = (story(text), Stage::default());
+    for _ in 0..frames {
+        director.tick(&mut stage, 1.0, Vec2::ZERO);
+        stage.advance(1.0, 0.0, None);
+    }
+    (director, stage)
+}
+
+#[test]
+fn a_task_stopped_stops_its_walk_where_it_is_and_tidies_up() {
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t0\t100\tdown\ntask\tgo\nwait\t20\ncancel\tgo\nwait\t60\nend\n\
+                label\tgo\nonstop\ttidy\nwalk\t0\t300\t100\nwaitfor\t0\nset\tarrived\t1\nreturn\nlabel\ttidy\nset\ttidied\t1\nreturn\n";
+    let (director, stage) = played(text, 60);
+    let x = stage.cast[&Who::Character(0)].position.x;
+    assert!(x > 5.0 && x < 100.0, "stopped on its way, where it was: {x}");
+    assert_eq!(director.vars.get("tidied"), Some(&1.0), "its on stop played");
+    assert_eq!(director.vars.get("arrived"), None);
+    assert_eq!(director.vars.get("go_done"), Some(&1.0), "over, for whoever waits for it");
+    assert!(director.tasks_going().is_empty());
+}
+
+#[test]
+fn a_task_at_its_end_waits_for_its_own_and_stops_the_endless() {
+    let text = "event\t0\tE\nscene\t1\ta\nset\tticks\t0\ntask\touter\nwaituntil\touter_done == 1\nset\tseen\t1\nwait\t200\nend\n\
+                label\touter\ntask\tinner\ntask\tclock\tendless\nreturn\n\
+                label\tinner\nwait\t30\nset\tinner\t1\nreturn\n\
+                label\tclock\nadd\tticks\t1\nwait\t1\ngoto\tclock\n";
+    let (mut director, mut stage) = (story(text), Stage::default());
+    for _ in 0..5 {
+        director.tick(&mut stage, 1.0, Vec2::ZERO);
+    }
+    // (Its passage ended at once; the endless clock stopped, the other waited for.)
+    let going: Vec<String> = director.tasks_going().into_iter().map(|(name, _)| name).collect();
+    assert_eq!(going, ["outer", "inner"], "{going:?}");
+    assert!(director.vars["ticks"] <= 2.0, "the endless one stopped at its block's end");
+    assert_eq!(director.vars.get("seen"), None, "not over before its own");
+    for _ in 0..40 {
+        director.tick(&mut stage, 1.0, Vec2::ZERO);
+    }
+    assert_eq!((director.vars.get("inner"), director.vars.get("seen")), (Some(&1.0), Some(&1.0)));
+}
+
+#[test]
+fn a_named_task_tells_whether_it_ended_or_was_stopped() {
+    let text = "event\t0\tE\nscene\t1\ta\ntask\tone\tas\tquick\ntask\ttwo\tas\tslow\nwait\t10\ncancel\tslow\nwait\t10\nend\n\
+                label\tone\nwait\t5\nreturn\nlabel\ttwo\nwait\t100\nreturn\n";
+    let (director, _) = played(text, 15);
+    let var = |name: &str| director.vars.get(name).copied();
+    assert_eq!((var("_task_quick_done"), var("_task_quick_stopped"), var("_task_quick_running")), (Some(1.0), Some(0.0), Some(0.0)));
+    assert_eq!((var("_task_slow_done"), var("_task_slow_stopped")), (Some(0.0), Some(1.0)));
+}
+
+#[test]
+fn a_line_said_by_a_task_stopped_closes() {
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t100\t100\tdown\ntask\ttalk\nwait\t5\ncancel\ttalk\nwait\t30\nend\nlabel\ttalk\nsay\t0\t-\tA long line.\nsaid\nreturn\n";
+    let (mut director, mut stage) = (story(text), Stage::default());
+    let calls: Vec<Call> = (0..10).flat_map(|_| director.tick(&mut stage, 1.0, Vec2::ZERO)).collect();
+    assert!(calls.contains(&Call::LineGone) && !director.reading, "{calls:?}");
+}
+
+#[test]
+fn an_order_overtakes_a_walk_and_two_in_a_frame_are_told() {
+    // (The scene's course walks him the other way: the task's wait for him ends at once.)
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t100\t100\tdown\ntask\tgo\nwait\t2\nfilmline\t3\nwalk\t0\t0\t100\nwait\t200\nend\n\
+                label\tgo\nfilmline\t9\nwalk\t0\t300\t100\nwaitfor\t0\nset\tover\t1\nreturn\n";
+    let (director, _) = played(text, 6);
+    assert_eq!(director.vars.get("over"), Some(&1.0), "its walk overtaken, its line over");
+    assert!(director.overtaken().is_empty(), "not in the same frame");
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t100\t100\tdown\ntask\tgo\nwait\t2\nfilmline\t3\nwalk\t0\t0\t100\nwait\t200\nend\n\
+                label\tgo\nwait\t1\nfilmline\t9\nwalk\t0\t300\t100\nreturn\n";
+    let (director, _) = played(text, 4);
+    assert_eq!(director.overtaken(), [(Who::Character(0), "movement", 9, 3)]);
+}
+
+#[test]
+fn tasks_play_the_same_each_time_each_with_its_chance() {
+    let text = "event\t0\tE\nscene\t1\ta\ntask\tone\nwait\t30\nend\nlabel\tone\nrandom\ta\t1000\nrandom\tb\t1000\nreturn\n";
+    let drawn = |text: &str| {
+        let (director, _) = played(text, 3);
+        (director.vars["a"], director.vars["b"])
+    };
+    assert_eq!(drawn(text), drawn(text), "the same each time");
+    // (Another task, drawing too, changes nothing of what this one draws.)
+    let more = text.replace("task\tone\n", "task\tother\ntask\tone\n").replace("return\n", "return\nlabel\tother\nrandom\tc\t1000\nreturn\n");
+    assert_eq!(drawn(text), drawn(&more));
 }

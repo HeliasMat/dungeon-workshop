@@ -184,6 +184,26 @@ impl Stage {
         self.cast.values().any(Actor::busy) || self.tracks.iter().any(Track::ends)
     }
 
+    /// Someone's moves cut short, a task that gave them stopped: a walk,
+    /// a path, a wander, a following, a round stop where they are, the
+    /// feet staying there. What is short and atomic finishes (a jump in
+    /// the air, a rise, a fade, a thing given that goes once there): cut,
+    /// someone would pop. Whether a move was cut.
+    pub fn cut_moves(&mut self, who: Who) -> bool {
+        let Some(actor) = self.cast.get_mut(&who) else { return false };
+        if actor.air.arc.is_some() || actor.air.rise.is_some() || actor.habits.vanishes {
+            return false;
+        }
+        let moving = actor.way.left > 0.0
+            || !actor.way.route.is_empty()
+            || actor.habits.wander.is_some()
+            || actor.habits.follows.is_some()
+            || actor.habits.orbit.is_some();
+        (actor.way.to, actor.way.left, actor.way.route, actor.way.then_face) = (actor.position, 0.0, VecDeque::new(), None);
+        (actor.habits.wander, actor.habits.follows, actor.habits.orbit) = (None, None, None);
+        moving
+    }
+
     /// Everything that is going somewhere gets there at once: who walks,
     /// rises, jumps, spins, goes round, fades or changes colour, the view,
     /// the light, the film bands. (A scene skipped up to a point: see

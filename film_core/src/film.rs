@@ -411,6 +411,9 @@ pub struct TimingState {
     /// What is played beside the film under a name (`& as wind`), by
     /// that name: its thread.
     pub named: std::collections::HashMap<String, String>,
+    /// The film's name and endlessness of the next block played beside
+    /// (`meanwhile_named`), taken by it.
+    pub task_named: Option<(Option<String>, bool)>,
     /// The instants marked in the scene at hand (`mark name`).
     pub time_marks: Vec<String>,
     /// A music was given, somewhere above in the film (`music …`): its

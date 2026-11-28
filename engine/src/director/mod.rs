@@ -29,6 +29,7 @@ mod play;
 mod reading;
 mod speech;
 mod story;
+mod tasks;
 #[cfg(test)]
 mod tests;
 mod ways;
@@ -40,13 +41,8 @@ pub use reading::*;
 pub use speech::*;
 pub use story::*;
 
-/// Where the story is: an event, a scene of it, a beat of the scene.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Mark {
-    pub event: usize,
-    pub scene: usize,
-    pub beat: usize,
-}
+pub use crate::script::Mark;
+use crate::script::{Overtaken, Runner, Tasks};
 
 /// What holds the story until the game says it is done.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,16 +89,6 @@ pub enum Call {
     Checkpoint,
 }
 
-/// A passage of the scene played along with the rest (see
-/// `FlowBeat::Parallel`): where it is, the frames it still waits.
-#[derive(Clone, Copy, Debug)]
-struct Parallel {
-    at: Mark,
-    pause: f32,
-    /// Which passage it is, for the film's lines it plays (`FilmLines::names`).
-    thread: u32,
-}
-
 /// A line of the film started or ended, on its course (none: the scene's
 /// own; else the label of the passage meanwhile): see `FlowBeat::Line`.
 #[derive(Clone, Debug, PartialEq)]
@@ -112,11 +98,12 @@ pub struct LineMark {
     pub starts: bool,
 }
 
-/// A line of the film started and not ended yet.
+/// A line of the film started and not ended yet, by the course it is
+/// played on (none: the scene's own; else a task).
 #[derive(Clone, Debug)]
 struct OpenLine {
     line: i32,
-    thread: Option<u32>,
+    thread: Runner,
     end: LineEnd,
     left: f32,
     /// Who it waits for was seen on its way; it ends now.
@@ -124,13 +111,12 @@ struct OpenLine {
     done: bool,
 }
 
-/// The film's lines as they play: those open, the passages' labels, the
-/// passage playing now.
+/// The film's lines as they play: those open, the labels of the tasks
+/// that play them.
 #[derive(Clone, Debug, Default)]
 struct FilmLines {
     open: Vec<OpenLine>,
-    names: Vec<String>,
-    playing: Option<u32>,
+    names: HashMap<crate::script::TaskId, String>,
 }
 
 /// The questions at hand.
@@ -144,16 +130,19 @@ struct Asking {
 /// What is to happen other than next.
 #[derive(Clone, Debug, Default)]
 struct Schedule {
-    /// What is to happen later (see `FlowBeat::After`): the frames left,
-    /// and the beat.
-    later: Vec<Later>,
-    /// What happens again and again (see `FlowBeat::Every`): the frames
-    /// left before the next time, those between two, and the beat.
-    every: Vec<Again>,
     /// Where each `Gosub` not yet returned from goes back to.
     returns: Vec<Mark>,
-    /// The passages played meanwhile (see `FlowBeat::Parallel`).
-    parallels: Vec<Parallel>,
+    /// What plays beside the scene's course: the passages started
+    /// (`FlowBeat::Task`), what happens later (`After`) and again and again
+    /// (`Every`), each a task (see `script`).
+    tasks: Tasks,
+    /// Who said the line on screen: the scene's course, or a task.
+    said_by: Runner,
+    /// Two orders on one channel of one actor in one frame (see
+    /// `script::channels`), as they were seen.
+    overtaken: Vec<Overtaken>,
+    /// The film's line the scene's course plays now.
+    main_line: i32,
     /// The rounds of a loop gone through at once (see `HURRIED_ROUNDS`).
     hurried_rounds: u32,
     /// What is heard when someone is next hit: who, how many hits it had
@@ -265,23 +254,6 @@ pub(crate) struct Manner {
     /// Whom a line does not turn.
     pub(crate) held_gaze: HashSet<Who>,
     lines_heard: usize,
-}
-
-/// What is to happen later: the frames left, and the beat.
-#[derive(Clone, Debug)]
-struct Later {
-    left: f32,
-    beat: Beat,
-}
-
-/// What happens again and again: the frames left before the next time,
-/// those between two, as many more drawn by chance at most, and the beat.
-#[derive(Clone, Debug)]
-struct Again {
-    left: f32,
-    between: f32,
-    more: f32,
-    beat: Beat,
 }
 
 /// An event played now: where it is among the events, and where the story
@@ -542,6 +514,19 @@ impl Director {
                 SOUND_FALLBACK
             }
         }
+    }
+
+    /// Each time two courses ordered one channel of one actor in one frame
+    /// (`R-OVERTAKEN`): the actor, the channel, the two film lines.
+    pub fn overtaken(&self) -> Vec<(Who, &'static str, i32, i32)> {
+        self.schedule.overtaken.iter().map(|seen| (seen.who, seen.channel.name(), seen.first, seen.then)).collect()
+    }
+
+    /// The tasks going now: each one's label or name, and its parent's, in
+    /// the order they play (for `state` and the tests).
+    pub fn tasks_going(&self) -> Vec<(String, Option<String>)> {
+        let named = |task: &crate::script::Task| task.name.clone().or_else(|| task.label.clone()).unwrap_or_else(|| format!("#{}", task.id));
+        self.schedule.tasks.iter().map(|task| (named(task), task.parent.and_then(|parent| self.schedule.tasks.get(parent)).map(named))).collect()
     }
 
     /// The sounds waited for whose length was not known, in the order met.

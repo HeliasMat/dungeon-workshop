@@ -1,4 +1,4 @@
-//! Where a scene goes: ifs, loops, answers, passages played meanwhile.
+//! Where a scene goes: ifs, loops, answers.
 
 use super::*;
 
@@ -18,63 +18,6 @@ impl Director {
         self.events[at.event].scenes[at.scene].beats.len()
     }
 
-    /// Plays a passage played meanwhile up to what it waits for. Whether
-    /// it goes on (not at its `Return`, its scene's end, a line or
-    /// anything else of the story's course: those are the scene's own).
-    pub(super) fn play_parallel(&mut self, parallel: &mut Parallel, stage: &mut Stage, frames: f32, focus: Vec2, calls: &mut Vec<Call>) -> bool {
-        if parallel.pause > 0.0 {
-            parallel.pause -= frames;
-            if parallel.pause > 0.0 {
-                return true;
-            }
-        }
-        pub(super) const AT_ONCE: usize = 4096;
-        for _ in 0..AT_ONCE {
-            let Some(beat) = self.beat(parallel.at).cloned() else {
-                return false;
-            };
-            let beat = self.drawn(beat);
-            parallel.at.beat += 1;
-            let hurrying = self.hurrying();
-            let waits = match self.way_on(&beat, &mut parallel.at, stage) {
-                Some(waits) => waits,
-                None => match beat {
-                    // (A line said meanwhile: once no other is on screen, it goes
-                    // by itself after its time; played at once, not said.)
-                    Beat::Course(Course::Say { .. }) if hurrying => false,
-                    Beat::Course(Course::Say { .. }) if self.reading || self.hold.is_some() => true,
-                    Beat::Course(Course::Say { entity, face, text, name, .. }) => {
-                        self.say(entity, face, &text, name, stage, focus, calls);
-                        self.said_meanwhile = true;
-                        self.timed = Some(line_frames("", &text, false) as f32);
-                        false
-                    }
-                    Beat::Speech(SpeechBeat::Said) => self.reading && !hurrying,
-                    Beat::Flow(FlowBeat::Return) | Beat::Course(_) => return false,
-                    Beat::Flow(FlowBeat::Wait(_)) if hurrying => false,
-                    Beat::Flow(FlowBeat::Wait(frames)) => {
-                        parallel.pause += frames.0;
-                        if parallel.pause > 0.0 {
-                            return true;
-                        }
-                        false
-                    }
-                    // (What only the scene's own course does.)
-                    Beat::Flow(FlowBeat::Label(_)) | Beat::Flow(FlowBeat::GotoScene(_)) => false,
-                    beat => {
-                        self.happen(beat, stage, focus, calls);
-                        false
-                    }
-                },
-            };
-            if waits {
-                parallel.at.beat -= 1;
-                return true;
-            }
-        }
-        true
-    }
-
     /// What a beat of the scene's ways does, wherever it is played (the
     /// scene's own course, a passage meanwhile): waits, ifs, loops, gotos
     /// (`at`: past it, moved where the scene goes on). Whether it waits;
@@ -87,7 +30,10 @@ impl Director {
             Beat::Flow(FlowBeat::WaitBubbles) => !stage.words.bubbles.is_empty() && !hurrying,
             Beat::Flow(FlowBeat::WaitUntil(condition)) => !self.holds(condition) && !hurrying,
             Beat::Flow(FlowBeat::WaitAll) => stage.busy() && !hurrying,
-            Beat::Flow(FlowBeat::WaitFor(who)) => (stage.cast.get(who).is_some_and(|actor| actor.busy()) || stage.tracked(&NodeRef::Who(*who))) && !hurrying,
+            // (Not once another course took his moves: what it waited for is overtaken.)
+            Beat::Flow(FlowBeat::WaitFor(who)) => {
+                (stage.cast.get(who).is_some_and(|actor| actor.busy()) || stage.tracked(&NodeRef::Who(*who))) && !hurrying && !self.lost_moves(*who)
+            }
             Beat::Flow(FlowBeat::WaitTrack(node)) => stage.tracked(node) && !hurrying,
             Beat::Flow(FlowBeat::WaitMoves(who)) => !stage.cast.get(who).is_some_and(|actor| actor.busy()) && !hurrying,
             Beat::Flow(FlowBeat::WaitNear { who, at: there, radius }) => {

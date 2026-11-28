@@ -33,6 +33,14 @@ fn given_by(fields: &[String]) -> Vec<String> {
         "find" | "seats" => fields.get(1).map(|var| vec![format!("{var}_x"), format!("{var}_y")]).unwrap_or_default(),
         "gathers" => (0..fields.len().saturating_sub(5)).flat_map(|at| [format!("{}{at}_x", fields[1]), format!("{}{at}_y", fields[1])]).collect(),
         // (Those another scene gives.)
+        // (What a task tells of itself: over; named, how it went.)
+        "task" => {
+            let mut given = fields.get(1).map(|label| vec![format!("{label}_done")]).unwrap_or_default();
+            if let Some(name) = fields.iter().position(|field| field == "as").and_then(|at| fields.get(at + 1)) {
+                given.extend(["running", "done", "stopped", "elapsed"].map(|what| crate::script::task_var(name, what)));
+            }
+            given
+        }
         "uses" => fields[1..].iter().flat_map(|names| names.split(',')).map(str::to_string).collect(),
         _ => giving_at(fields).and_then(|at| fields.get(at + 1)).cloned().into_iter().collect(),
     }

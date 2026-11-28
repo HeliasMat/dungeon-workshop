@@ -19,7 +19,7 @@ impl Writer<'_> {
             | Beat::Place(PlaceBeat::Footing { .. })
             | Beat::Motion(MotionBeat::Spacing(_) | MotionBeat::Speed { .. })
             | Beat::Speech(SpeechBeat::AutoFace(_) | SpeechBeat::Audience(_))
-            | Beat::Flow(FlowBeat::Parallel(_)) => {}
+            | Beat::Flow(FlowBeat::Task { .. } | FlowBeat::Cancel(_) | FlowBeat::OnStop(_)) => {}
             Beat::Flow(flow) => self.course_flow(number, word, flow),
             // Those the scene opens with, spread out in a row round its middle, turned to each other.
             Beat::Place(PlaceBeat::Spread { who, .. }) if !self.started => {

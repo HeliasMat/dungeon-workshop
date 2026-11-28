@@ -102,9 +102,22 @@ pub enum FlowBeat {
     /// name (as `scene <level> <name>` gives it).
     GotoScene(String),
     /// The passage after a label (up to its `Return`) played meanwhile,
-    /// along with the rest of the scene: its own waits, ifs and loops
-    /// (none: every one so played stops).
-    Parallel(Option<String>),
+    /// along with the rest of the scene, as a task of the one playing (see
+    /// `script`): its own waits, ifs and loops. `name`: the film's name
+    /// for it (`& as chase`); `endless`: it never ends by itself (stopped
+    /// at its block's end, not waited for).
+    Task {
+        label: String,
+        name: Option<String>,
+        endless: bool,
+    },
+    /// The tasks started from that label, or of that film's name, stopped
+    /// with all they started (`all`: every one; `endless`: those that
+    /// never end by themselves).
+    Cancel(String),
+    /// The passage after that label is played at once if the task playing
+    /// is stopped: what it tidies up (`on stop`).
+    OnStop(String),
     /// A beat that happens that many frames later, whatever the scene
     /// does meanwhile (only one that happens at once: no wait in it).
     After {
@@ -198,7 +211,7 @@ impl FlowBeat {
 declare! {
     FlowBeat;
     hand: "after", "elif", "every", "filmline", "if", "log",
-        "parallel", "t", "wait", "waitsound", "waittrack",
+        "task", "t", "wait", "waitsound", "waittrack",
         "waituntil", "while";
     "waitall" => WaitAll {},
     "waitcam" => WaitCam {},
@@ -222,6 +235,8 @@ declare! {
     "return" => Return {},
     "gotoscene" => GotoScene(name: Text),
     "checkpoint" => Checkpoint(label: Text),
+    "cancel" => Cancel(which: Text),
+    "onstop" => OnStop(label: Text),
 }
 
 /// Each of these commands as a film writes it: its forms (`name:kind`, a
@@ -234,6 +249,11 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         "the command later, without blocking: `after 30 emote eevee !`; `after 1s~3s …`: after a time drawn at random (murmurs in a crowd)",
     ),
     Form::new("break", &["[text...]"], ""),
+    Form::new(
+        "cancel",
+        &["which:word"],
+        "stops the tasks started from this label (`task`), or of this name (`task <label> as <name>`), with all they started, the most recent first: a walk stops where it is, a line closes, a jump or a fade finishes, then each one's `onstop` passage plays; `all`: every task; `endless`: those that never end by themselves",
+    ),
     Form::new(
         "checkpoint",
         &["label:word"],
@@ -264,16 +284,16 @@ pub(in crate::beat) const FORMS: &[Form] = &[
     Form::new("if", &["condition..."], "the first true case is played"),
     Form::new("label", &["label:word"], "a label / going there"),
     Form::new("log", &["text..."], "writes to the console (`{name}` replaced): for debugging"),
+    Form::new(
+        "onstop",
+        &["label:word"],
+        "the passage after this label (up to `return`) is played at once when the task playing is stopped: what it tidies up (a film's `on stop`)",
+    ),
     Form::new("onmenu", &["label:word"], "the menu key (M or X), while exploring, plays the passage after this label, up to `return`"),
     Form::new(
         "ontalk",
         &["who:code label:word"],
         "when the exploring player talks to them (Enter in front of them, closer than 40 pixels), the passage after this label plays, up to `return`",
-    ),
-    Form::new(
-        "parallel",
-        &["label:word", "off"],
-        "plays this passage (up to its `return`) **at the same time** as the scene / stops them all. Its lines (`line`) go away on their own after a moment, and let the player move: comments during a trial",
     ),
     Form::new("return", &["[text...]"], ""),
     Form::new(
@@ -285,6 +305,11 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         "savegame",
         &[""],
         "the game is saved: where you explore if you come from exploring (a menu, a dialogue), otherwise here; where the one you steer stands (`Director::saved_at`); a game taken up again (`Author::restore`, `restore_at`) puts them back there",
+    ),
+    Form::new(
+        "task",
+        &["label:word [as name:word] [endless]"],
+        "plays this passage (up to its `return`) **at the same time** as the one playing, as its task: it never outlives it (a passage at its end waits for its tasks and stops the endless ones; a new scene stops them all). `{label}_done` is 1 once it is over; `as name`: `_task_<name>_running`, `_done` (ended by itself), `_stopped`, `_elapsed` (frames); `endless`: never waited for. Its lines (`line`) go away on their own after a moment, and let the player move: comments during a trial",
     ),
     Form::new(
         "t",
@@ -357,7 +382,21 @@ pub(super) fn read(fields: &Fields) -> Option<FlowBeat> {
                 },
             }
         }
-        "parallel" => FlowBeat::Parallel(Some(fields.named(1, "a label")?.to_string()).filter(|label| label != "off")),
+        "task" => {
+            let label = fields.named(1, "a label")?.to_string();
+            let (mut name, mut endless, mut at) = (None, false, 2);
+            while let Some(word) = fields.word(at) {
+                match word {
+                    "as" => {
+                        name = Some(fields.named(at + 1, "a name")?.to_string());
+                        at += 2;
+                    }
+                    "endless" => (endless, at) = (true, at + 1),
+                    _ => return None,
+                }
+            }
+            FlowBeat::Task { label, name, endless }
+        }
         // (After so long, or a while drawn between two: `after 1s~3s`.)
         "after" => {
             let (frames, more) = fields.frames_between(1)?;

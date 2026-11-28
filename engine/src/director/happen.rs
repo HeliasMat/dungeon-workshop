@@ -24,11 +24,13 @@ impl Director {
             Beat::Body(BodyBeat::Pose { who, pose: Pose::Idle }) => stage.turned_by_a_line(*who, false),
             _ => {}
         }
+        // (The channels it orders, taken by the one playing it.)
+        self.claim(&beat);
         let Some(beat) = stage.direct(beat, focus) else {
             return;
         };
         match beat {
-            Beat::Flow(beat) => self.happen_flow(beat, calls),
+            Beat::Flow(beat) => self.happen_flow(beat, stage, calls),
             Beat::Speech(SpeechBeat::BoxSide { top }) => {
                 stage.words.box_top = top;
                 (self.manner.box_raised, self.manner.box_kept) = (false, true);
@@ -76,33 +78,27 @@ impl Director {
         Beat::Node(NodeBeat::Animate { node, prop, keys, mode, relative, exact })
     }
 
-    fn happen_flow(&mut self, beat: FlowBeat, calls: &mut Vec<Call>) {
+    fn happen_flow(&mut self, beat: FlowBeat, stage: &mut Stage, calls: &mut Vec<Call>) {
         match beat {
             FlowBeat::After { frames, more, beat } => {
                 let frames = frames.0 + self.chance(more.0 as u32 + 1) as f32;
-                self.schedule.later.push(Later { left: frames, beat: *beat });
+                let from = self.at.unwrap_or_default();
+                self.start_task(None, None, crate::script::Body::Later(*beat), frames, false, from);
             }
             FlowBeat::Every { frames, more, beat } => {
                 let first = frames.0 + self.chance(more.0 as u32 + 1) as f32;
-                self.schedule.every.push(Again { left: first, between: frames.0, more: more.0, beat: *beat });
+                let from = self.at.unwrap_or_default();
+                let body = crate::script::Body::Again { between: frames.0, more: more.0, beat: *beat };
+                self.start_task(None, None, body, first, true, from);
             }
-            FlowBeat::EveryOff => self.schedule.every.clear(),
-            FlowBeat::Parallel(None) => {
-                self.schedule.parallels.clear();
-                self.lines_end(|open| open.thread.is_some() && open.end == LineEnd::Next);
-            }
+            FlowBeat::EveryOff => self.cancel("again", stage, calls),
+            FlowBeat::Cancel(which) => self.cancel(&which, stage, calls),
+            FlowBeat::OnStop(label) => self.on_stop(&label),
+            FlowBeat::Task { label, name, endless } => self.start_passage(label, name, endless),
             FlowBeat::Line { number, end } => self.line_starts(number, end),
             FlowBeat::Checkpoint(label) => {
                 self.checkpoint = Some(label);
                 calls.push(Call::Checkpoint);
-            }
-            FlowBeat::Parallel(Some(label)) => {
-                if let Some(at) = self.at
-                    && let Some(past) = self.past_label(at, &label)
-                {
-                    let thread = self.thread_named(&label);
-                    self.schedule.parallels.push(Parallel { at: Mark { beat: past, ..at }, pause: 0.0, thread });
-                }
             }
             // (What waits or goes elsewhere means nothing here: the course's.)
             beat if beat.steers() => {}

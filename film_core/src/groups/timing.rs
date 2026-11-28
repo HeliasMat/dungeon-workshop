@@ -21,9 +21,9 @@ use crate::time::{Clock, Placement};
 
 pub const WORDS: &[Word] = &[
     Word::new("at", &["text..."], "at name [+ 2s]: …: the line (or the block up to end) played beside, so long after the mark (calc, waituntil clock); at 12s: …: so long after the scene's start (waituntil clock); at music 12s: …: once the music has played so long (waituntil music_clock)").family("Time").ds_close("its line in a routine of its own (def n for actor, as beside), a Wait first", "it waits from where the line is written, not from the mark").maybe(gone_word).instant(),
-    Word::new("when", &["*who arrives|arrive [text...]"], "when a arrives: …: the line (or the block up to end) played beside the film as soon as a has got where it was going (parallel, waitfor)").family("Advanced").ds_close("its lines in a routine of their own (def n for actor, as beside)", "its lines start at once, not when the other arrives").word_first().maybe(when_arrives).instant(),
+    Word::new("when", &["*who arrives|arrive [text...]"], "when a arrives: …: the line (or the block up to end) played beside the film as soon as a has got where it was going (task, waitfor)").family("Advanced").ds_close("its lines in a routine of their own (def n for actor, as beside)", "its lines start at once, not when the other arrives").word_first().maybe(when_arrives).instant(),
     Word::new("mark", &["name:word"], "mark name: a mark at that instant of the scene (set _mark_name clock), for “at name + 2s:”").family("Time").ds_direct("a @label; what is timed from it is already written as waits").maybe(marked).instant(),
-    Word::new("beside", &["[name:word]"], "beside [name] … end: its lines played beside the film, one after the other (parallel); “wait name” waits for it; a line ended by “& as name” plays in it").family("Advanced").ds_close("each actor's lines in a routine of its own (def n for actor), started with Unlock and joined with WaitLockLives, as Sky's scenes do", "one told something by the script before its lines plays them in the script, at once").maybe(beside).instant(),
+    Word::new("beside", &["[name:word]"], "beside [name] … end: its lines played beside the film, one after the other (task); “wait name” waits for it; a line ended by “& as name” plays in it").family("Advanced").ds_close("each actor's lines in a routine of its own (def n for actor), started with Unlock and joined with WaitLockLives, as Sky's scenes do", "one told something by the script before its lines plays them in the script, at once").maybe(beside).instant(),
     Word::new(
         "pace",
         &["lines d:duration", "lines off", "slow|brisk|normal", "n:number"],
@@ -31,7 +31,10 @@ pub const WORDS: &[Word] = &[
     ).family("Time").ds_direct("nothing: the waits are written already paced")
     .maybe(paced)
     .instant(),
-    Word::new("together", &[""], "together … end: each line starts at the same time (parallel), and the film waits for the longest (waituntil)").family("Time").ds_direct("each one's moves told at once (actors move on their own), then their WaitExecuteLives; its waits are lost").maybe(together_said).until(),
+    Word::new("_endless", &["[name:word]"], "_endless [name] … end: a beside of a block that never ends by itself (an every): stopped at its block's end, not waited for (task … endless)").family("Advanced").maybe(endless).instant(),
+    Word::new("_onstop", &[""], "_onstop … end: lines played at once if the task they are in is stopped (onstop)").family("Advanced").maybe(on_stop).instant(),
+    Word::new("_race", &["names..."], "_race a b: waits until one of the tasks so named is over, then stops the others (waituntil, cancel)").family("Advanced").does(race).until(),
+    Word::new("together", &[""], "together … end: each line starts at the same time (task), and the film waits for the longest (waituntil)").family("Time").ds_direct("each one's moves told at once (actors move on their own), then their WaitExecuteLives; its waits are lost").maybe(together_said).until(),
 ];
 
 /// Its words, a group of the language (`Lexicon`).
@@ -44,6 +47,13 @@ const NOT_MEANWHILE: [&str; 5] = ["fight", "ask", "menu", "dungeon", "ground_pla
 /// goes on meanwhile, `wait all` and the scene's end wait for them. Its
 /// name, for `wait`.
 pub(crate) fn meanwhile(film: &mut Film, number: usize, lines: Vec<Instr>) -> String {
+    meanwhile_placed(film, number, Vec::new(), lines, Placement::With)
+}
+
+/// The same, under the film's name (`& as chase`: its task read and stopped
+/// by it), and never ending by itself (`endless`: not waited for).
+pub(crate) fn meanwhile_named(film: &mut Film, number: usize, lines: Vec<Instr>, name: Option<String>, endless: bool) -> String {
+    film.timing.task_named = Some((name, endless));
     meanwhile_placed(film, number, Vec::new(), lines, Placement::With)
 }
 
@@ -74,6 +84,7 @@ pub(crate) fn meanwhile_placed(film: &mut Film, number: usize, mut prelude: Vec<
         }
         _ => placement,
     };
+    let (task_name, endless) = film.timing.task_named.take().unwrap_or_default();
     film.timing.threads += 1;
     let thread = film.timing.threads;
     let (name, past) = (format!("thread{thread}"), format!("thread{thread}_past"));
@@ -98,8 +109,10 @@ pub(crate) fn meanwhile_placed(film: &mut Film, number: usize, mut prelude: Vec<
     film.beat(emit::back());
     film.beat(emit::label(past));
     film.beat(emit::set(format!("{name}_done"), emit::number(0)));
-    film.beat(emit::parallel(name.clone()));
-    film.timing.awaited.push(name.clone());
+    film.beat(emit::task(name.clone(), task_name, endless));
+    if !endless {
+        film.timing.awaited.push(name.clone());
+    }
     name
 }
 
@@ -125,11 +138,63 @@ fn beside(film: &mut Film, line: &Line) -> bool {
     if line.block.is_empty() {
         return false;
     }
-    let thread = meanwhile(film, line.number, line.block.clone());
-    if let Some(name) = line.args.word("name") {
-        film.timing.named.insert(crate::words::plain(name), thread);
+    let name = line.args.word("name").map(crate::words::plain);
+    let thread = meanwhile_named(film, line.number, line.block.clone(), name.clone(), false);
+    if let Some(name) = name {
+        film.timing.named.insert(name, thread);
     }
     true
+}
+
+/// `_endless [name]` ... `end`: beside the film, never ending by itself (an
+/// `every`'s block): stopped at its block's end, not waited for.
+fn endless(film: &mut Film, line: &Line) -> bool {
+    if line.block.is_empty() {
+        return false;
+    }
+    let name = line.args.word("name").map(crate::words::plain);
+    let thread = meanwhile_named(film, line.number, line.block.clone(), name.clone(), true);
+    if let Some(name) = name {
+        film.timing.named.insert(name, thread);
+    }
+    true
+}
+
+/// `_onstop` ... `end`: what the task playing tidies up if it is stopped,
+/// played at once then; the film goes past it meanwhile.
+fn on_stop(film: &mut Film, line: &Line) -> bool {
+    if line.block.is_empty() {
+        return false;
+    }
+    film.timing.threads += 1;
+    let (name, past) = (format!("onstop{}", film.timing.threads), format!("onstop{}_past", film.timing.threads));
+    film.beat(emit::goto(past.clone()));
+    film.beat(emit::label(name.clone()));
+    film.plan.pause();
+    for inner in &line.block {
+        film.play(inner);
+    }
+    film.plan.resume();
+    film.beat(emit::back());
+    film.beat(emit::label(past));
+    film.beat(Beat::Flow(FlowBeat::OnStop(name)));
+    true
+}
+
+/// `_race a b`: once one of the tasks so named is over, the others are
+/// stopped (a `race`, `within`, `until`).
+fn race(film: &mut Film, line: &Line) {
+    let threads: Vec<String> = line.args.words("names").iter().filter_map(|name| film.timing.named.get(&crate::words::plain(name)).cloned()).collect();
+    if threads.is_empty() {
+        film.wrong(line.number, "a race of tasks named above (“beside name”)".to_string());
+        return;
+    }
+    film.timing.awaited.retain(|name| !threads.contains(name));
+    let any = threads.iter().map(|thread| vec![Condition { var: format!("{thread}_done"), compare: Compare::Equal, value: Value::Number(1.0) }]).collect();
+    film.beat(Beat::Flow(FlowBeat::WaitUntil(Test { any })));
+    for thread in threads {
+        film.beat(emit::cancel(thread));
+    }
 }
 
 /// `together` ... `end`: its lines all at once.

@@ -41,12 +41,15 @@ pub enum SeenKind {
     /// An animation asked of someone its sprite does not have, or a way
     /// with no steps: its idle shows instead.
     Unanimated,
+    /// Two courses (the scene's, a task) order the same channel of one
+    /// actor in the same frame: the first overtaken at once.
+    Overtaken,
     Other,
 }
 
 impl SeenKind {
     /// Every kind but `Other`.
-    pub const ALL: [SeenKind; 22] = [
+    pub const ALL: [SeenKind; 23] = [
         SeenKind::View,
         SeenKind::Absent,
         SeenKind::Wall,
@@ -69,6 +72,7 @@ impl SeenKind {
         SeenKind::Bar,
         SeenKind::Covered,
         SeenKind::Unanimated,
+        SeenKind::Overtaken,
     ];
 
     /// Its word, its code, what it is.
@@ -96,6 +100,11 @@ impl SeenKind {
             SeenKind::Bar => ("bar", "R-PLAY-BAR", "a bar of life shows over one fainted, fading out or gone"),
             SeenKind::Covered => ("covered", "R-PLAY-COVERED", "a thing held covers most of who holds it"),
             SeenKind::Unanimated => ("unanimated", "R-PLAY-UNANIMATED", "an animation its sprite does not have, or a way with no steps: its idle shows"),
+            SeenKind::Overtaken => (
+                "overtaken",
+                "R-OVERTAKEN",
+                "two tasks order the same channel of one actor in the same frame (moving, looking, a pose, speaking): the first is overtaken at once",
+            ),
             SeenKind::Other => ("other", "R-PLAY-OTHER", "what the game sees, of another kind"),
         }
     }
@@ -135,6 +144,7 @@ impl SeenKind {
                 | SeenKind::Bar
                 | SeenKind::Covered
                 | SeenKind::Unanimated
+                | SeenKind::Overtaken
         )
     }
 

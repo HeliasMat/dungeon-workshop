@@ -41,8 +41,8 @@ pub use body::{
 pub use course::{answer, ask, host, rejoin, said, say};
 pub use data::{add_to, calc, number, position, set, var};
 pub use flow::{
-    after, back, film_line, frames_read, goto, label, otherwise, parallel, wait, wait_all, wait_cam, wait_fade, wait_for, wait_near, wait_reached, wait_sound,
-    wait_until,
+    after, back, cancel, film_line, frames_read, goto, label, otherwise, task, wait, wait_all, wait_cam, wait_fade, wait_for, wait_near, wait_reached,
+    wait_sound, wait_until,
 };
 pub use motion::{approach, chase, follow, go, go_point, orbit, orbit_around, orbit_point, spacing, speed, step, train, walk, walk_point, wander};
 pub use node::{animate, attach, detach, follow_path, make, set_prop, stop_tracks, unmake, wait_track};

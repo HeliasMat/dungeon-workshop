@@ -3,6 +3,7 @@
 //! (`Author::spans`).
 
 use super::*;
+use crate::script::Runner;
 
 /// How long a line ended by `&` waits for who it moves to set off, in frames.
 const SETTING_OFF: f32 = 30.0;
@@ -15,10 +16,14 @@ impl Director {
         if let Some(lines) = &mut self.author.lines {
             lines.push(number);
         }
+        let thread = self.schedule.tasks.playing;
+        match thread.and_then(|id| self.schedule.tasks.get_mut(id)) {
+            Some(task) => task.line = number,
+            None => self.schedule.main_line = number,
+        }
         if end == LineEnd::Again || self.author.spans.is_none() {
             return;
         }
-        let thread = self.film_lines.playing;
         self.lines_end(|open| open.thread == thread && open.end == LineEnd::Next);
         let left = match &end {
             LineEnd::Frames(frames) => frames.0,
@@ -28,8 +33,8 @@ impl Director {
         self.line_marked(number, thread, true);
     }
 
-    fn line_marked(&mut self, line: i32, thread: Option<u32>, starts: bool) {
-        let thread = thread.and_then(|thread| self.film_lines.names.get(thread as usize).cloned());
+    fn line_marked(&mut self, line: i32, thread: Runner, starts: bool) {
+        let thread = thread.and_then(|thread| self.film_lines.names.get(&thread).cloned());
         if let Some(spans) = &mut self.author.spans {
             spans.push(LineMark { line, thread, starts });
         }
@@ -71,19 +76,13 @@ impl Director {
         self.lines_end(|open| open.done);
     }
 
-    /// A passage meanwhile started from that label: its number.
-    pub(super) fn thread_named(&mut self, label: &str) -> u32 {
-        self.film_lines.names.push(label.to_string());
-        (self.film_lines.names.len() - 1) as u32
+    /// A task started from that label: its lines are told by it.
+    pub(super) fn thread_named(&mut self, id: crate::script::TaskId, label: &str) {
+        self.film_lines.names.insert(id, label.to_string());
     }
 
-    /// A passage meanwhile plays (none: the scene's course).
-    pub(super) fn plays_on(&mut self, thread: Option<u32>) {
-        self.film_lines.playing = thread;
-    }
-
-    /// A passage meanwhile is over: the lines it waited for end.
-    pub(super) fn thread_ends(&mut self, thread: u32) {
+    /// A task is over: the lines it waited for end.
+    pub(super) fn thread_ends(&mut self, thread: crate::script::TaskId) {
         self.lines_end(|open| open.thread == Some(thread) && open.end == LineEnd::Next);
     }
 }

@@ -174,7 +174,7 @@ fn braced(line: &[String]) -> Vec<&String> {
     let words = match line.first().map(String::as_str) {
         Some(
             "say" | "ask" | "answer" | "end" | "event" | "scene" | "actor" | "label" | "goto" | "return" | "if" | "elif" | "else" | "endif" | "while"
-            | "endwhile" | "waituntil" | "break" | "continue" | "parallel" | "gotoscene",
+            | "endwhile" | "waituntil" | "break" | "continue" | "task" | "cancel" | "onstop" | "gotoscene",
         )
         | None => return Vec::new(),
         Some("bubble" | "think" | "shout" | "popup") => Some(3),

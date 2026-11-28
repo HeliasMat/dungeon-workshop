@@ -178,7 +178,7 @@ fn a_fisher_and_what_he_pulls_out() {
         &[&["popup", "pikachu_pecheur", "white", "It's stuck..."], &["fishline", "pikachu_pecheur", "d1", "hold"]],
     );
     // (A good spot glinting; a bird making off with the catch; a photo.)
-    has(&fisher(&["fishing_spot 300 100 2s"]), "parallel");
+    has(&fisher(&["fishing_spot 300 100 2s"]), "task");
     let snatched = fisher(&[
         "pikachu_pecheur throw line to 300 100",
         "haul pikachu_pecheur krabby 330 180",
@@ -219,7 +219,7 @@ fn a_fisher_and_what_he_pulls_out() {
     wrote(&sea(&["dismount pikachu_pecheur 200 200"]), &[&["ride", "pikachu_pecheur", "off"], &["hop", "pikachu_pecheur", "200", "200", "28", "30"]]);
     told(&fisher(&["dismount pikachu_pecheur 200 200"]), "on nobody's back");
     wrote(&sea(&["sing lapras pikachu_pecheur"]), &[&["note", "c"]]);
-    has(&sea(&["sing lapras pikachu_pecheur"]), "parallel");
+    has(&sea(&["sing lapras pikachu_pecheur"]), "task");
     wrote(&fisher(&["surge pikachu_pecheur piplup"]), &[&["quake", "2", "40"], &["jump", "piplup", "10", "26"]]);
     wrote(&fisher(&["lapras swim from 820 120 to 400 130", "lapras plunge"]), &[&["put", "lapras", "820", "120", "down"], &["flies", "lapras"]]);
     // (`monte a 20 30` is the engine's rise, not ours.)

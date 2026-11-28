@@ -194,7 +194,7 @@ fn a_line_said_with_and_is_said_beside_the_film() {
     // scene's end.)
     let lines = clean(&scene(&["krabby: I talk for a long time. &", "piplup jump", "wait all", "piplup: Ah."]));
     assert_eq!(passage(&lines, "thread1").last(), Some(&line(&["set", "thread1_done", "1"])));
-    assert!(at_of(&lines, &["parallel", "thread1"]) < at_of(&lines, &["jump", "piplup", "16", "16"]));
+    assert!(at_of(&lines, &["task", "thread1"]) < at_of(&lines, &["jump", "piplup", "16", "16"]));
     assert!(at_of(&lines, &["waituntil", "thread1_done", "==", "1"]) < at_of(&lines, &["say", "piplup"]));
 }
 
@@ -205,7 +205,7 @@ fn a_line_is_anchored_to_an_arrival_or_a_mark() {
     let thread = passage(&lines, "thread1");
     assert_eq!(thread.first(), Some(&line(&["waitfor", "krabby"])));
     assert!(thread.iter().any(|fields| starts(fields, &["jump", "piplup"])));
-    assert!(at_of(&lines, &["parallel", "thread1"]) < at_of(&lines, &["say", "piplup"]), "the film does not wait");
+    assert!(at_of(&lines, &["task", "thread1"]) < at_of(&lines, &["say", "piplup"]), "the film does not wait");
     // (As a block too.)
     let lines = clean(&scene(&["krabby walk to right &", "when krabby arrives", "piplup jump", "krabby emote joy", "end"]));
     assert!(passage(&lines, "thread1").iter().any(|fields| starts(fields, &["emote", "krabby"])));

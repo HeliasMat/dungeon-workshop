@@ -88,9 +88,16 @@ pub fn back() -> Beat {
     Beat::Flow(FlowBeat::Return)
 }
 
-/// The passage after that label played meanwhile, along with the rest.
-pub fn parallel(name: impl Into<String>) -> Beat {
-    Beat::Flow(FlowBeat::Parallel(Some(name.into())))
+/// The passage after that label played meanwhile, along with the rest: a
+/// task of the one playing (`name`: the film's, `& as name`; `endless`: it
+/// never ends by itself, not waited for).
+pub fn task(label: impl Into<String>, name: Option<String>, endless: bool) -> Beat {
+    Beat::Flow(FlowBeat::Task { label: label.into(), name, endless })
+}
+
+/// The tasks of that label or name stopped, with all they started.
+pub fn cancel(which: impl Into<String>) -> Beat {
+    Beat::Flow(FlowBeat::Cancel(which.into()))
 }
 
 /// What follows plays only if none of the tests before held.

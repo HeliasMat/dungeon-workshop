@@ -47,7 +47,7 @@ impl Director {
             }
         };
         self.schedule.returns.iter_mut().for_each(on);
-        self.schedule.parallels.iter_mut().for_each(|parallel| on(&mut parallel.at));
+        self.schedule.tasks.moved_on(from);
     }
 
     /// Whether an event played now is not over yet (see `interlude`).

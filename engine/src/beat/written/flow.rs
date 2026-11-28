@@ -22,9 +22,16 @@ impl FlowBeat {
             FlowBeat::If(test) => asked("if", test)?,
             FlowBeat::ElseIf(test) => asked("elif", test)?,
             FlowBeat::While(test) => asked("while", test)?,
-            // (A label called `off` would be read as none.)
-            FlowBeat::Parallel(Some(label)) if label != "off" => named("parallel", label),
-            FlowBeat::Parallel(None) => named("parallel", "off"),
+            FlowBeat::Task { label, name, endless } => {
+                let mut line = named("task", label);
+                if let Some(name) = name {
+                    line.extend(["as".to_string(), name.clone()]);
+                }
+                if *endless {
+                    line.push("endless".to_string());
+                }
+                line
+            }
             FlowBeat::After { frames, more, beat } => later("after", frames.0, more.0, beat, words)?,
             // (Every is read at least a frame apart.)
             FlowBeat::Every { frames, more, beat } if *frames >= Frames(1.0) => later("every", frames.0, more.0, beat, words)?,
@@ -150,8 +157,10 @@ mod tests {
             FlowBeat::Line { number: 3, end: crate::beat::LineEnd::Who(Who::Monster(25)) },
             FlowBeat::Line { number: 3, end: crate::beat::LineEnd::Frames(Frames(90.0)) },
             FlowBeat::Line { number: 3, end: crate::beat::LineEnd::Track(crate::beat::NodeRef::Named("moon".to_string())) },
-            FlowBeat::Parallel(Some("start".into())),
-            FlowBeat::Parallel(None),
+            FlowBeat::Task { label: "start".into(), name: None, endless: false },
+            FlowBeat::Task { label: "start".into(), name: Some("chase".into()), endless: true },
+            FlowBeat::Cancel("start".into()),
+            FlowBeat::OnStop("tidy".into()),
             FlowBeat::After { frames: Frames(30.0), more: Frames(0.0), beat: sound.clone() },
             FlowBeat::After { frames: Frames(30.0), more: Frames(60.0), beat: sound.clone() },
             FlowBeat::Every { frames: Frames(10.0), more: Frames(5.0), beat: sound },

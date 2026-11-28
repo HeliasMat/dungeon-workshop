@@ -84,10 +84,16 @@ impl Director {
         self.opened = true;
         self.lines_end(|_| true);
         let cleared = std::mem::take(&mut self.wipe) || at.scene == 0;
+        // (Nothing of the scene before plays on in this one.)
+        if !cleared {
+            self.scene_changes(stage, calls);
+        }
+        self.schedule.tasks.seed = self.seed ^ ((at.event as u32) << 16) ^ at.scene as u32;
         if cleared {
             *stage = Stage::dark();
             (self.pause, self.reading, self.timed) = (0.0, false, None);
-            (self.schedule.later, self.schedule.returns, self.schedule.every, self.schedule.parallels) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+            self.schedule.returns = Vec::new();
+            self.schedule.tasks.clear();
             (self.manner.last_speaker, self.kept.hud, self.kept.gauges) = (None, Default::default(), Default::default());
             self.clocks.timers = Vec::new();
         }
@@ -111,22 +117,9 @@ impl Director {
 
     /// What was to happen by now does.
     fn play_scheduled(&mut self, at: Mark, stage: &mut Stage, frames: f32, focus: Vec2, calls: &mut Vec<Call>) {
-        // What was to happen later, when its time comes (whatever the scene
-        // waits for meanwhile).
+        // What plays beside the scene's course, whatever it waits for
+        // meanwhile: the tasks, what was to happen later, again and again.
         self.clocks.clock += frames;
-        if !self.schedule.later.is_empty() {
-            let mut due = Vec::new();
-            self.schedule.later.retain_mut(|later| {
-                later.left -= frames;
-                if later.left <= 0.0 {
-                    due.push(later.beat.clone());
-                }
-                later.left > 0.0
-            });
-            for beat in due {
-                self.happen(beat, stage, focus, calls);
-            }
-        }
         // (What was waiting for a blow on someone.)
         let (heard, waiting) =
             std::mem::take(&mut self.schedule.on_hit).into_iter().partition(|(who, hits, _)| stage.cast.get(who).is_some_and(|actor| actor.hits > *hits));
@@ -135,39 +128,10 @@ impl Director {
         for (_, _, beat) in heard {
             self.happen(beat, stage, focus, calls);
         }
-        let mut due = Vec::new();
-        for (at, again) in self.schedule.every.iter_mut().enumerate() {
-            again.left -= frames;
-            if again.left <= 0.0 {
-                due.push(at);
-            }
-        }
-        // (Again after its while, and as much again drawn by chance.)
-        for &at in &due {
-            let more = self.chance(self.schedule.every[at].more as u32 + 1) as f32;
-            let again = &mut self.schedule.every[at];
-            again.left += again.between + more;
-        }
-        let due: Vec<Beat> = due.into_iter().map(|at| self.schedule.every[at].beat.clone()).collect();
-        for beat in due {
-            self.happen(beat, stage, focus, calls);
-        }
-        // (The passages played meanwhile, of the scene at hand only, even
-        // while a line is read or a question asked.)
-        if !self.schedule.parallels.is_empty() {
-            let mut parallels = std::mem::take(&mut self.schedule.parallels);
-            parallels.retain_mut(|parallel| {
-                self.plays_on(Some(parallel.thread));
-                let goes = (parallel.at.event, parallel.at.scene) == (at.event, at.scene) && self.play_parallel(parallel, stage, frames, focus, calls);
-                self.plays_on(None);
-                if !goes {
-                    self.thread_ends(parallel.thread);
-                }
-                goes
-            });
-            // (Those started meanwhile after them.)
-            parallels.append(&mut self.schedule.parallels);
-            self.schedule.parallels = parallels;
+        // (The tasks, of the scene at hand only, even while a line is read
+        // or a question asked.)
+        if !self.schedule.tasks.is_empty() {
+            self.run_tasks(at, stage, frames, focus, calls);
         }
     }
 

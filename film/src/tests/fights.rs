@@ -82,7 +82,7 @@ fn a_fight_goes_on_the_films_own_course() {
         clean("scene: town piplup krabby\npiplup put left\nkrabby put right\nwait 2s\nkrabby bubble Come on! &\nwait 3s\nfight piplup vs krabby duel\n");
     let at = at_of(&written, &["fight", "alone"]);
     assert_eq!(written[at - 1], line(&["t", "180"]));
-    assert!(!written.iter().any(|fields| fields[0] == "parallel"));
+    assert!(!written.iter().any(|fields| fields[0] == "task"));
     told("scene: town piplup krabby\npiplup put left\nkrabby put right\nat 3s: fight piplup vs krabby duel\n", "beside the film");
 }
 

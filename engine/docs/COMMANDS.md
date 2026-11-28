@@ -419,7 +419,9 @@ Numbers by name, kept in the story's save (a choice in chapter 2 counts in chapt
 | `while <condition>` … `endwhile` | played again as long as it is true; `break` leaves it, `continue` goes back to the start |
 | `waituntil <condition>` | the scene waits until it is true |
 | `label <label>` / `goto <label>` | a label / going there |
-| `parallel <label>` / `parallel off` | plays this passage (up to its `return`) **at the same time** as the scene / stops them all. Its lines (`line`) go away on their own after a moment, and let the player move: comments during a trial |
+| `task <label> [as <name>] [endless]` | plays this passage (up to its `return`) **at the same time** as the one playing, as its task: it never outlives it (a passage at its end waits for its tasks and stops the endless ones; a new scene stops them all). `{label}_done` is 1 once it is over; `as name`: `_task_<name>_running`, `_done` (ended by itself), `_stopped`, `_elapsed` (frames); `endless`: never waited for. Its lines (`line`) go away on their own after a moment, and let the player move: comments during a trial |
+| `cancel <which>` | stops the tasks started from this label (`task`), or of this name (`task <label> as <name>`), with all they started, the most recent first: a walk stops where it is, a line closes, a jump or a fade finishes, then each one's `onstop` passage plays; `all`: every task; `endless`: those that never end by themselves |
+| `onstop <label>` | the passage after this label (up to `return`) is played at once when the task playing is stopped: what it tidies up (a film's `on stop`) |
 | `filmline <n>` / `filmline <n> until <who>` / `filmline <n> for <time>` / `filmline <n> track <node>` / `filmline <n> again` | line n of the film starts here, on the course where it plays; it ends when the next one of its course starts (or its course ends), when who has arrived, after so much time, when the node's tracks have ended; `again`: the current line goes on (its number said again, `_line`). Written by films, for `timing` and the Workshop: you do not write it by hand |
 | `after <time> <command>` | the command later, without blocking: `after 30 emote eevee !`; `after 1s~3s …`: after a time drawn at random (murmurs in a crowd) |
 | `timer <time>` / `timer off` | a countdown: `timer` gives the seconds left, 0 at the end (`hud {timer} s`, `waituntil timer == 0`); as many as you like, named: `timer bomb 30s` gives `timer_bomb` (`timer(bomb)` in a film), `timer bomb off` |
@@ -428,7 +430,7 @@ Numbers by name, kept in the story's save (a choice in chapter 2 counts in chapt
 
 **Conditions**: `<name> == != < <= > >= <value>`, or `<name>` alone (other than 0), joined by `and` (all) and `or` (one or the other; `and` goes first). With tabs or spaces. Someone is compared by their name: `if target == eevee`. A number must not be called `and` or `or` (the checker reports it). Words kept (`settext`) are compared to a word (even a character's name: `if answer == raichu` compares the word), ignoring capitals, accents and the spaces around: `if answer == pikachu` (`_` for a space: `== treasure_town`).
 
-**Parallel passages** have their own waits, `if`, `while` and `goto` (a merchant pacing up and down while two characters talk); they can make bubbles, but not lines or choices (they stop there).
+**Tasks** have their own waits, `if`, `while` and `goto` (a merchant pacing up and down while two characters talk); they can make bubbles, but not lines or choices (they stop there). They play each frame before the scene's course, in the order they were started; each draws its own chance (one more task changes nothing of what the others draw). A task at its end waits for the tasks it started and stops the endless ones; a new scene stops them all (what an `after` was to do still happens). An actor has four channels, movement, gaze, body and speech: an order on one overtakes the one before on that channel only (a `waitfor` of the course overtaken ends); two courses giving one channel of one actor in the same frame is remarked by `check` (`R-OVERTAKEN`). `after` and `every` are tasks too.
 
 **An event's numbers**: a number whose name starts with `_` (`_i`, `_tries`) belongs only to its event: it disappears when the story moves on to the next one and is never saved. For counters, loops, anything another scene does not need to read; the other numbers are kept by the whole story.
 
@@ -598,6 +600,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `bubble` | `bubble who:code frames:word text...` |
 | `calc` | `calc name:word a:word op:word b:number` |
 | `camera` | `camera who:code` · `camera @ x:coordinate y:coordinate` |
+| `cancel` | `cancel which:word` |
 | `caption` | `caption frames:duration text...` |
 | `carry` | `carry item:word who:code` · `carry item:word off` |
 | `chase` | `chase who:code other:code` |
@@ -705,11 +708,11 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `note` | `note note:word [2] [sound]` |
 | `onhit` | `onhit who:code sound:word rest...` |
 | `onmenu` | `onmenu label:word` |
+| `onstop` | `onstop label:word` |
 | `ontalk` | `ontalk who:code label:word` |
 | `opacity` | `opacity who:code v:word to rest...` |
 | `orbit` | `orbit who:code other:code [laps:number] [frames:duration]` · `orbit who:code x:coordinate y:coordinate [laps:number] [frames:duration]` |
 | `pan` | `pan who:code frames:duration` · `pan @ x:coordinate y:coordinate frames:duration` · `pan who:code frames:duration fixed` · `pan @ x:coordinate y:coordinate frames:duration fixed` |
-| `parallel` | `parallel label:word` · `parallel off` |
 | `particles` | `particles kind:word who:code [number:word] [colour:word]` · `particles kind:word @ x:coordinate y:coordinate [number:word] [colour:word]` |
 | `path` | `path who:code x1:coordinate y1:coordinate x2:coordinate y2:coordinate rest...` |
 | `playsound` | `playsound sound:word [volume v:number] [pan p:number] [from who:code [near]] [pitch n:number] [loop] [as name:word] [rise time:duration]` |
@@ -770,6 +773,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `swims` | `swims pixels:number who:code` |
 | `t` | `t duration:duration` · `t frames:duration` |
 | `takeable` | `takeable item:word [off]` |
+| `task` | `task label:word [as name:word] [endless]` |
 | `tempo` | `tempo speed:number` |
 | `textspeed` | `textspeed times:number` · `textspeed normal` |
 | `thing` | `thing item:word rest...` |

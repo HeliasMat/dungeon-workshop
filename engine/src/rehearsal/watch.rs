@@ -104,8 +104,9 @@ pub struct Watch {
     pub(super) kinds: HashMap<(SeenKind, usize), usize>,
     pub(super) scene: usize,
     pub(super) frame: u32,
-    /// The sounds of unknown length told so far.
+    /// The sounds of unknown length told so far; the channels overtaken.
     sounds_told: usize,
+    overtaken_told: usize,
 }
 
 impl Watch {
@@ -135,6 +136,7 @@ impl Watch {
         }
         self.notes_of(stage);
         self.sounds_unknown(director, line);
+        self.overtaken(director);
         self.line_shown(director, stage, centre, page, line);
         self.unpainted(director, stage, line);
         self.cut_by_the_edge(stage, centre, line);
@@ -157,6 +159,19 @@ impl Watch {
             self.tell(line, SeenKind::Sound, format!("sound {id}"), text);
         }
         self.sounds_told = unknown.len();
+    }
+
+    /// Two courses ordering one channel of one actor in one frame.
+    fn overtaken(&mut self, director: &Director) {
+        let seen = director.overtaken();
+        for (who, channel, first, then) in seen.iter().skip(self.overtaken_told) {
+            let rest = format!(
+                "is ordered by two tasks in the same frame (lines {first} and {then}): line {first} is overtaken at once → one of them later, or both on one task"
+            );
+            let text = told!("{}'s {} {}", *who, *channel, rest);
+            self.tell(*then, SeenKind::Overtaken, format!("overtaken {first} {then}"), text);
+        }
+        self.overtaken_told = seen.len();
     }
 
     /// What the stage noted as places were found.
