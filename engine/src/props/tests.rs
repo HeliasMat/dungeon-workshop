@@ -211,7 +211,8 @@ fn every_owner_reads_something_each_name_once_its_aliases_known() {
     assert!(readable(Owner::Crowd, "count").is_some());
     assert_eq!(nearest_readable(Owner::Pokemon, "hed"), Some("head"));
     assert_eq!(readable(Owner::Pokemon, "front").map(Readable::written), Some("front(d)".to_string()));
-    assert_eq!(readable(Owner::Task, "done").map(|prop| prop.ready.step()), Some(Some(3)));
+    assert_eq!(readable(Owner::Task, "done").map(|prop| prop.ready), Some(Ready::Played));
+    assert_eq!(readable(Owner::Task, "left").map(|prop| prop.ready.step()), Some(Some(3)));
 }
 
 #[test]

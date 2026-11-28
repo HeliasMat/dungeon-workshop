@@ -1,10 +1,12 @@
 //! What the language's v3 adds, as far as it plays today: `do` … `end`
-//! (`end &` beside the film), `track who`, `stop` of an `every`, `wait until
-//! test`, the values read on someone, the camera, the place (the
-//! registry's, `engine::props::READABLE`), a path or a calculation with no
-//! braces in a line. What needs the task machine, the events or the live
-//! values of the steps after is read and checked, then told not played yet
-//! (`E-NOT-YET`), never left to do nothing.
+//! (`end &` beside the film), `track who`, `race`, `stop name` of any task
+//! named, `line until event`, `line within 3s`, `on stop`, a task's
+//! `.done`, `.stopped`, `.running`, `.elapsed`, `wait until test` (the
+//! task machine, `engine::script`); the values read on someone, the
+//! camera, the place (the registry's, `engine::props::READABLE`), a path or
+//! a calculation with no braces in a line. What needs the events or the
+//! live values of the steps after is read and checked, then told not
+//! played yet (`E-NOT-YET`), never left to do nothing.
 
 use engine::props::{Owner, Ready, readable};
 use language::ast::{Happening, Name};
@@ -55,7 +57,8 @@ impl Lower<'_> {
             // (A branch: its lines, as one; `end &`, beside the film.)
             Opening::Do => match &stmt.beside {
                 Some(beside) => {
-                    let opening = beside.named.as_ref().map_or("beside".to_string(), |name| format!("beside {}", name.text));
+                    let named = beside.named.as_ref().or(block.named.as_ref());
+                    let opening = named.map_or("beside".to_string(), |name| format!("beside {}", name.text));
                     self.wrapped(opening, block, number, end, true);
                 }
                 None => {
@@ -70,8 +73,28 @@ impl Lower<'_> {
                 self.wrapped("beside".to_string(), block, number, end, true);
                 self.track = kept;
             }
-            Opening::Race => self.not_played(block.opening_span, "“race”", 3),
-            Opening::OnStop => self.not_played(block.opening_span, "“on stop”", 3),
+            Opening::Race => {
+                let branches: Vec<Branch> = block.body.iter().filter(|stmt| !matches!(stmt.kind, Kind::Blank | Kind::Comment(_))).map(Branch::Line).collect();
+                if branches.is_empty() {
+                    self.error(block.opening_span, "a “race” holds its lines, one a branch");
+                    return;
+                }
+                if !branches.iter().all(|branch| self.ready(branch)) {
+                    return;
+                }
+                // (`end &`: the whole race beside the film.)
+                match &stmt.beside {
+                    Some(beside) => {
+                        let name = beside.named.as_ref().map_or("beside".to_string(), |name| format!("beside {}", name.text));
+                        self.open(number, name);
+                        self.race(branches, number);
+                        self.close();
+                    }
+                    None => self.race(branches, number),
+                }
+            }
+            // (Played at once if the task it is in is stopped.)
+            Opening::OnStop => self.wrapped("_onstop".to_string(), block, number, end, true),
             Opening::Whenever(_) => self.not_played(block.opening_span, "“whenever”", 5),
             Opening::When(event) => self.not_played(event_span(event), "“when” on an event", 5),
             _ => {}
@@ -81,20 +104,99 @@ impl Lower<'_> {
     /// `stop name`, `line until event`, `line within 3s`.
     pub(super) fn v3_stmt(&mut self, stmt: &Stmt, number: usize) {
         match &stmt.kind {
-            // (An `every … as name`: as `cease name` stops it.)
-            Kind::Stop(name) if self.everies.contains(&name.text) => self.flow(number, crate::emit::set(format!("_active_{}", name.text), Value::Number(0.0))),
-            Kind::Stop(name) => self.not_played(stmt.span, &format!("“stop {}”", name.text), 3),
+            // (Any task named by `as name`: a block, a line beside, an `every`, a branch.)
+            Kind::Stop(name) => self.flow(number, crate::emit::cancel(crate::words::plain(&name.text))),
             // (`wait until test`: until it holds.)
             Kind::Until { line, event: Event::Becomes(test) } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) => {
                 self.wait_until(test, number);
             }
-            Kind::Until { event, .. } => {
-                let step = if matches!(event, Event::Becomes(_)) { 3 } else { 5 };
-                self.not_played(stmt.span, "a line “until” an event", step);
+            // (A race of the line and what waits for the event.)
+            Kind::Until { line, event } => {
+                let branches = vec![Branch::Line(line), Branch::Until(event)];
+                if branches.iter().all(|branch| self.ready(branch)) {
+                    self.race(branches, number);
+                }
             }
-            Kind::Within { .. } => self.not_played(stmt.span, "a line “within” a time", 3),
+            // (A race of the line and so long.)
+            Kind::Within { line, limit } => {
+                let Some(frames) = self.frames(limit, number) else { return };
+                let branches = vec![Branch::Line(line), Branch::Wait(frames)];
+                if branches.iter().all(|branch| self.ready(branch)) {
+                    self.race(branches, number);
+                }
+            }
             _ => {}
         }
+    }
+
+    /// Branches played at once, each a task named (its own `as name`, else
+    /// one made), the first over wins and the others are stopped (`_race`).
+    fn race(&mut self, branches: Vec<Branch>, number: usize) {
+        let mut names = Vec::new();
+        for branch in branches {
+            let (given, stmt) = match &branch {
+                Branch::Line(stmt) => branch_named(stmt),
+                _ => (None, None),
+            };
+            let name = given.unwrap_or_else(|| format!("race{}", self.temp()));
+            self.open(number, format!("beside {name}"));
+            match (branch, stmt) {
+                (_, Some(stmt)) => self.stmt(&stmt),
+                (Branch::Line(stmt), None) => self.stmt(stmt),
+                (Branch::Wait(frames), None) => self.wait_of(number, &frames),
+                (Branch::Until(event), None) => self.until(event, number),
+            }
+            self.close();
+            names.push(name);
+        }
+        self.word(number, "_race", names);
+    }
+
+    /// What waits for an event, as far as one is played today: a test, an
+    /// arrival, a setting off, so long (`after 2s`), one of two.
+    fn until(&mut self, event: &Event, number: usize) {
+        match event {
+            Event::Becomes(test) => self.wait_until(test, number),
+            Event::Arrives(who) => {
+                let who = self.put.get(&who.text).cloned().unwrap_or_else(|| who.text.clone());
+                self.line_word(number, format!("wait {who}"));
+            }
+            Event::Leaves(who) => {
+                let who = self.put.get(&who.text).cloned().unwrap_or_else(|| who.text.clone());
+                self.engine(number, format!("waitmoves {who}"));
+            }
+            Event::Happens(Happening { verb, measure: Some(measure), .. }) if verb.text == "after" => {
+                if let Some(frames) = self.frames(measure, number) {
+                    self.wait_of(number, &frames);
+                }
+            }
+            Event::Either(first, second) => self.race(vec![Branch::Until(first), Branch::Until(second)], number),
+            _ => {}
+        }
+    }
+
+    /// Whether a branch plays today: an event of step 5 is told not yet.
+    fn ready(&mut self, branch: &Branch) -> bool {
+        let Branch::Until(event) = branch else { return true };
+        match event {
+            Event::Becomes(_) | Event::Arrives(_) | Event::Leaves(_) => true,
+            Event::Happens(Happening { verb, measure: Some(_), .. }) if verb.text == "after" => true,
+            Event::Either(first, second) => self.ready(&Branch::Until(first)) && self.ready(&Branch::Until(second)),
+            other => {
+                self.not_played(event_span(other), "a line “until” this event", 5);
+                false
+            }
+        }
+    }
+
+    /// A task's number the film reads (`chase.done`): the engine's own.
+    pub(super) fn task_read(&mut self, value: &Expr) -> Option<Vec<String>> {
+        let (name, _, fields) = path_parts(value)?;
+        let [field] = fields.as_slice() else { return None };
+        if !self.tasks.contains(name) || readable(Owner::Task, &field.text).is_none_or(|prop| prop.ready != Ready::Played) {
+            return None;
+        }
+        Some(vec![engine::task_var(&crate::words::plain(name), &field.text)])
     }
 
     /// Waits until a test holds: the engine's own, or one made each frame.
@@ -132,6 +234,9 @@ impl Lower<'_> {
     /// its number (one of a point's: `a.head.x`); a point's two
     /// (`want_point`): `a.head` in a line's place.
     pub(super) fn read_path(&mut self, value: &Expr, number: usize, want_point: bool) -> Option<Vec<String>> {
+        if let Some(read) = self.task_read(value) {
+            return Some(read);
+        }
         let Some((name, _, fields)) = path_parts(value) else {
             self.error(value.span, "a value is read on a name: “a.head.x”, “camera.zoom”");
             return None;
@@ -229,5 +334,49 @@ fn event_span(event: &Event) -> Span {
         Event::Arrives(Name { span, .. }) | Event::Leaves(Name { span, .. }) | Event::Knocked(Name { span, .. }) => *span,
         Event::Becomes(test) => test.span,
         Event::Either(first, second) => event_span(first).to(event_span(second)),
+    }
+}
+
+/// A branch of a race: a line, so long, what waits for an event.
+pub(super) enum Branch<'s> {
+    Line(&'s Stmt),
+    Wait(String),
+    Until(&'s Event),
+}
+
+/// A branch's own name (`agent run to exit as escape`, `do as escape`), and
+/// the line without it.
+fn branch_named(stmt: &Stmt) -> (Option<String>, Option<Stmt>) {
+    match &stmt.kind {
+        Kind::Block(block) if matches!(block.opening, Opening::Do) => (block.named.as_ref().map(|name| name.text.clone()), None),
+        Kind::Call(call) if call.args.len() >= 2 && call.args[call.args.len() - 2].text == "as" => {
+            let mut call = call.clone();
+            let name = call.args.pop().map(|arg| arg.text);
+            call.args.pop();
+            (name, Some(Stmt { kind: Kind::Call(call), ..stmt.clone() }))
+        }
+        _ => (None, None),
+    }
+}
+
+/// The names `as name` gives tasks in these lines: a line beside, a
+/// block, a branch of a race (a task's `.done` reads them).
+pub(crate) fn task_names(stmts: &[Stmt], into: &mut std::collections::HashSet<String>) {
+    for stmt in stmts {
+        if let Some(name) = stmt.beside.as_ref().and_then(|beside| beside.named.as_ref()) {
+            into.insert(name.text.clone());
+        }
+        match &stmt.kind {
+            Kind::Block(block) => {
+                into.extend(block.named.iter().map(|name| name.text.clone()));
+                if matches!(block.opening, Opening::Race) {
+                    into.extend(block.body.iter().filter_map(|stmt| branch_named(stmt).0));
+                }
+                task_names(&block.body, into);
+                block.parts.iter().for_each(|part| task_names(&part.body, into));
+            }
+            Kind::Until { line, .. } | Kind::Within { line, .. } => task_names(std::slice::from_ref(&**line), into),
+            _ => {}
+        }
     }
 }

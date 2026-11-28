@@ -212,6 +212,7 @@ pub fn internal(lexicon: &'static Lexicon, text: &str, base: usize, language: &s
         story: crate::plot::names_of(&parsed.file),
         track: None,
         everies: Default::default(),
+        tasks: gathered_tasks(&parsed.file),
     };
     for diagnostic in parsed.diagnostics {
         let number = lower.number(diagnostic.bytes());
@@ -226,6 +227,14 @@ pub fn internal(lexicon: &'static Lexicon, text: &str, base: usize, language: &s
     let mut seen = std::collections::HashSet::new();
     lower.wrong.retain(|(_, told)| seen.insert((told.bytes(), told.code, told.message.clone())));
     Internal { lines: tree(lower.out, None), diagnostics: lower.wrong }
+}
+
+/// The tasks a file names, anywhere in it.
+pub(crate) fn gathered_tasks(file: &File) -> std::collections::HashSet<String> {
+    let mut names = std::collections::HashSet::new();
+    v3::task_names(&file.head, &mut names);
+    file.scenes.iter().for_each(|scene| v3::task_names(&scene.body, &mut names));
+    names
 }
 
 /// A recipe written for one call (`define` … `end`, as the language
@@ -271,7 +280,9 @@ pub fn called(lexicon: &'static Lexicon, recipe: &RecipeText, call: CallOf, lang
         story: Vec::new(),
         track: None,
         everies: Default::default(),
+        tasks: Default::default(),
     };
+    v3::task_names(&recipe.body, &mut lower.tasks);
     for (name, words) in found {
         lower.word(number, "find_place", std::iter::once(format!("_p{id}_{name}")).chain(words).collect());
     }
@@ -332,8 +343,10 @@ struct Lower<'a> {
     story: Vec<String>,
     /// Who the `track` at hand is of: its lines have him first.
     track: Option<String>,
-    /// The `every … as name` blocks so far, which `stop name` stops.
+    /// The `every … as name` blocks so far.
     everies: std::collections::HashSet<String>,
+    /// The tasks the text names (`as name`): their `.done` is read.
+    tasks: std::collections::HashSet<String>,
 }
 
 impl Lower<'_> {

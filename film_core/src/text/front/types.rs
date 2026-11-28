@@ -203,6 +203,10 @@ pub fn check(file: &File, lexicon: &'static Lexicon) -> Typed {
     gather(&file.head, &mut defined);
     file.scenes.iter().for_each(|scene| gather(&scene.body, &mut defined));
     checker.timings(&defined);
+    // (The tasks named by `as name`, wherever: their `.done` is read.)
+    for name in super::gathered_tasks(file) {
+        checker.bind(&name, Ty::Of(Owner::Task));
+    }
     for stmt in &file.head {
         checker.stmt(stmt);
     }

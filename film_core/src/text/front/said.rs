@@ -116,7 +116,7 @@ impl Lower<'_> {
                 let sound = call.args.first().is_some_and(|first| matches!(first.text.as_str(), "sound" | "ambient" | "anim"));
                 if call.word.text == "cease" && !sound {
                     match call.args.as_slice() {
-                        [name] => self.flow(number, crate::emit::set(format!("_active_{}", name.text), Value::Number(0.0))),
+                        [name] => self.flow(number, crate::emit::cancel(crate::words::plain(&name.text))),
                         _ => self.error(stmt.span, "“cease” takes the name of a block (“every … as name”)"),
                     }
                     return;

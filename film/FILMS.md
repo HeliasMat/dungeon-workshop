@@ -626,7 +626,7 @@ when clock > 600: narrator: Time goes by.
 
 ### Time, values and events (the language v3, read today)
 
-The language's v3 is read and checked now; what of it plays waits for the steps of its making (3: the task machine, 4: the live values, 5: the events, 6: the recipes run). A line that needs a step not made yet is told `E-NOT-YET`, with its step: it is never left to do nothing.
+The language's v3 is read and checked now, and its time plays (the task machine, step 3); what else of it plays waits for the steps of its making (4: the live values, 5: the events, 6: the recipes run). A line that needs a step not made yet is told `E-NOT-YET`, with its step: it is never left to do nothing.
 
 ```text
 do                                    # lines that count as one (plays today)
@@ -638,21 +638,25 @@ track azurill                         # beside the film, its lines azurill first
   (bubble, happy): Faster!
 end
 every 2s as noises : sound click
-stop noises                           # stop a name of “as name”: an every's plays today
-wait until meowth.x > 300             # plays today
+stop noises                           # stops what “as name” names: a block, a line, an every, a branch
+wait until meowth.x > 300
 pikachu walk to meowth.back           # a path with no braces: the value it reads
 rocket fly to (target.centre + way * 70)   # a calculation between parentheses (points: step 4)
-race                                  # the first over wins, the others stopped (step 3)
-  agent run to exit
+race                                  # the first over wins, the others stopped
+  agent run to exit as escape         # a branch named (no “&” in a race)
   wait guard
 end
-meowth chase pikachu within 3s        # step 3
+if escape.done                        # a task: .done (ended by itself), .stopped, .running, .elapsed
+  agent (happy): Nobody saw me.
+end
+meowth chase pikachu within 3s        # a race against 3s
+murkrow wander until clock > 600      # until a test, an arrival (a arrives), a setting off, after 2s, e1 or e2
 murkrow wander until murkrow sees agent    # step 5
 when guard sees agent : guard emote exclaim      # an event: step 5
 whenever rocket hits meowth           # each time: step 5
   meowth hurt back 10
 end
-on stop                               # played when its block is stopped, at once (step 3)
+on stop                               # played at once when the task it is in is stopped
   gone crosshair
 end
 let plan = [target: meowth, shots: 3]        # a record (step 4)
@@ -660,6 +664,7 @@ let near = villagers where it.x < 300 sorted by distance(it, boom)   # step 4
 let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 ```
 
+- **Tasks** (the task machine, `engine/src/script/`): every line beside the film is a task held by the one that started it, never outliving it: a block beside at its end waits for its own and stops those that never end (`every`); a new scene stops them all. Stopped, a task stops its own first, the most recent first; a walk stops where it is, a line said closes, what is short (a jump in the air, a fade, an exit) finishes, then its `on stop` plays. An actor has four channels, movement, gaze, body and speech: an order overtakes the one before on its channel only, and a line waiting for a move overtaken goes on; two tasks giving one channel of one actor in the same frame are remarked (`R-OVERTAKEN`). Each task draws its own chance, from the scene's and its name: one more task changes nothing of what the others draw.
 - **Values read on a name** (`a.head`, `a.head.x`, `a.velocity.y`, `meowth.weight`, `camera.zoom`, `place.width`): the registry below, each with where its value comes from and whether a line reads it yet. `a.head_x` is `a.head.x`, kept. A number read in a line plays today; a point is read by its `.x` and `.y` (or as a line's place: `walk to meowth.back`); a point, a list, a record kept as a value wait for step 4.
 - **Typing**, before anything plays (and in the editors): a property no value of its type has (`E-PROP-UNKNOWN`, the nearest put in), a value of another type than the one wanted (`E-TYPE`: `walk to 3s`, “did you mean `in 3s`”, a point added to a point, a test that is a point), a recipe that lasts called inside a calculation (`E-TIME-IN-EXPR`: alone, `let n = volley(a)`, it is waited for), a line that lasts in `on stop` (`E-STOP-TIME`), an event not known (`E-EVENT`), `it` outside `where`, `sorted by`, `nearest` (`E-IT`); in a recipe, a bare number where a distance is wanted is taken as pixels (`R-UNIT`, its `px` put in).
 - **Events** a line can wait for, test or react to: `a arrives`, `a leaves`, `a near b 40px`, `a touches b`, `a hits b`, `a sees b [within 120px]`, `a could_see b`, `a strikes`, `a goes_off`, `a lands`, `a says`, `a said`, `music reaches 12s`, `after 2s`, `e1 or e2`, `any grenade goes_off`, a test.
@@ -866,10 +871,10 @@ let far = 5 tiles + 40px              # distances (a tile is 8 px), angles 45deg
 
 | Property | Type | Source | Live | In a line | What it is |
 |---|---|---|---|---|---|
-| `running` | bool | scene: the task machine | yes | not yet (step 3) | whether it goes on |
-| `done` | bool | scene: the task machine | yes | not yet (step 3) | whether it ended of itself |
-| `stopped` | bool | scene: the task machine | yes | not yet (step 3) | whether it was stopped |
-| `elapsed` | duration | scene: the task machine | yes | not yet (step 3) | how long it has gone on |
+| `running` | bool | scene: the task machine | yes | yes | whether it goes on |
+| `done` | bool | scene: the task machine | yes | yes | whether it ended of itself |
+| `stopped` | bool | scene: the task machine | yes | yes | whether it was stopped |
+| `elapsed` | duration | scene: the task machine | yes | yes | how long it has gone on |
 | `left` | duration? | derived: its lines' known times | yes | not yet (step 3) | how long it still lasts, when known |
 | `result` | any | scene: what its recipe returned | yes | not yet (step 6) | what it gave back |
 | `ends` | event | scene: the task machine | yes | not yet (step 3) | the event of its end |
@@ -1227,11 +1232,11 @@ Tests (`film/src/tests/docs.rs`) check that this table is the code's, that each 
 | `emote` | `who:pokemon emote kind:word`; `who:word emote kind:word d:duration` | `said` | by the line | emote, sound |
 | `chatter` | `chatter *who [n:number]` | `said` | by the line | short bubbles here and there among them, by chance (!, ..., a word): 6 if not told, one every few frames |
 | `at` | `at text...` | `timing` | instant | at name [+ 2s]: …: the line (or the block up to end) played beside, so long after the mark (calc, waituntil clock); at 12s: …: so long after the scene's start (waituntil clock); at music 12s: …: once the music has played so long (waituntil music_clock) |
-| `when` | `when *who arrives\|arrive [text...]` | `timing` | instant | when a arrives: …: the line (or the block up to end) played beside the film as soon as a has got where it was going (parallel, waitfor) |
+| `when` | `when *who arrives\|arrive [text...]` | `timing` | instant | when a arrives: …: the line (or the block up to end) played beside the film as soon as a has got where it was going (task, waitfor) |
 | `mark` | `mark name:word` | `timing` | instant | mark name: a mark at that instant of the scene (set _mark_name clock), for “at name + 2s:” |
-| `beside` | `beside [name:word]` | `timing` | instant | beside [name] … end: its lines played beside the film, one after the other (parallel); “wait name” waits for it; a line ended by “& as name” plays in it |
+| `beside` | `beside [name:word]` | `timing` | instant | beside [name] … end: its lines played beside the film, one after the other (task); “wait name” waits for it; a line ended by “& as name” plays in it |
 | `pace` | `pace lines d:duration`; `pace lines off`; `pace slow\|brisk\|normal`; `pace n:number` | `timing` | instant | pace slow|brisk|normal or a number: the waits said that follow (wait 2s), longer or shorter, a word's own time its own; pace lines 2s: each line said stays that long, then goes on alone; pace lines off: each as long as it is read |
-| `together` | `together` | `timing` | until | together … end: each line starts at the same time (parallel), and the film waits for the longest (waituntil) |
+| `together` | `together` | `timing` | until | together … end: each line starts at the same time (task), and the film waits for the longest (waituntil) |
 | `prop` | `prop who:word rest:text...` | `nodes` | by the line | prop: prop <who> <property> <value>…, a property of the registry or several on the line (prop a angle 45 scale 1.5 opacity 50%) |
 | `node` | `node name:word kind:word [file:word] [x:coordinate y:coordinate]` | `nodes` | by the line | node: node <name> group [x y], node <name> image <file> [x y], node <name> off; a node of one's own, set afterwards by prop |
 | `attach` | `who:word attach parent:word [dx:number dy:number] [inherit flags...]` | `nodes` | by the line | attach: attach <who> <parent> [dx dy] [inherit pos angle scale opacity colour]; it follows its parent (turned, grown, faded with it), at dx dy from its position (else where it is) |

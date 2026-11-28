@@ -506,7 +506,8 @@ impl Lower<'_> {
         self.everies.insert(name.clone());
         let active = format!("_active_{name}");
         self.flow(number, crate::emit::set(&active, Value::Number(1.0)));
-        self.open(number, format!("beside {name}"));
+        // (It never ends by itself: stopped at its block's end, not waited for.)
+        self.open(number, format!("_endless {name}"));
         self.flow(number, FlowBeat::While(compared(&active, Compare::Equal, "1")));
         let Some(wait) = self.frames(every, number) else { return };
         self.wait_of(number, &wait);

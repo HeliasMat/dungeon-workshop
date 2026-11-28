@@ -77,11 +77,9 @@ fn on_stop_is_instant_events_are_known_bare_numbers_in_recipes_are_pixels() {
 #[test]
 fn what_needs_the_steps_after_is_told_not_played_yet() {
     for (text, step) in [
-        ("race\n  jump meowth 10 1s\n  jump pikachu 10 2s\nend\n", "step 3"),
+        ("meowth wander until meowth sees pikachu\n", "step 5"),
         ("whenever meowth near pikachu 40px\n  log near\nend\n", "step 5"),
         ("when meowth sees pikachu : log seen\n", "step 5"),
-        ("jump meowth 10 1s & as hop\nstop hop\n", "step 3"),
-        ("jump meowth 10 1s within 3s\n", "step 3"),
         ("let n = meowth.hp\n", "step 4"),
     ] {
         let read = read(&format!("{SCENE}{text}"));
@@ -98,7 +96,7 @@ fn what_plays_today_is_written_for_the_engine() {
     // (`do … end &`: beside the film; `stop` of an `every`; `wait until`.)
     let made = texts(&format!("{SCENE}do\n  log a\nend & as off\nevery 2s as noise : log tick\nstop noise\nwait until meowth.x > 100\n"));
     assert!(made.iter().any(|line| line == "beside off"), "{made:?}");
-    assert!(made.iter().any(|line| line.contains("_active_noise") && line.contains('0')), "{made:?}");
+    assert!(made.iter().any(|line| line == "_endless noise") && made.iter().any(|line| line == ">cancel noise"), "{made:?}");
     assert!(made.iter().any(|line| line == ">position meowth _t1 _t2") && made.iter().any(|line| line == ">break"), "{made:?}");
     // (Values read: the registry's, the flat names as they were.)
     let made = texts(&format!("{SCENE}let v = meowth.velocity.x\nlet w = meowth.weight\nlet x = meowth.x\nlet h = meowth.head.y\nlet z = camera.zoom\n"));
@@ -109,4 +107,15 @@ fn what_plays_today_is_written_for_the_engine() {
     let made = texts(&format!("{SCENE}jump meowth.head 10 1s\n"));
     assert!(made.iter().any(|line| line.starts_with("jump {_t") && line.contains("} {_t")), "{made:?}");
     assert!(read(&format!("{SCENE}do\n  log a\nend\n")).diagnostics.is_empty());
+    // (The task machine's: a race of branches named, `within`, `until`, `on stop`, a task's `.done`.)
+    let race = "race\n  meowth walk to 300 200 as away\n  wait 2s\nend\nif away.done\n  log won\nend\n";
+    let made = texts(&format!("{SCENE}{race}jump meowth 10 1s within 3s\nmeowth wander until meowth.x > 200\non stop\n  log tidy\nend\n"));
+    for line in ["beside away", "_onstop", "log tidy"] {
+        assert!(made.iter().any(|made| made == line), "{line}: {made:?}");
+    }
+    assert!(made.iter().any(|line| line.starts_with("_race away race")), "{made:?}");
+    assert!(made.iter().any(|line| line.starts_with(">if _task_away_done")), "{made:?}");
+    assert_eq!(made.iter().filter(|line| line.starts_with("_race")).count(), 3, "{made:?}");
+    let read = read(&format!("{SCENE}{race}jump meowth 10 1s & as hop\nstop hop\n"));
+    assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
 }
