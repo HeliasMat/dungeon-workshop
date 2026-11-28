@@ -1,10 +1,14 @@
 # The contacts of the library: two bodies that meet, in the words of the
 # language. `_sumo` is the library's own (`who push other`, which picks who
-# wins), never written in a film.
+# wins), never written in a film, and `_beside(who, other)`, where who
+# stands to touch the other: on his own side of him, as far as their two
+# footings make (the game's shadows: small, middling, big), so a Snorlax
+# and a Pichu meet body to body, not a fixed step apart.
 
 # A shove of sumo, who winning: they lock, strain and tremble, then the other is thrown back and falls.
 define _sumo who:pokemon other:pokemon
-  who walk to other
+  let spot = _beside(who, other)
+  who walk to spot
   who face other
   other face who
   wait 0.2s
@@ -27,7 +31,8 @@ end
 
 # He pulls the other along: he takes hold and walks back, the other dragged after him, staggering.
 define tug who:pokemon other:pokemon
-  who walk to other
+  let spot = _beside(who, other)
+  who walk to spot
   who face other
   other face who
   wait 0.2s
@@ -48,7 +53,8 @@ end
 
 # He tickles the other, who laughs and wriggles.
 define tickle who:pokemon other:pokemon
-  who walk to other
+  let spot = _beside(who, other)
+  who walk to spot
   who face other
   other face who
   who pose double loop
@@ -64,7 +70,8 @@ end
 
 # He bites the other: a snap of his head, the other hurt and shocked.
 define chomp who:pokemon other:pokemon
-  who walk to other
+  let spot = _beside(who, other)
+  who walk to spot
   who face other
   other face who
   who pose headbutt
@@ -78,7 +85,8 @@ end
 
 # A high five: face to face, they jump up together, glad.
 define high_five who:pokemon other:pokemon
-  who walk to other
+  let spot = _beside(who, other)
+  who walk to spot
   who face other
   other face who
   wait 0.2s
@@ -120,7 +128,8 @@ end
 
 # He lifts the other up over his head, with an effort, and holds him there (put_down to set him down).
 define lift who:pokemon other:pokemon
-  who walk to other
+  let spot = _beside(who, other)
+  who walk to spot
   who face other
   who pose cringe
   who tremble
@@ -130,4 +139,10 @@ define lift who:pokemon other:pokemon
   who pose off
   who carry other
   who hop happy
+end
+
+# Where who stands to touch the other: on his own side of him, their two footings apart.
+define _beside who:pokemon other:pokemon -> point
+  let way = (who.feet - other.feet).direction
+  return other.feet + way * ((who.footing + other.footing) / 2)
 end

@@ -108,7 +108,7 @@ define reel who:pokemon n:number=4
   who _bobber
   who _shadow dives
   bobber float 0 60f
-  bobber approach who {n * 14f} &
+  bobber approach who (n * 14f) & as coming
   who anim Pull 1
   who bubble Click, click...
   repeat n
@@ -116,7 +116,7 @@ define reel who:pokemon n:number=4
     particles rings bobber 1
     wait 14f
   end
-  wait bobber
+  wait coming
   particles drops bobber 6 blue
   who _reel_in
   who pose idle
