@@ -100,10 +100,20 @@ fn rode(film: &mut Film, line: &Line) -> bool {
 const SINKS: [(f32, f32); 3] = [(0.25, 1.0), (0.6, 2.0), (1.0, 3.0)];
 /// A rider so many times heavier than his mount: remarked.
 const CRUSHING: f32 = 2.0;
+/// A rider so many times taller than his mount, as their sprites stand: remarked.
+const OUTGROWN: f32 = 1.6;
 
 /// A mount under a rider: so many pixels lower, with him, by their weights
 /// (the game's tables); one much heavier than it, remarked.
 fn weighs_on(film: &mut Film, who: &str, mount: &str, number: usize) {
+    // (As drawn: a mount whose head is far lower than the rider's, hidden
+    // under him.)
+    let tall = |film: &mut Film, one: &str| film.actor(one).and_then(|code| film.points_of(&code)).map(|points| (-points[HEAD].1) as f32);
+    if let (Some(rider), Some(under)) = (tall(film, who), tall(film, mount).filter(|tall| *tall > 0.0))
+        && rider / under >= OUTGROWN
+    {
+        film.remark(number, format!("{who} is much bigger than {mount} ({:.1} times as tall): {mount} would vanish under him", rider / under));
+    }
     let weight = |film: &mut Film, one: &str| film.actor(one).and_then(|code| film.weight_of(&code)).map(f32::from);
     let (Some(rider), Some(under)) = (weight(film, who), weight(film, mount).filter(|weight| *weight > 0.0)) else {
         return;

@@ -318,3 +318,12 @@ fn the_pace_of_what_follows() {
     assert_eq!(said[0][3], "120");
     assert_ne!(said[1][3], "120");
 }
+
+/// A rider far bigger than his mount, as their sprites stand, is remarked;
+/// one of a size with it is not.
+#[test]
+fn a_mount_much_smaller_than_its_rider_is_remarked() {
+    told("scene: beach snorlax pichu\nsnorlax ride on pichu\n", "much bigger than pichu");
+    let (_, problems) = engine_lines("scene: beach pikachu lapras\npikachu ride on lapras\n");
+    assert!(!problems.iter().any(|problem| problem.contains("much bigger")), "{problems:?}");
+}
