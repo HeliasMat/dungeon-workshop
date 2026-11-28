@@ -323,15 +323,11 @@ impl Sim {
                 continue;
             };
             let cue = actor.cue.take();
-            // (What a line asked, that its sprite does not have: its idle shows.)
             let asked = match cue {
                 Some(Cue::Pose(pose)) => Some(pose_of(pose)),
                 Some(Cue::Anim { group, .. }) => Some(SCENE_ANIMATIONS + group),
                 _ => None,
             };
-            if let Some(index) = asked {
-                actor.lacks = (!shown.has(index)).then_some(index);
-            }
             match cue {
                 Some(Cue::Pose(pose)) => shown.start(pose_of(pose), false),
                 Some(Cue::Motion(group)) => shown.motion(group),
@@ -345,6 +341,11 @@ impl Sim {
                 },
                 None if actor.walks() && shown.animation != WALK && !shown.staged => shown.start(WALK, true),
                 None => {}
+            }
+            // (What a line asked, that its sprite does not have, its idle
+            // showing instead; not a fall kept as a sleep, the word's own way.)
+            if let Some(index) = asked {
+                actor.lacks = (index != IDLE && !shown.has(index) && shown.showing() == IDLE).then_some(index);
             }
         }
         // (The steps of each animation shown, read now if they were not yet.)
