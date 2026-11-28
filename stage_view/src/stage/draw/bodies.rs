@@ -227,23 +227,6 @@ impl Play {
         }
     }
 
-    /// The particles that glow, in all the pixels there are, over the light,
-    /// with a tail behind them and a glow about them.
-    pub(super) fn draw_glows(&self, world: &mut Screen, brush: &Brush) {
-        let (scale, close) = (world.scale as f32, brush.view.close);
-        for particle in self.sim.stage.light.particles.iter().filter(|particle| !particle.sharp) {
-            let mut alpha = (particle.left / particle.life).clamp(0.0, 1.0);
-            if particle.blinks {
-                alpha *= 0.5 + 0.5 * (particle.left * 0.15).sin();
-            }
-            let radius = 3.0 * scale * close.max(0.5);
-            for (behind, part) in [(9.0, 0.2), (6.0, 0.35), (3.0, 0.55)] {
-                world.glow(brush.in_world(particle.at - particle.speed * behind), radius * 0.8, particle.colour, alpha * part);
-            }
-            world.glow(brush.in_world(particle.at), radius * 2.0, particle.colour, alpha * 0.45);
-            world.glow(brush.in_world(particle.at), radius * 0.8, [255, 255, 255], alpha);
-        }
-    }
 }
 
 /// The smallest box around what is drawn of a picture (its pixels that show),

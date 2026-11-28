@@ -57,8 +57,7 @@ pub enum Sheet {
     Bands,
     /// The numbers of blows, in the game's digits.
     Digits,
-    /// The particles that glow, in all the screen's pixels.
-    Glows,
+
     /// The screen without colours, then the fade.
     Grey,
     Fade,
@@ -77,7 +76,7 @@ pub enum Sheet {
 }
 
 /// The sheets of a scene, from the furthest back.
-pub const SHEETS: [Sheet; 35] = [
+pub const SHEETS: [Sheet; 34] = [
     Sheet::Place,
     Sheet::PlaceUpper,
     Sheet::PlaceLight,
@@ -102,7 +101,6 @@ pub const SHEETS: [Sheet; 35] = [
     Sheet::Bubbles,
     Sheet::Bands,
     Sheet::Digits,
-    Sheet::Glows,
     Sheet::Grey,
     Sheet::Fade,
     Sheet::Wipe,
@@ -184,7 +182,7 @@ impl Sheet {
             Sheet::Bubbles => "bubbles",
             Sheet::Bands => "film bands",
             Sheet::Digits => "the digits of blows",
-            Sheet::Glows => "glowing particles",
+
             Sheet::Grey => "the screen without colours",
             Sheet::Fade => "the fade",
             Sheet::Wipe => "the wipe",
@@ -423,7 +421,7 @@ mod tests {
     #[test]
     fn the_ranks_are_in_their_table() {
         let table = z_table();
-        assert!(table.contains("| 0 | bodies") && table.contains("| 310 | the dialogue box"), "{table}");
+        assert!(table.contains("| 0 | bodies") && table.contains("| 300 | the dialogue box"), "{table}");
     }
 
     #[test]

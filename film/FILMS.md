@@ -318,17 +318,16 @@ The **advanced words**, folded in the Workshop, are the engine's own commands (`
 | 180 | bubbles |
 | 190 | film bands |
 | 200 | the digits of blows |
-| 210 | glowing particles |
-| 220 | the screen without colours |
-| 230 | the fade |
-| 240 | the wipe |
-| 250 | the credits |
-| 260 | the caption |
-| 270 | words kept on screen |
-| 280 | a fight's log |
-| 290 | gauges |
-| 300 | a dungeon's map |
-| 310 | the dialogue box and its choices |
+| 210 | the screen without colours |
+| 220 | the fade |
+| 230 | the wipe |
+| 240 | the credits |
+| 250 | the caption |
+| 260 | words kept on screen |
+| 270 | a fight's log |
+| 280 | gauges |
+| 290 | a dungeon's map |
+| 300 | the dialogue box and its choices |
 <!-- end of z ranks -->
 
 **How long the engine's commands last:**

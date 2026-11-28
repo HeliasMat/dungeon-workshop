@@ -178,20 +178,6 @@ impl Screen {
 
     /// A round light in pixels of the game, of three strengths: the brightest
     /// at its middle.
-    pub fn glow(&mut self, (x, y): (i32, i32), radius: f32, [red, green, blue]: [u8; 3], alpha: f32) {
-        let pixel = self.scale as i32;
-        let (x, y) = (x - x.rem_euclid(pixel), y - y.rem_euclid(pixel));
-        let reach = (radius / pixel as f32).ceil() as i32;
-        for row in -reach..=reach {
-            for column in -reach..=reach {
-                let far = ((row * row + column * column) as f32).sqrt() * pixel as f32 / radius.max(1.0);
-                if far < 1.0 {
-                    let strength = ((1.0 - far) * 3.0).ceil() / 3.0;
-                    self.fill(x + column * pixel, y + row * pixel, pixel, pixel, [red, green, blue, (alpha * strength * 255.0).min(255.0) as u8]);
-                }
-            }
-        }
-    }
 
     /// A picture about a point, laid as asked.
     pub fn layer(&mut self, rgba: &[u8], wide: usize, high: usize, centre: Vec2, close: f32, laid: Laid) {

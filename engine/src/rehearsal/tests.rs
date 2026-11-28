@@ -261,7 +261,7 @@ fn who_is_there_or_gone_at_once_is_told() {
         life: 30.0,
         colour: [200, 200, 200],
         blinks: false,
-        sharp: false,
+        puff: true,
         ring: 0.0,
         swirl: 0.0,
         angle: 0.0,

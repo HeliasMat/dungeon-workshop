@@ -120,7 +120,8 @@ pub fn note_named(name: &str) -> Option<i32> {
 /// The particles a scene shows, by their name (see `ScreenBeat::Particles`):
 /// fireworks bursting and falling, sparks thrown up, fireflies drifting
 /// and blinking, embers rising, smoke, bubbles, dust coming down, drops
-/// flung about, a healing glow, rings widening on water; in sharp pixels,
+/// flung about, a healing light, rings widening on water (all of them crisp
+/// puffs of the game's pixels, never a soft glow); in single pixels,
 /// cinders rising about a body, a zap of a spark, a drip, leaves falling,
 /// rainbow strands winding round a body.
 pub(crate) const PARTICLES: [(&str, ParticleKind); 15] = [

@@ -121,11 +121,12 @@ fn draw_ripples(canvas: &mut Canvas, stage: &Stage, below: i32, seconds: f32) {
 }
 
 /// The particles in the game's pixels: small squares of their colour, fading
-/// as they die (fireflies blinking), rings widening flat on the ground. Those
-/// that glow are drawn later.
+/// as they die (fireflies blinking), rings widening flat on the ground, puffs
+/// of a few pixels round a lighter one (smoke, dust, sparks, fireworks, a
+/// healing light). Never a soft glow.
 fn draw_particles(canvas: &mut Canvas, stage: &Stage, close: f32, on_screen: &dyn Fn(Vec2) -> (i32, i32)) {
     let size = (1.5 * close).round().max(1.0) as usize;
-    for particle in stage.light.particles.iter().filter(|particle| particle.sharp) {
+    for particle in &stage.light.particles {
         let (shown, behind) = engine::Stage::swirled(particle);
         let (x, y) = on_screen(shown);
         let mut alpha = (particle.left / particle.life).clamp(0.0, 1.0);
@@ -143,6 +144,17 @@ fn draw_particles(canvas: &mut Canvas, stage: &Stage, close: f32, on_screen: &dy
                 let (sin, cos) = (step as f32 / steps as f32 * std::f32::consts::TAU).sin_cos();
                 canvas.fill(x + (cos * wide).round() as i32, y + (sin * wide * 0.4).round() as i32, size, 1, colour);
             }
+            continue;
+        }
+        if particle.puff {
+            // (A cross of its colour, a step lighter at its heart: whole
+            // pixels of the game, as large as the view shows them.)
+            let step = size as i32;
+            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                canvas.fill(x + dx * step, y + dy * step, size, size, colour);
+            }
+            let light = [red, green, blue].map(|part| part.saturating_add((255 - part) / 2));
+            canvas.fill(x, y, size, size, [light[0], light[1], light[2], colour[3]]);
             continue;
         }
         canvas.fill(x, y, size, size, colour);

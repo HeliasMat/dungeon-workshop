@@ -523,7 +523,7 @@ fn particles_come_off_someone_as_it_goes_and_stop() {
         Vec2::ZERO,
     );
     run(&mut stage, 20);
-    assert!(stage.light.particles.len() >= 8 && stage.light.particles.iter().all(|particle| particle.sharp));
+    assert!(stage.light.particles.len() >= 8 && stage.light.particles.iter().all(|particle| !particle.puff));
     assert!(stage.light.particles.iter().all(|particle| particle.at.distance(Vec2::new(500.0, 484.0)) < 80.0));
     run(&mut stage, 30);
     assert!(stage.light.emitters.is_empty());

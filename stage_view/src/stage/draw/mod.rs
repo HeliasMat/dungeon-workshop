@@ -100,12 +100,6 @@ impl Brush {
         let at = self.view.on_screen(at);
         (at.x as i32, BELOW + at.y as i32)
     }
-
-    /// Where a point of the place is on the screen, in all its pixels.
-    fn in_world(&self, at: Vec2) -> (i32, i32) {
-        let at = self.large.on_screen(at);
-        (at.x as i32, at.y as i32)
-    }
 }
 
 impl Play {
@@ -215,7 +209,7 @@ impl Play {
             Sheet::Cutaway => self.draw_cutaway(world, brush.sway),
             Sheet::Banner => self.draw_banner(canvas, ui),
             Sheet::Digits => self.draw_digits(canvas, brush, art),
-            Sheet::Glows => self.draw_glows(world, brush),
+
             // (Without colours, then the light's own laid over again: a
             // memory's sepia is grey under a warm brown, as an old picture.)
             Sheet::Grey if self.sim.stage.light.grey => {
