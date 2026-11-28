@@ -21,6 +21,7 @@ use shell::Screen;
 use shell::art::Art;
 
 mod bodies;
+pub(super) use bodies::drawn_part;
 mod emotes;
 mod place;
 

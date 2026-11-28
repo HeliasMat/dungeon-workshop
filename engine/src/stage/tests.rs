@@ -1081,3 +1081,29 @@ fn no_bar_shows_over_one_gone() {
     stage.direct(Beat::Body(BodyBeat::Bar { who, share: Some(0.3) }), Vec2::ZERO);
     assert_eq!(stage.cast[&who].bar, None, "faded: no bar");
 }
+
+/// A thing big for who holds it is held by its side, a pixel behind it,
+/// not over it; a small one before it, held by its middle.
+#[test]
+fn a_big_thing_held_goes_by_the_side_of_a_small_holder() {
+    let mut stage = Stage::default();
+    let (who, thing) = (Who::Monster(1), Who::Drawn { picture: 1, copy: 0 });
+    stage.put(who, Vec2::new(100.0, 100.0), 1);
+    stage.put(thing, Vec2::new(100.0, 100.0), 1);
+    stage.direct(Beat::Body(BodyBeat::Carry { what: thing, by: Some(who), hands: true }), Vec2::ZERO);
+    let body = Body { now: [Vec2::new(0.0, -18.0), Vec2::new(-4.0, -8.0), Vec2::new(4.0, -8.0), Vec2::new(0.0, -8.0)], standing: [Vec2::ZERO; 4] };
+    let hold = |stage: &mut Stage, size: Vec2| {
+        stage.cast.get_mut(&who).expect("there").body = Some(body);
+        stage.cast.get_mut(&who).expect("there").drawn = Some(Vec2::new(20.0, 20.0));
+        stage.cast.get_mut(&thing).expect("there").drawn = Some(size);
+        stage.advance(1.0, 0.0, Some(Vec2::ZERO));
+        let held = &stage.cast[&thing];
+        (held.position - Vec2::new(100.0, 100.0), held.position.y - held.air.height)
+    };
+    let (small, small_top) = hold(&mut stage, Vec2::new(6.0, 6.0));
+    assert!(small.y > 0.0 && small.x.abs() < 1.0, "small: before it, {small}");
+    assert!((small_top - (100.0 - 8.0 + 3.0)).abs() < 0.01, "held by its middle: {small_top}");
+    let (big, big_top) = hold(&mut stage, Vec2::new(16.0, 16.0));
+    assert!(big.y < 0.0 && big.x >= 15.0, "big: by its side, behind: {big}");
+    assert!((big_top - (100.0 - 8.0 + 8.0)).abs() < 0.01, "held by its middle: {big_top}");
+}

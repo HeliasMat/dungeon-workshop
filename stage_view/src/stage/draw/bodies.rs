@@ -248,7 +248,7 @@ impl Play {
 
 /// The smallest box around what is drawn of a picture (its pixels that show),
 /// in its own pixels: left, top, right, bottom (the last two past the end).
-fn drawn_part(frame: &shell::images::Frame) -> Option<[usize; 4]> {
+pub(in crate::stage) fn drawn_part(frame: &shell::images::Frame) -> Option<[usize; 4]> {
     let pixels = frame.rgba.as_chunks::<4>().0;
     let mut part: Option<[usize; 4]> = None;
     for row in 0..frame.high {

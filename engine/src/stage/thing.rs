@@ -11,8 +11,14 @@ const OVER_HEAD: f32 = 22.0;
 const IN_HANDS: f32 = 9.0;
 const BEFORE: f32 = 11.0;
 const APART: f32 = 7.0;
-/// How far below its hands what it holds is drawn from: held by its middle.
+/// How far below its hands what it holds is drawn from: held by its middle
+/// (half its height, when its picture's is known).
 const HELD_BELOW: f32 = 6.0;
+/// What one holds is big for it past this share of its picture: held to the
+/// side, a little behind, not over it.
+const BIG_HELD: f32 = 0.3;
+/// How much of a big thing held to the side still overlaps its holder.
+const HELD_OVERLAP: f32 = 3.0;
 /// What is on someone's shoulder (`wield`): its foot (its grips) so far
 /// below its hands (or so high, its hands unknown), so far before it.
 const GRIPS_BELOW: f32 = 1.0;
@@ -212,6 +218,7 @@ impl Stage {
             // (Its points as it is drawn: turned round with it, grown with it.)
             let (flip, scale) = (if owner.flipped { -1.0 } else { 1.0 }, owner.looks.scale);
             let body = owner.body.map(|body| Body { now: body.now.map(|at| at * Vec2::new(flip, 1.0) * scale), standing: body.standing.map(|at| at * scale) });
+            let holder = owner.drawn.map(|drawn| drawn * scale);
             let slot = in_hands.entry(by).or_insert(0);
             let held = self.cast.get(&what).is_some_and(|actor| actor.habits.held);
             let beside = if held { *slot as f32 } else { 0.0 };
@@ -264,9 +271,22 @@ impl Stage {
                     // or behind it.)
                     (None, true) => match body {
                         Some(body) => {
-                            let hands = body.hands() + Vec2::new(0.0, HELD_BELOW);
-                            let before = (facing.y * BEFORE).max(hands.y);
-                            (at + Vec2::new(hands.x, before) + facing.perp() * beside * APART, before - hands.y)
+                            let item = actor.drawn.map(|drawn| drawn * actor.looks.scale);
+                            let hands = body.hands() + Vec2::new(0.0, item.map_or(HELD_BELOW, |item| item.y / 2.0));
+                            match (item, holder) {
+                                // (Big for who holds it: by its side, a pixel
+                                // behind it, never grown smaller; the side it
+                                // faces, its right facing us or away.)
+                                (Some(item), Some(holder)) if item.x * item.y > BIG_HELD * holder.x * holder.y => {
+                                    let side = if facing.x.abs() > 0.3 { facing.x.signum() } else { 1.0 };
+                                    let aside = (holder.x + item.x) / 2.0 - HELD_OVERLAP;
+                                    (at + Vec2::new(side * (aside + beside * APART), -1.0), -hands.y - 1.0)
+                                }
+                                _ => {
+                                    let before = (facing.y * BEFORE).max(hands.y);
+                                    (at + Vec2::new(hands.x, before) + facing.perp() * beside * APART, before - hands.y)
+                                }
+                            }
                         }
                         None => (at + facing * BEFORE + facing.perp() * beside * APART, IN_HANDS),
                     },
@@ -287,5 +307,10 @@ impl Actor {
     /// Who has it, if anyone does.
     pub fn carried(&self) -> bool {
         self.habits.carried_by.is_some()
+    }
+
+    /// Who carries it, holds it or has it on its back.
+    pub fn carrier(&self) -> Option<Who> {
+        self.habits.carried_by
     }
 }

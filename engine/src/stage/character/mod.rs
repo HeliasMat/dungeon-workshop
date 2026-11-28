@@ -48,6 +48,10 @@ pub struct Actor {
     /// one showing it says (none: its sprite does not say): what it holds
     /// and who rides it go with them.
     pub body: Option<Body>,
+    /// How wide and high the pixels of its picture that show are, at its own
+    /// size, as the one showing it says (none: not said): where what one
+    /// holds goes, so as not to cover who holds it.
+    pub drawn: Option<Vec2>,
     pub(crate) way: Way,
     pub(crate) air: Air,
     pub(crate) habits: Habits,
@@ -70,6 +74,7 @@ impl Actor {
             bar: None,
             hits: 0,
             body: None,
+            drawn: None,
             way: Way { to: position, left: 0.0, slide: false, pace: WALK, route: VecDeque::new(), running: false, then_face: None, halted: None },
             air: Air {
                 height: 0.0,
