@@ -79,3 +79,15 @@ fn every_shared_recipe_is_checked_alone() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// The bazooka's aim reads where the target's middle is as it plays, not a
+/// fixed offset.
+#[test]
+fn the_aim_locks_on_the_body_as_it_is() {
+    use crate::tests::{clean, notes, played, starts};
+    let lines = clean("scene: beach pikachu meowth\npikachu aim at meowth\nwait 1s\n");
+    assert!(lines.iter().any(|fields| starts(fields, &["bodypoint", "meowth", "middle"])), "{lines:?}");
+    let played = played("scene: beach pikachu meowth\npikachu aim at meowth\nwait 1s\n");
+    let wrong: Vec<String> = notes(&played).into_iter().filter(|note| !note.contains("remark")).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}

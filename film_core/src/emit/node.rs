@@ -20,7 +20,7 @@ pub fn unmake(name: impl Into<String>) -> Beat {
 }
 
 /// `attach a b [dx dy] [inherit ...]`.
-pub fn attach(node: NodeRef, to: NodeRef, offset: Option<glam::Vec2>, inherit: engine::node::Inherit) -> Beat {
+pub fn attach(node: NodeRef, to: NodeRef, offset: Option<engine::Point>, inherit: engine::node::Inherit) -> Beat {
     Beat::Node(NodeBeat::Attach { node, to, offset, inherit })
 }
 

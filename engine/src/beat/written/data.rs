@@ -64,6 +64,7 @@ mod tests {
             DataBeat::Calc { var: var(), a: Value::Var("a".into()), op: "max".into(), b: Value::Number(-2.0) },
             DataBeat::Measure { var: var(), a: Who::Monster(25), b: Who::Character(0) },
             DataBeat::Position { who: Who::Monster(7), x: "x".into(), y: "y".into() },
+            DataBeat::BodyPoint { who: Who::Monster(7), part: "head".into(), x: "x".into(), y: "y".into() },
             DataBeat::Sees { var: var(), who: Who::Monster(7), other: Who::Monster(25), distance: 80.0, angle: 45.0 },
             DataBeat::SetText { var: var(), text: "hello you".into() },
             DataBeat::Timer { var: crate::beat::TIMER.to_string(), frames: Some(Frames(1800.0)) },

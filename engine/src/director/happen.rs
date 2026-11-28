@@ -277,6 +277,12 @@ impl Director {
                     self.vars.insert(y, at.y.round() as f64);
                 }
             }
+            DataBeat::BodyPoint { who, part, x, y } => {
+                if let Some(at) = BodyPart::named(&part).and_then(|part| stage.body_point(who, part)) {
+                    self.vars.insert(x, at.x.round() as f64);
+                    self.vars.insert(y, at.y.round() as f64);
+                }
+            }
             DataBeat::Measure { var, a, b } => {
                 if let (Some(a), Some(b)) = (stage.cast.get(&a), stage.cast.get(&b)) {
                     self.vars.insert(var, a.position.distance(b.position).round() as f64);

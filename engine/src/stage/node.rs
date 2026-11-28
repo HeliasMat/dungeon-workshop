@@ -861,7 +861,7 @@ impl Stage {
                 self.nodes.remove(&NodeRef::Named(name));
             }
             // (What cannot hang is told by the checks, before it plays.)
-            NodeBeat::Attach { node, to, offset, inherit } => _ = self.attach(&node, &to, offset, inherit),
+            NodeBeat::Attach { node, to, offset, inherit } => _ = self.attach(&node, &to, offset.map(|at| at.vec2()), inherit),
             NodeBeat::Detach(node) => self.detach(&node),
             track @ (NodeBeat::Animate { .. } | NodeBeat::Path { .. } | NodeBeat::Stop { .. }) => self.direct_track(track),
         }

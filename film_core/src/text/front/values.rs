@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// What is read on someone, live as the film plays (`a.x`, `a.head_y`).
+pub const FIELDS: [&str; 9] = [".x", ".y", ".head_x", ".head_y", ".hands_x", ".hands_y", ".middle_x", ".middle_y", ".top"];
+
 impl Lower<'_> {
     /// A word of a line, put for what it stands for in a block played out.
     pub(super) fn arg(&mut self, arg: &Arg, number: usize) -> String {
@@ -270,17 +273,30 @@ impl Lower<'_> {
             }
             ExprKind::Field(base, field) => {
                 let ExprKind::Name(who) = &base.kind else {
-                    self.error(value.span, "“.x” and “.y” are read on someone: “a.x”");
+                    self.error(value.span, "“.x”, “.head_y”... are read on someone: “a.x”");
                     return None;
                 };
-                if !matches!(field.text.as_str(), "x" | "y") {
-                    self.error(field.span, format!("“.{}”: only “.x” and “.y” are read", field.text));
-                    return None;
-                }
+                // (Where one stands, `.x` `.y`; where a part of one is now,
+                // `.head_x` `.head_y`, `.hands_x` `.hands_y`, `.middle_x`
+                // `.middle_y`; how high its picture goes, `.top`.)
+                let (part, across) = match field.text.as_str() {
+                    "x" | "y" => (None, field.text == "x"),
+                    "top" => (Some("top"), false),
+                    known => match known.rsplit_once('_') {
+                        Some((part @ ("head" | "hands" | "middle"), axis @ ("x" | "y"))) => (Some(part), axis == "x"),
+                        _ => {
+                            self.error(field.span, format!("“.{}”: read are {}", field.text, FIELDS.join(", ")));
+                            return None;
+                        }
+                    },
+                };
                 let who = self.put.get(who).cloned().unwrap_or_else(|| who.clone());
                 let (x, y) = (self.temp(), self.temp());
-                self.engine(number, format!("position {who} {x} {y}"));
-                if field.text == "x" { x } else { y }
+                match part {
+                    None => self.engine(number, format!("position {who} {x} {y}")),
+                    Some(part) => self.engine(number, format!("bodypoint {who} {part} {x} {y}")),
+                }
+                if across { x } else { y }
             }
             ExprKind::Call(called, args) => return self.called(value.span, &called.text, args, number),
             ExprKind::Text(_) | ExprKind::List(_) | ExprKind::Point(..) | ExprKind::Index(..) => {

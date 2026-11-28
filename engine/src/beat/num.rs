@@ -118,7 +118,8 @@ impl Beat {
             | Beat::Screen(ScreenBeat::Picture { at, .. })
             | Beat::Flow(FlowBeat::WaitNear { at, .. } | FlowBeat::Door { at, .. })
             | Beat::Place(PlaceBeat::Arrives { to: at, .. })
-            | Beat::Node(NodeBeat::Make { at, .. }) => at.nums_mut().into(),
+            | Beat::Node(NodeBeat::Make { at, .. })
+            | Beat::Node(NodeBeat::Attach { offset: Some(at), .. }) => at.nums_mut().into(),
             Beat::Place(PlaceBeat::Goes { points, .. }) => points.iter_mut().flat_map(Point::nums_mut).collect(),
             Beat::Place(PlaceBeat::Find { spot, .. } | PlaceBeat::Name { spot, .. } | PlaceBeat::Round { spot, .. } | PlaceBeat::Gathers { spot, .. }) => {
                 spot.nums_mut()

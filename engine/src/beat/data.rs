@@ -41,6 +41,14 @@ pub enum DataBeat {
         x: String,
         y: String,
     },
+    /// Two numbers given where a part of someone's body is now, as it is
+    /// drawn (see `BodyPart`).
+    BodyPoint {
+        who: Who,
+        part: String,
+        x: String,
+        y: String,
+    },
     /// A number given whether one sees another: near enough, in front of
     /// it within that angle (degrees, the whole cone), no wall between.
     Sees {
@@ -73,6 +81,7 @@ declare! {
     "measure" => Measure { var: Text, a: Who, b: Who },
     "sees" => Sees { var: Text, who: Who, other: Who, distance: f32 = 64.0, angle: f32 = 90.0 },
     "position" => Position { who: Who, x: Text, y: Text },
+    "bodypoint" => BodyPoint { who: Who, part: Text, x: Text, y: Text },
 }
 
 /// Each of these commands as a film writes it: its forms (`name:kind`, a
@@ -87,6 +96,11 @@ pub(in crate::beat) const FORMS: &[Form] = &[
     ),
     Form::new("measure", &["name:word a:word b:number"], "the distance between the two, in pixels"),
     Form::new("position", &["who:code x:coordinate y:coordinate"], "two numbers take where they stand"),
+    Form::new(
+        "bodypoint",
+        &["who:code part:word x:coordinate y:coordinate"],
+        "two numbers take where a part of them is now, as drawn: `head`, `hands`, `middle` (their sprite's points), `top` (the top of their picture)",
+    ),
     Form::new("random", &["name:word n:number", "name:word a:word b:number"], "at random from 0 to n-1 / from a to b"),
     Form::new(
         "sees",

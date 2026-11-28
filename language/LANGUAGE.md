@@ -326,7 +326,9 @@ What the language already reads, but the engine does not play yet (the reader sa
   calculated with. Lists are only used by `for each`, over a written list or over those a recipe
   receives (`*who`).
 - **`health(a)`** can only be read in a fight: `when health(c) <= 50`. **`position(a)`** is written
-  `a.x` and `a.y`.
+  `a.x` and `a.y`; where a part of one is now, as drawn, `a.head_x`, `a.head_y`, `a.hands_x`,
+  `a.hands_y`, `a.middle_x`, `a.middle_y`, and the top of its picture `a.top` (one flat name
+  each, not `a.head.x`).
 - **Threads alongside** (`beside`, `when`, `every`) do not ask `choice`s, as before.
 - **Recipes** are kept as the language reads them, and written out at each call with what
   they are given (calculations done, `if a` and `for each x in *who` decided at the call,

@@ -204,7 +204,7 @@ pub enum NodeBeat {
     /// A node hung on another (`attach a b [dx dy] [inherit ...]`): it
     /// goes with it, so far from its position (none: where it is now), in
     /// its turned and sized frame, taking from it what `inherit` says.
-    Attach { node: NodeRef, to: NodeRef, offset: Option<Vec2>, inherit: Inherit },
+    Attach { node: NodeRef, to: NodeRef, offset: Option<Point>, inherit: Inherit },
     /// A node let go of (`detach a`): it stays where it is.
     Detach(NodeRef),
 }
@@ -294,7 +294,7 @@ pub(super) fn read(fields: &Fields) -> Option<NodeBeat> {
             let numbers = &line[3..flags.unwrap_or(line.len())];
             let offset = match numbers {
                 [] => None,
-                [x, y] => Some(Vec2::new(x.parse().ok()?, y.parse().ok()?)),
+                [x, y] => Some(Point { x: Num::read(x)?, y: Num::read(y)? }),
                 _ => return None,
             };
             let inherit = match flags {

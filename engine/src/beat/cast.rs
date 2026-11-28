@@ -126,6 +126,7 @@ impl Beat {
             | Beat::Motion(MotionBeat::WalkTo { who, .. })
             | Beat::View(ViewBeat::SpotlightAdd(Cam::Who(who), _))
             | Beat::Data(DataBeat::Position { who, .. })
+            | Beat::Data(DataBeat::BodyPoint { who, .. })
             | Beat::Play(PlayBeat::Control(Some(who)))
             | Beat::Screen(
                 ScreenBeat::Particles { on: Cam::Who(who), .. }

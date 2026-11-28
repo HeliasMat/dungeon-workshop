@@ -155,9 +155,21 @@ fn attach_said(film: &mut Film, line: &Line) {
         film.wrong_coded(line.number, codes::ATTACH_LOOP, format!("“{who}” cannot be attached to “{parent}”: {parent} already hangs on {who}"));
         return;
     }
+    // (Numbers as written, or found as the film plays: `{dx}`.)
+    let found = |name: &str| line.args.word(name).and_then(engine::Num::read).filter(|num| matches!(num, engine::Num::Var(_)));
     let offset = match (line.args.number("dx"), line.args.number("dy")) {
-        (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Some(glam::Vec2::new(x, y)),
+        (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Some(engine::Point { x: x.into(), y: y.into() }),
         _ if !line.args.has("dx") => None,
+        _ if line.args.has("dy") && (found("dx").is_some() || found("dy").is_some()) => {
+            let num = |name: &str| found(name).or_else(|| line.args.number(name).map(engine::Num::Lit));
+            match (num("dx"), num("dy")) {
+                (Some(x), Some(y)) => Some(engine::Point { x, y }),
+                _ => {
+                    film.wrong_coded(line.number, codes::VALUE_TYPE, format!("an offset, dx dy in pixels (attach {who} {parent} 0 -8)"));
+                    return;
+                }
+            }
+        }
         _ => {
             film.wrong_coded(line.number, codes::VALUE_TYPE, format!("an offset, dx dy in pixels (attach {who} {parent} 0 -8)"));
             return;

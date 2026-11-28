@@ -303,6 +303,50 @@ impl Stage {
     }
 }
 
+/// A part of someone's body a film reads where it is (`bodypoint`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BodyPart {
+    Head,
+    Hands,
+    Middle,
+    /// The top of its picture.
+    Top,
+}
+
+impl BodyPart {
+    /// The parts, by their words.
+    pub const WORDS: [(&'static str, BodyPart); 4] = [("head", BodyPart::Head), ("hands", BodyPart::Hands), ("middle", BodyPart::Middle), ("top", BodyPart::Top)];
+
+    pub fn named(word: &str) -> Option<BodyPart> {
+        BodyPart::WORDS.iter().find(|(known, _)| *known == word).map(|(_, part)| *part)
+    }
+}
+
+impl Stage {
+    /// Where a part of someone is now, on the place, as it is drawn: its
+    /// sprite's own points (turned and grown with it), in the air as high
+    /// as it is; its picture's top. A sprite that says none: about where
+    /// they are on one of usual size.
+    pub fn body_point(&self, who: Who, part: BodyPart) -> Option<Vec2> {
+        /// About how high a head, hands and middle are, with no points said.
+        const USUAL: [f32; 3] = [18.0, 9.0, 10.0];
+        let actor = self.cast.get(&who)?;
+        let feet = actor.shown_at() - Vec2::new(0.0, actor.shown_height() - actor.sunk);
+        let (flip, scale) = (if actor.flipped { -1.0 } else { 1.0 }, actor.looks.scale);
+        let point = |at: usize| actor.body.map(|body| feet + body.now[at] * Vec2::new(flip, 1.0) * scale);
+        let usual = |high: f32| feet - Vec2::new(0.0, high * scale);
+        Some(match part {
+            BodyPart::Head => point(Body::HEAD).unwrap_or_else(|| usual(USUAL[0])),
+            BodyPart::Hands => actor.body.map(|body| feet + body.hands() * Vec2::new(flip, 1.0) * scale).unwrap_or_else(|| usual(USUAL[1])),
+            BodyPart::Middle => point(Body::MIDDLE).unwrap_or_else(|| usual(USUAL[2])),
+            BodyPart::Top => match actor.drawn {
+                Some(drawn) => feet - Vec2::new(0.0, drawn.y * scale),
+                None => point(Body::HEAD).unwrap_or_else(|| usual(USUAL[0])) - Vec2::new(0.0, 6.0 * scale),
+            },
+        })
+    }
+}
+
 impl Actor {
     /// Who has it, if anyone does.
     pub fn carried(&self) -> bool {

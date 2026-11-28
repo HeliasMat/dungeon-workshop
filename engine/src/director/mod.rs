@@ -12,7 +12,7 @@ use glam::Vec2;
 
 use crate::base::*;
 use crate::beat::*;
-use crate::stage::{Gauge, Stage};
+use crate::stage::{BodyPart, Gauge, Stage};
 use crate::vocabulary::{GameAsk, Vocabulary};
 use crate::who::Who;
 

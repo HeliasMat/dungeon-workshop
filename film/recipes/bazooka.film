@@ -18,25 +18,27 @@ define shoulder who:pokemon what:word
   wait 16f
 end
 
-# He aims at the target: the crosshair comes onto the target, drifts, then locks on, blinking white, with a beep. It follows the target while it moves.
+# He aims at the target: the crosshair comes onto the target, drifts, then locks on its middle (wherever its body puts it, small or tall), blinking white, with a beep. It follows the target while it moves.
 define aim who:pokemon at target:pokemon
   who face target
   who hold crosshair
   wield crosshair off
   crosshair shadow off
   prop crosshair z 40
-  crosshair attach target -10 -13
+  let dx = target.middle_x - target.x
+  let dy = target.middle_y - target.y + 4
+  crosshair attach target {dx - 10} {dy - 7}
   sound click
   wait 9f
-  crosshair attach target 7 -1
+  crosshair attach target {dx + 7} {dy + 5}
   sound click
   wait 9f
-  crosshair attach target -4 -10
+  crosshair attach target {dx - 4} {dy - 4}
   sound click
   wait 9f
-  crosshair attach target 2 -5
+  crosshair attach target {dx + 2} {dy + 1}
   wait 7f
-  crosshair attach target 0 -6
+  crosshair attach target {dx} {dy}
   repeat 3
     prop crosshair flash white flash_amount 1
     sound click

@@ -100,10 +100,10 @@ mod tests {
             NodeBeat::Attach {
                 node: NodeRef::Named("robot.bras".to_string()),
                 to: NodeRef::Named("robot".to_string()),
-                offset: Some(Vec2::new(4.0, -12.5)),
+                offset: Some(Vec2::new(4.0, -12.5).into()),
                 inherit: Inherit { scale: false, opacity: false, colour: false, ..Inherit::default() },
             },
-            NodeBeat::Attach { node: NodeRef::Halo(0), to: pika.clone(), offset: Some(Vec2::ZERO), inherit: Inherit::NONE },
+            NodeBeat::Attach { node: NodeRef::Halo(0), to: pika.clone(), offset: Some(Vec2::ZERO.into()), inherit: Inherit::NONE },
             NodeBeat::Detach(NodeRef::Named("robot.bras".to_string())),
             NodeBeat::Animate {
                 node: pika.clone(),
@@ -186,7 +186,7 @@ mod tests {
             Some(Beat::Node(NodeBeat::Attach {
                 node: NodeRef::Who(Who::Monster(25)),
                 to: NodeRef::Named("raft".to_string()),
-                offset: Some(Vec2::new(0.0, -8.0)),
+                offset: Some(Vec2::new(0.0, -8.0).into()),
                 inherit: Inherit { pos: true, angle: true, scale: false, opacity: false, colour: false },
             }))
         );

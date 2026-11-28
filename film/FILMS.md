@@ -621,7 +621,7 @@ after 5s: cease noises
 when clock > 600: narrator: Time goes by.
 ```
 
-- **Arithmetic**: `+ - * / %`, `< <= > >= = !=`, `and`, `or`, `not`; `chance(40)`, `random(1, 6)`, `min`, `max`, `abs`, `distance(a, b)`, `a.x`, `a.y`; inside a line of words, between braces: `put a {b.x + 16} {b.y}`.
+- **Arithmetic**: `+ - * / %`, `< <= > >= = !=`, `and`, `or`, `not`; `chance(40)`, `random(1, 6)`, `min`, `max`, `abs`, `distance(a, b)`, `a.x`, `a.y`, the body as drawn now: `a.head_x`, `a.head_y`, `a.hands_x`, `a.hands_y`, `a.middle_x`, `a.middle_y`, `a.top` (a crosshair on whoever it is, small or tall: `crosshair attach a {a.middle_x - a.x} {a.middle_y - a.y}`); inside a line of words, between braces: `put a {b.x + 16} {b.y}`.
 - **Blocks**: `if` / `else if` / `else`, `while`, `repeat n` (n written out: the lines are copied; a calculation: a loop), `for each x in [..]`, `break`, `next`; `when <test>`, `every`, `after`: running beside the film (`as name`, `cease name`), on one line (`: line`) or as a block until `end`.
 - **Choices**: `choice`, one `option …` line per answer, then `end`.
 
@@ -971,7 +971,7 @@ Tests (`film/src/tests/docs.rs`) check that this table is the code's, that each 
 | `finish` |  | `fights` | by the line | `finish who:pokemon target:pokemon move...`: The finishing blow: time slowed, the screen white, the move; the one struck faints, and the music falls silent a moment over them. |
 | `reel` |  | `fishing/line` | by the line | `reel who:pokemon catch what:word`: He reels in what bit: it flies out of the water and lands beside him. |
 | `shoulder` |  | `bazooka` | by the line | `shoulder who:pokemon what:word`: He swings a bazooka (or any long picture of ours drawn pointing right) onto his far shoulder: it points the way he faces and turns with him. `fire` shoots from `bazooka`. |
-| `aim` |  | `bazooka` | by the line | `aim who:pokemon at target:pokemon`: He aims at the target: the crosshair comes onto the target, drifts, then locks on, blinking white, with a beep. It follows the target while it moves. |
+| `aim` |  | `bazooka` | by the line | `aim who:pokemon at target:pokemon`: He aims at the target: the crosshair comes onto the target, drifts, then locks on its middle (wherever its body puts it, small or tall), blinking white, with a beep. It follows the target while it moves. |
 | `fire` |  | `bazooka` | by the line | `fire who:pokemon at target:pokemon miss`: He fires and the target dodges at the last moment: the rocket flies on past and blows up behind. |
 | `arm` |  | `grenade` | by the line | `arm who:pokemon what:thing`: He pulls the pin: the grenade in his hands, a click, a little start. |
 | `lob` |  | `grenade` | by the line | `lob who:pokemon what:thing at x:number y:number`: He lobs it in a high arc to a point of the place: it lands with a click, rolls on a little the way it flew, beeps twice blinking red, and blows up there. |
