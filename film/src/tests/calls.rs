@@ -119,3 +119,14 @@ fn a_team_is_typed_as_a_team() {
         assert_eq!(lines.iter().filter(|fields| fields[0] == "jump").count(), 2, "{ty}: {lines:?}");
     }
 }
+
+#[test]
+fn a_task_ends_is_waited_for_and_reacted_to() {
+    let film = "scene: beach pikachu piplup\npikachu walk to 300 200 & as trip\nwhen trip ends\n  piplup jump\nend\nwait until trip ends\npikachu jump\n";
+    let (lines, problems) = engine_lines(film);
+    assert!(problems.is_empty(), "{problems:?}");
+    let waits = lines.iter().filter(|fields| fields[0] == "waituntil" && fields.iter().any(|field| field == "_task_trip_done")).count();
+    assert_eq!(waits, 2, "{lines:?}");
+    let (_, problems) = engine_lines("scene: beach pikachu\nwait until nothing ends\n");
+    assert!(problems.iter().any(|problem| problem.contains("no task is named")), "{problems:?}");
+}

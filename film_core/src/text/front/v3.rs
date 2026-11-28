@@ -333,7 +333,7 @@ impl Lower<'_> {
 }
 
 /// The events the engine watches (`engine::script::events`).
-const PLAYED_EVENTS: [&str; 11] = ["near", "sees", "could_see", "hits", "touches", "strikes", "goes_off", "ko", "arrives", "leaves", "after"];
+const PLAYED_EVENTS: [&str; 12] = ["near", "sees", "could_see", "hits", "touches", "strikes", "goes_off", "ko", "arrives", "leaves", "after", "ends"];
 
 /// Where an event is written.
 fn event_span(event: &Event) -> Span {

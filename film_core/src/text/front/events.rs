@@ -141,8 +141,27 @@ impl Lower<'_> {
         Some(id)
     }
 
+    /// `t ends`: the test that a task named is over, of itself or stopped.
+    pub(super) fn task_ends(&mut self, event: &Event) -> Option<Test> {
+        let Event::Happens(Happening { who, verb, other: None, .. }) = event else { return None };
+        if verb.text != "ends" {
+            return None;
+        }
+        if !self.tasks.contains(&who.text) {
+            self.error(who.span, format!("“{} ends”: no task is named “{}” (“& as {}”)", who.text, who.text, who.text));
+            return Some(Test { any: Vec::new() });
+        }
+        let name = crate::words::plain(&who.text);
+        let over = |what: &str| vec![Condition { var: engine::task_var(&name, what), compare: Compare::Equal, value: Value::Number(1.0) }];
+        Some(Test { any: vec![over("done"), over("stopped")] })
+    }
+
     /// Waits for an event the engine watches (`until`, a branch, `wait until`).
     pub(super) fn wait_event(&mut self, event: &Event, number: usize) {
+        if let Some(ends) = self.task_ends(event) {
+            self.flow(number, FlowBeat::WaitUntil(ends));
+            return;
+        }
         if let Some(id) = self.watch(event, false, number) {
             self.flow(number, FlowBeat::WaitUntil(compared(&pending_var(id), Compare::Greater, "0")));
         }
@@ -151,6 +170,16 @@ impl Lower<'_> {
     /// `when e … end`: beside the film, once the event happens; not waited
     /// for at its block's end (stopped there if it has not happened).
     pub(super) fn when_event(&mut self, block: &Block, event: &Event, number: usize) {
+        // (`when t ends`: once the task is over.)
+        if let Some(ends) = self.task_ends(event) {
+            let name = block.named.as_ref().map_or_else(|| format!("when{}", self.temp()), |name| name.text.clone());
+            self.open(number, format!("_endless {name}"));
+            self.flow(number, FlowBeat::WaitUntil(ends));
+            let body = self.apart(&block.body);
+            self.out.extend(body);
+            self.close();
+            return;
+        }
         let Some(id) = self.watch(event, true, number) else { return };
         // (Never waited for: one whose event did not happen is stopped at its block's end.)
         let name = block.named.as_ref().map_or_else(|| format!("when{id}"), |name| name.text.clone());
