@@ -78,6 +78,13 @@ impl Play {
                 left = left.saturating_sub(frame.ticks);
                 here
             });
+            // (One that covers the screen, a haze, a storm: over the whole
+            // view, whoever it was told on.)
+            if let Some(frame) = frame.filter(|_| shown.art.screen) {
+                let middle = view.screen / 2.0;
+                world.sprite(frame, (middle.x as i32, middle.y as i32), view.close, [255.0; 3], 1.0);
+                continue;
+            }
             if let Some(frame) = frame {
                 // (Its head, a hand, its middle on the step it shows: a move
                 // leaves from its mouth as it opens it.)
