@@ -18,7 +18,7 @@ use glam::Vec2;
 use crate::base::*;
 use crate::beat::*;
 use crate::director::{Call, Director, LINE, Mark, StoryEvent, without_tags};
-use crate::problem::{point, told};
+use crate::problem::{SeenKind, point, told};
 use crate::stage::{Stage, attribute};
 use crate::vocabulary::Vocabulary;
 use crate::who::Who;
@@ -26,6 +26,7 @@ use diagnostics::Diagnostic;
 use diagnostics::Said;
 
 mod bodies;
+mod defects;
 mod framing;
 mod sight;
 mod spoken;

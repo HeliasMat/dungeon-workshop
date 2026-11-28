@@ -8,6 +8,149 @@ use std::fmt;
 /// plays as asked, to be looked at), then the family (`PROP`, `VALUE`,
 /// `NODE`...), then what. A code is never renamed nor given another
 /// meaning: new ones are added. [`codes::ALL`] tells each.
+/// What a rehearsal sees as a film plays, by its kind (`Seen::kind`): each
+/// with its word, its code as a remark, what it is, whether it counts (a
+/// remark; the others are details), and whether `check --strict` fails on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum SeenKind {
+    View,
+    Absent,
+    Wall,
+    On,
+    Stuck,
+    Through,
+    Fast,
+    Pops,
+    Sound,
+    Frame,
+    Field,
+    Thing,
+    Cut,
+    Crowd,
+    Line,
+    Item,
+    Painted,
+    Place,
+    /// Someone walks out of the picture and stays there, never gone (no
+    /// exit, fade or smoke): a body left about off the frame.
+    Strays,
+    /// A bar of life over one fainted, fading out or gone.
+    Bar,
+    /// A thing held that covers most of who holds it.
+    Covered,
+    /// An animation asked of someone its sprite does not have, or a way
+    /// with no steps: its idle shows instead.
+    Unanimated,
+    Other,
+}
+
+impl SeenKind {
+    /// Every kind but `Other`.
+    pub const ALL: [SeenKind; 22] = [
+        SeenKind::View,
+        SeenKind::Absent,
+        SeenKind::Wall,
+        SeenKind::On,
+        SeenKind::Stuck,
+        SeenKind::Through,
+        SeenKind::Fast,
+        SeenKind::Pops,
+        SeenKind::Sound,
+        SeenKind::Frame,
+        SeenKind::Field,
+        SeenKind::Thing,
+        SeenKind::Cut,
+        SeenKind::Crowd,
+        SeenKind::Line,
+        SeenKind::Item,
+        SeenKind::Painted,
+        SeenKind::Place,
+        SeenKind::Strays,
+        SeenKind::Bar,
+        SeenKind::Covered,
+        SeenKind::Unanimated,
+    ];
+
+    /// Its word, its code, what it is.
+    const fn told(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            SeenKind::View => ("view", "R-PLAY-VIEW", "who speaks is out of the picture, or hidden by the box"),
+            SeenKind::Absent => ("absent", "R-PLAY-ABSENT", "the one spoken to is not in the picture"),
+            SeenKind::Wall => ("wall", "R-PLAY-WALL", "a body at rest inside the backdrop"),
+            SeenKind::On => ("on", "R-PLAY-ON", "two bodies at rest on one another"),
+            SeenKind::Stuck => ("stuck", "R-PLAY-STUCK", "a walk that does not move forward"),
+            SeenKind::Through => ("through", "R-PLAY-THROUGH", "a walk through the backdrop"),
+            SeenKind::Fast => ("fast", "R-PLAY-FAST", "a line gone before it could be read"),
+            SeenKind::Pops => ("pops", "R-PLAY-POPS", "someone appears or disappears all at once, in the picture"),
+            SeenKind::Sound => ("sound", "R-PLAY-SOUND", "a sound waited for whose length is not known"),
+            SeenKind::Frame => ("frame", "R-PLAY-FRAME", "the shot or the fight keeps someone who stays out of the picture"),
+            SeenKind::Field => ("field", "R-PLAY-FIELD", "someone of the crowd on a fight's field"),
+            SeenKind::Thing => ("thing", "R-PLAY-THING", "a thing put inside the backdrop"),
+            SeenKind::Cut => ("cut", "R-PLAY-CUT", "a large body cut by the edge of the picture"),
+            SeenKind::Crowd => ("crowd", "R-PLAY-CROWD", "the crowd, placed otherwise than written"),
+            SeenKind::Line => ("line", "R-PLAY-LINE", "what the game notes about a line"),
+            SeenKind::Item => ("item", "R-PLAY-ITEM", "an item held or put otherwise than written"),
+            SeenKind::Painted => ("painted", "R-PLAY-PAINTED", "a variant shown from a side it is not painted from"),
+            SeenKind::Place => ("place", "R-PLAY-PLACE", "a place found otherwise than written"),
+            SeenKind::Strays => ("strays", "R-PLAY-STRAYS", "someone walks out of the picture and stays there, never gone (no exit, fade or smoke)"),
+            SeenKind::Bar => ("bar", "R-PLAY-BAR", "a bar of life shows over one fainted, fading out or gone"),
+            SeenKind::Covered => ("covered", "R-PLAY-COVERED", "a thing held covers most of who holds it"),
+            SeenKind::Unanimated => ("unanimated", "R-PLAY-UNANIMATED", "an animation its sprite does not have, or a way with no steps: its idle shows"),
+            SeenKind::Other => ("other", "R-PLAY-OTHER", "what the game sees, of another kind"),
+        }
+    }
+
+    pub const fn word(self) -> &'static str {
+        self.told().0
+    }
+
+    pub const fn code(self) -> &'static str {
+        self.told().1
+    }
+
+    pub const fn meaning(self) -> &'static str {
+        self.told().2
+    }
+
+    /// By its word (`Other` for none).
+    pub fn named(word: &str) -> SeenKind {
+        SeenKind::ALL.into_iter().find(|kind| kind.word() == word).unwrap_or(SeenKind::Other)
+    }
+
+    /// What is seen wrong on the screen, whatever the scene means: a remark;
+    /// any other kind, a detail.
+    pub const fn counts(self) -> bool {
+        matches!(
+            self,
+            SeenKind::View
+                | SeenKind::Absent
+                | SeenKind::Wall
+                | SeenKind::On
+                | SeenKind::Stuck
+                | SeenKind::Through
+                | SeenKind::Fast
+                | SeenKind::Pops
+                | SeenKind::Sound
+                | SeenKind::Strays
+                | SeenKind::Bar
+                | SeenKind::Covered
+                | SeenKind::Unanimated
+        )
+    }
+
+    /// What `scene_player check --strict` fails on: the defects a film must
+    /// never ship with, each time it is seen (never a detail there).
+    pub const fn strict(self) -> bool {
+        matches!(self, SeenKind::Strays | SeenKind::Bar | SeenKind::Covered | SeenKind::Unanimated)
+    }
+}
+
+impl fmt::Display for SeenKind {
+    fn fmt(&self, out: &mut fmt::Formatter) -> fmt::Result {
+        out.write_str(self.word())
+    }
+}
+
 pub mod codes {
     /// No property has that name (the nearest are given).
     pub const PROP_UNKNOWN: &str = "E-PROP-UNKNOWN";
@@ -54,46 +197,24 @@ pub mod codes {
     /// A value past what the registry advises: played as asked.
     pub const OUT_OF_RANGE: &str = "R-OUT-OF-RANGE";
 
-    /// What a rehearsal sees as the film plays, by its kind (`Seen::kind`):
-    /// the kind, its code as a remark, what it is.
-    pub const SEEN: &[(&str, &str, &str)] = &[
-        ("view", "R-PLAY-VIEW", "who speaks is out of the picture, or hidden by the box"),
-        ("absent", "R-PLAY-ABSENT", "the one spoken to is not in the picture"),
-        ("wall", "R-PLAY-WALL", "a body at rest inside the backdrop"),
-        ("on", "R-PLAY-ON", "two bodies at rest on one another"),
-        ("stuck", "R-PLAY-STUCK", "a walk that does not move forward"),
-        ("through", "R-PLAY-THROUGH", "a walk through the backdrop"),
-        ("fast", "R-PLAY-FAST", "a line gone before it could be read"),
-        ("pops", "R-PLAY-POPS", "someone appears or disappears all at once, in the picture"),
-        ("sound", "R-PLAY-SOUND", "a sound waited for whose length is not known"),
-        ("frame", "R-PLAY-FRAME", "the shot or the fight keeps someone who stays out of the picture"),
-        ("field", "R-PLAY-FIELD", "someone of the crowd on a fight's field"),
-        ("thing", "R-PLAY-THING", "a thing put inside the backdrop"),
-        ("cut", "R-PLAY-CUT", "a large body cut by the edge of the picture"),
-        ("crowd", "R-PLAY-CROWD", "the crowd, placed otherwise than written"),
-        ("line", "R-PLAY-LINE", "what the game notes about a line"),
-        ("item", "R-PLAY-ITEM", "an item held or put otherwise than written"),
-        ("painted", "R-PLAY-PAINTED", "a variant shown from a side it is not painted from"),
-        ("place", "R-PLAY-PLACE", "a place found otherwise than written"),
-    ];
     /// A place the stage could not find as written, as the film played.
     pub const SEEN_WRONG: &str = "E-PLAY-PLACE";
-    /// What a rehearsal saw, of no kind above.
+    /// What a rehearsal saw, of no kind of its own.
     pub const SEEN_OTHER: &str = "R-PLAY-OTHER";
 
     /// The code of what a rehearsal saw: by its kind, a remark; wrong (the
     /// film does not play as written), [`SEEN_WRONG`].
-    pub fn seen(kind: &str, wrong: bool) -> &'static str {
+    pub fn seen(kind: super::SeenKind, wrong: bool) -> &'static str {
         match wrong {
             true => SEEN_WRONG,
-            false => SEEN.iter().find(|(known, ..)| *known == kind).map_or(SEEN_OTHER, |(_, code, _)| code),
+            false => kind.code(),
         }
     }
 
     /// The codes of what a rehearsal sees, with what each means.
     pub fn seen_all() -> Vec<(&'static str, &'static str)> {
-        let seen = SEEN.iter().map(|(_, code, meaning)| (*code, *meaning));
-        seen.chain([(SEEN_WRONG, "a place the scene does not find as written"), (SEEN_OTHER, "what the game sees, of another kind")]).collect()
+        let seen = super::SeenKind::ALL.iter().map(|kind| (kind.code(), kind.meaning()));
+        seen.chain([(SEEN_WRONG, "a place the scene does not find as written"), (SEEN_OTHER, super::SeenKind::Other.meaning())]).collect()
     }
 
     /// Every code of the engine, with what it means: those given here, then
@@ -238,9 +359,12 @@ mod tests {
 
     #[test]
     fn what_is_seen_has_a_code_by_its_kind() {
-        assert_eq!(codes::seen("view", false), "R-PLAY-VIEW");
-        assert_eq!(codes::seen("place", true), codes::SEEN_WRONG);
-        assert_eq!(codes::seen("whatever", false), codes::SEEN_OTHER);
+        assert_eq!(codes::seen(SeenKind::View, false), "R-PLAY-VIEW");
+        assert_eq!(codes::seen(SeenKind::Place, true), codes::SEEN_WRONG);
+        assert_eq!(codes::seen(SeenKind::Other, false), codes::SEEN_OTHER);
+        for kind in SeenKind::ALL {
+            assert_eq!(SeenKind::named(kind.word()), kind);
+        }
     }
 
     #[test]

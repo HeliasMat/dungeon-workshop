@@ -5,12 +5,12 @@ use crate::vocabulary::SAMPLE;
 
 /// How many of that kind were told.
 fn told(watch: &Watch, kind: &str) -> usize {
-    watch.remarks.iter().filter(|seen| seen.kind == kind).count()
+    watch.remarks.iter().filter(|seen| seen.kind.word() == kind).count()
 }
 
 /// Whether that kind was told as a remark (not a detail).
 fn remarked(watch: &Watch, kind: &str) -> bool {
-    watch.remarks.iter().any(|seen| seen.kind == kind && !seen.small)
+    watch.remarks.iter().any(|seen| seen.kind.word() == kind && !seen.small)
 }
 
 /// Whether that kind was told, as a detail only.
@@ -38,7 +38,7 @@ fn what_is_seen_as_a_film_goes_by_is_told_with_its_line() {
     for _ in 0..60 {
         watch.look(&director, &stage, Vec2::new(100.0, 100.0), None);
     }
-    assert!(watch.remarks.iter().any(|seen| seen.line == 12 && seen.kind == "wall" && !seen.small), "{:?}", watch.remarks);
+    assert!(watch.remarks.iter().any(|seen| seen.line == 12 && seen.kind.word() == "wall" && !seen.small), "{:?}", watch.remarks);
     assert!(remarked(&watch, "on"), "{:?}", watch.remarks);
     // (Two who fight may touch: nothing more is told of them.)
     let before = told(&watch, "on");
@@ -80,7 +80,7 @@ fn the_ground_tells_a_body_on_a_rock_and_a_walk_through_it() {
     }
     assert!(remarked(&watch, "wall"), "{:?}", watch.remarks);
     // (Said by the name of the spot there.)
-    assert!(watch.remarks.iter().any(|seen| seen.kind == "wall" && seen.text.contains("near “rock”")), "{:?}", watch.remarks);
+    assert!(watch.remarks.iter().any(|seen| seen.kind.word() == "wall" && seen.text.contains("near “rock”")), "{:?}", watch.remarks);
     let (mut watch, mut stage) = (Watch::default(), Stage::default());
     stage.place.ground = Some(rock_ground());
     stage.put(Who::Monster(2), Vec2::new(4.0, 28.0), 1);
@@ -185,7 +185,7 @@ fn what_the_films_showed_wrong_is_told() {
     for _ in 0..140 {
         watch.look(&director, &stage, Vec2::new(110.0, 100.0), Some("[CS:N]A[CR]: Where is Snorlax?"));
     }
-    let says = |words: &str| watch.remarks.iter().filter(|seen| seen.kind == "absent" && seen.text.contains(words)).count();
+    let says = |words: &str| watch.remarks.iter().filter(|seen| seen.kind.word() == "absent" && seen.text.contains(words)).count();
     assert_eq!(says("speaks of them"), 1, "{:?}", watch.remarks);
     assert_eq!(says("speaks to them"), 1, "{:?}", watch.remarks);
     assert!(remarked(&watch, "absent"), "{:?}", watch.remarks);
@@ -270,4 +270,101 @@ fn who_is_there_or_gone_at_once_is_told() {
     stage.put(b, Vec2::new(120.0, 100.0), 1);
     watch.look(&director, &stage, Vec2::new(100.0, 100.0), None);
     assert_eq!(told(&watch, "pops"), 0, "{:?}", watch.remarks);
+}
+
+/// Looks so many frames, the stage going on, the view still there.
+fn watched(watch: &mut Watch, stage: &mut Stage, frames: usize, centre: Vec2) {
+    let director = Director::default();
+    for _ in 0..frames {
+        stage.advance(1.0, 0.0, Some(centre));
+        watch.look(&director, stage, centre, None);
+    }
+}
+
+/// Who walks off the picture and stays there is told; who goes out by a
+/// side, never.
+#[test]
+fn who_strays_off_the_picture_without_going_is_told() {
+    let centre = Vec2::new(200.0, 100.0);
+    for leaves in [false, true] {
+        let (mut watch, mut stage) = (Watch::default(), Stage::default());
+        let who = Who::Monster(1);
+        stage.put(who, centre, 1);
+        watched(&mut watch, &mut stage, 10, centre);
+        match leaves {
+            false => stage.cast.get_mut(&who).expect("there").go(Vec2::new(500.0, 100.0), 60.0, false),
+            true => _ = stage.leave(who, &Exit::Side(Edge::Right), false, centre),
+        }
+        watched(&mut watch, &mut stage, 400, centre);
+        assert_eq!(remarked(&watch, "strays"), !leaves, "{leaves}: {:?}", watch.remarks);
+    }
+    assert!(SeenKind::Strays.strict() && !SeenKind::Wall.strict());
+}
+
+/// A bar empty over one who fainted and lies there, told; none once its
+/// bar is off.
+#[test]
+fn a_bar_over_one_fainted_is_told() {
+    let centre = Vec2::new(100.0, 100.0);
+    for off in [false, true] {
+        let (mut watch, mut stage) = (Watch::default(), Stage::default());
+        let who = Who::Monster(3);
+        stage.put(who, centre, 1);
+        stage.direct(Beat::Body(BodyBeat::Bar { who, share: Some(0.0) }), centre);
+        if off {
+            stage.direct(Beat::Body(BodyBeat::Bar { who, share: None }), centre);
+        }
+        watched(&mut watch, &mut stage, 90, centre);
+        assert_eq!(remarked(&watch, "bar"), !off, "{off}: {:?}", watch.remarks);
+    }
+}
+
+/// A thing held before a small holder, hiding most of him, told; one held
+/// by his side (as the engine holds a big one), not.
+#[test]
+fn a_thing_held_over_its_holder_is_told() {
+    let centre = Vec2::new(100.0, 100.0);
+    for small in [false, true] {
+        let (mut watch, mut stage) = (Watch::default(), Stage::default());
+        let (who, thing) = (Who::Monster(4), Who::Drawn { picture: 1, copy: 0 });
+        stage.put(who, centre, 1);
+        stage.put(thing, centre, 1);
+        stage.direct(Beat::Body(BodyBeat::Carry { what: thing, by: Some(who), hands: true }), centre);
+        let director = Director::default();
+        for _ in 0..60 {
+            let body = crate::stage::Body { now: [Vec2::new(0.0, -16.0), Vec2::new(-3.0, -8.0), Vec2::new(3.0, -8.0), Vec2::new(0.0, -8.0)], standing: [Vec2::ZERO; 4] };
+            stage.cast.get_mut(&who).expect("there").body = Some(body);
+            stage.cast.get_mut(&who).expect("there").drawn = Some(Vec2::new(16.0, 18.0));
+            stage.cast.get_mut(&thing).expect("there").drawn = Some(if small { Vec2::new(5.0, 5.0) } else { Vec2::new(14.0, 16.0) });
+            stage.advance(1.0, 0.0, Some(centre));
+            watch.look(&director, &stage, centre, None);
+        }
+        // (The engine holds the big one aside: nothing is hidden either way.)
+        assert!(!remarked(&watch, "covered"), "{small}: {:?}", watch.remarks);
+        // (Put back before him, as it was held before: told.)
+        if !small {
+            for _ in 0..40 {
+                let actor = stage.cast.get_mut(&thing).expect("there");
+                actor.habits.carried_by = Some(who);
+                actor.position = centre + Vec2::new(0.0, 2.0);
+                actor.air.height = 3.0;
+                watch.look(&director, &stage, centre, None);
+            }
+            assert!(remarked(&watch, "covered"), "{:?}", watch.remarks);
+        }
+    }
+}
+
+/// An animation its sprite lacks, for half a second, told; one it has, not.
+#[test]
+fn an_animation_its_sprite_lacks_is_told() {
+    let centre = Vec2::new(100.0, 100.0);
+    for lacks in [false, true] {
+        let (mut watch, mut stage) = (Watch::default(), Stage::default());
+        let who = Who::Monster(5);
+        stage.put(who, centre, 1);
+        stage.cast.get_mut(&who).expect("there").lacks = lacks.then_some(12);
+        watched(&mut watch, &mut stage, 60, centre);
+        assert_eq!(remarked(&watch, "unanimated"), lacks, "{lacks}: {:?}", watch.remarks);
+    }
 }

@@ -1,0 +1,8 @@
+# A defect check --strict fails on (R-PLAY-STRAYS): one walks off the picture and stays there.
+scene: beach kecleon marill
+kecleon put 300 205
+marill put 420 205
+glide to marill
+wait 1s
+kecleon walk to 40 205
+wait 3s

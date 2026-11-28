@@ -52,6 +52,10 @@ pub struct Actor {
     /// size, as the one showing it says (none: not said): where what one
     /// holds goes, so as not to cover who holds it.
     pub drawn: Option<Vec2>,
+    /// An animation a line asked of it that its sprite does not have, or
+    /// whose way shows no steps, as the one showing it says: its idle shows
+    /// instead (a rehearsal tells it).
+    pub lacks: Option<usize>,
     pub(crate) way: Way,
     pub(crate) air: Air,
     pub(crate) habits: Habits,
@@ -75,6 +79,7 @@ impl Actor {
             hits: 0,
             body: None,
             drawn: None,
+            lacks: None,
             way: Way { to: position, left: 0.0, slide: false, pace: WALK, route: VecDeque::new(), running: false, then_face: None, halted: None },
             air: Air {
                 height: 0.0,

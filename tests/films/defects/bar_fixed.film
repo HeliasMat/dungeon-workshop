@@ -1,0 +1,6 @@
+# Its fix: the bar off.
+scene: beach kecleon
+kecleon bar 0 to 0
+wait 10f
+kecleon bar off
+wait 2s

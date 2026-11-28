@@ -1,0 +1,4 @@
+# A defect check --strict fails on (R-PLAY-BAR): an empty bar of life stays over one who fainted.
+scene: beach kecleon
+kecleon bar 0 to 0
+wait 3s

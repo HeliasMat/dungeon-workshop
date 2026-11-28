@@ -1,0 +1,4 @@
+# A defect check --strict fails on (R-PLAY-UNANIMATED): an animation its sprite does not have.
+scene: beach magikarp
+magikarp anim Sit loop
+wait 2s

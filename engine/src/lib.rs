@@ -52,7 +52,7 @@ pub use director::{
 pub use director::{LETTERS_A_FRAME, SHORTEST_LINE, least_shown, letters, line_frames, read_after, units, writing_frames};
 pub use language::{Lines, Script, read_fields, read_scene, speaker};
 pub use lint::Checker;
-pub use problem::{ParseError, codes};
+pub use problem::{ParseError, SeenKind, codes};
 pub use rehearsal::{Rehearsal, Seen, Watch, rehearse};
 pub use stage::framed;
 pub use stage::node;

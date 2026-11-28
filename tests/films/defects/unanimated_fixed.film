@@ -1,0 +1,4 @@
+# Its fix: a pose its sprite has.
+scene: beach magikarp
+magikarp pose sleep
+wait 2s

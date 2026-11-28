@@ -1,0 +1,8 @@
+# Its fix: out by a side, gone.
+scene: beach kecleon marill
+kecleon put 300 205
+marill put 420 205
+glide to marill
+wait 1s
+kecleon exit left
+wait 3s

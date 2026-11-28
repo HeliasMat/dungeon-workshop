@@ -162,13 +162,13 @@ scene_player ids library/films/my_film.film",
 scene_player format library/films/my_film.film",
     ),
     Command {
-        flags: &["--all", "--no-play", "--json"],
+        flags: &["--all", "--no-play", "--json", "--strict"],
         ..command(
             "check",
             "<film> [films...]",
             1,
             "checks the film and plays it at once, without a window: what is wrong",
-            "Gives its length and, scene by scene, the remarks, numbered, with their correction: who speaks,\nor who is spoken to, out of the picture; a K.O. who speaks; a body in the scenery or on another;\na walk blocked or through the scenery; a line too fast; who appears or disappears all at once. --all: the details too (a place\nadjusted, a variant, a body cut by the edge, the crowd, what the reading notes). Fails if there are problems.\n--no-play: only reads them again, without playing them (scenes .txt too), faster, without the remarks on the picture.\n--json: one line of JSON (code, line, column, message, closest, correction of each problem; film/FILMS.md \"For agents\").\nscene_player check example\nscene_player check library/trials/*.scene --no-play",
+            "Gives its length and, scene by scene, the remarks, numbered, with their correction: who speaks,\nor who is spoken to, out of the picture; a K.O. who speaks; a body in the scenery or on another;\na walk blocked or through the scenery; a line too fast; who appears or disappears all at once. --all: the details too (a place\nadjusted, a variant, a body cut by the edge, the crowd, what the reading notes). Fails if there are problems.\n--no-play: only reads them again, without playing them (scenes .txt too), faster, without the remarks on the picture.\n--json: one line of JSON (code, line, column, message, closest, correction of each problem; film/FILMS.md \"For agents\").\n--strict: fails too on the defects a film must never ship with, each told (never a detail): someone walked off the picture and left there,\na bar of life over one fainted or gone, a thing held over who holds it, an animation its sprite lacks.\nscene_player check example\nscene_player check library/trials/*.scene --no-play",
         )
     },
     Command {

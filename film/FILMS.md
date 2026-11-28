@@ -666,7 +666,7 @@ An agent does not see the window: it reads numbers. Every command that says some
 Each answer is an object: `command` (its word), `shape` (the version of these shapes: `1`; it goes up only if a field goes away or changes meaning, an added field leaves it as it is), then its fields, **keys sorted in alphabetical order**. Seconds are seconds as seen (slow motion included), to the hundredth; a point is `[x, y]`; a colour `#rrggbb` (`#rrggbbaa` if it is not fully opaque); nothing is `null`. Paths start from the project root, with `/`.
 
 - **A problem** (`check`): `{code, severity (error|remark|detail), source (read|play), line, column, end_column, message, closest [names], correction (the corrected line, or null), advice (what the message suggests after "→"), second, scene}`. Columns start at 1 and count letters.
-- **`check`**: `{films: [{film, path, version, plays, ok, duration_s, scenes: [{number, start_s, end_s}], problems: [..], remarks: [..], details: [..]}]}`; it fails (exit code 1) if a film has a problem.
+- **`check`**: `{films: [{film, path, version, plays, ok, duration_s, scenes: [{number, start_s, end_s}], problems: [..], remarks: [..], details: [..]}]}`; it fails (exit code 1) if a film has a problem. `check --strict` fails too on the defects a film must never ship with (`R-PLAY-STRAYS`, `R-PLAY-BAR`, `R-PLAY-COVERED`, `R-PLAY-UNANIMATED`), each a problem then (`severity` error, its own code), never a detail; their regression films are `tests/films/defects/`.
 - **`analyze`**: `{file, version, diagnostics: [{range: {start: {line, column}, end}, severity, code, message, notes, corrections: [{title, changes: [{range, text}]}]}], plan: [{kind, name, detail, line, end}]}`.
 - **`state`**: `{film, duration_s, moments: [M]}`, and each moment `M`: `{asked, image, second, scene, line, place, cameras: [{name, center, zoom, screen, follows, kept, glides}], box: {shown, upper, line_said}, bars, sound: {music, ambient, sounds: [{sound, name, volume, pan, loop}], recent: [{sound, volume, pan, since_s}]}, tracks: [P], nodes: [N]}`, and each track `P`: `{node, property, t, duration, value, keys, mode (once, loop, pingpong), route, ends}` (`t`, `duration` in seconds).
   Each node `N`: `{ref (m25, node:name, halo:0…), name, kind, properties: {name: value, … every property of its kind, resolved by the registry}, screen: {rect [x, y, w, h], in_frame, visible, covered, covered_by_nodes, covered_by_box, size [w, h], edges {left, upper, right, lower}}, body: {pose, walk, runs, to, statuses, hp}, parent, inherits, world: {position, angle, scale, opacity}, effects: [name]}` (`body` for a body or a thing; `parent` and `inherits`: what it hangs from and what it takes from it, `null` otherwise; `world`: as it is drawn, its parents counted; `effects`: `outline`, `glow`...).
@@ -769,6 +769,10 @@ Every problem has its code, a stable one: `E-…` an error (the film does not pl
 | `R-PLAY-ITEM` | an item held or put otherwise than written |
 | `R-PLAY-PAINTED` | a variant shown from a side it is not painted from |
 | `R-PLAY-PLACE` | a place found otherwise than written |
+| `R-PLAY-STRAYS` | someone walks out of the picture and stays there, never gone (no exit, fade or smoke) |
+| `R-PLAY-BAR` | a bar of life shows over one fainted, fading out or gone |
+| `R-PLAY-COVERED` | a thing held covers most of who holds it |
+| `R-PLAY-UNANIMATED` | an animation its sprite does not have, or a way with no steps: its idle shows |
 | `E-PLAY-PLACE` | a place the scene does not find as written |
 | `R-PLAY-OTHER` | what the game sees, of another kind |
 <!-- end of codes -->

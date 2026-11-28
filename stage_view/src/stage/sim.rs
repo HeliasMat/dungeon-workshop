@@ -322,7 +322,17 @@ impl Sim {
             let Some(actor) = self.stage.cast.get_mut(who) else {
                 continue;
             };
-            match actor.cue.take() {
+            let cue = actor.cue.take();
+            // (What a line asked, that its sprite does not have: its idle shows.)
+            let asked = match cue {
+                Some(Cue::Pose(pose)) => Some(pose_of(pose)),
+                Some(Cue::Anim { group, .. }) => Some(SCENE_ANIMATIONS + group),
+                _ => None,
+            };
+            if let Some(index) = asked {
+                actor.lacks = (!shown.has(index)).then_some(index);
+            }
+            match cue {
                 Some(Cue::Pose(pose)) => shown.start(pose_of(pose), false),
                 Some(Cue::Motion(group)) => shown.motion(group),
                 Some(Cue::Hurt) => shown.start(HURT, true),
@@ -356,6 +366,10 @@ impl Sim {
             let point = |at: (i32, i32)| Vec2::new(at.0 as f32, at.1 as f32);
             let now = shown.picture(way_of(actor.direction)).and_then(|frame| frame.points);
             actor.body = now.map(|now| Body { now: now.map(point), standing: [0, 1, 2, 3].map(|at| point(facts.art.point(monster, at))) });
+            // (A way its animation has no steps for: nothing of it shows.)
+            if shown.steps(way_of(actor.direction)).is_empty() {
+                actor.lacks = Some(shown.showing());
+            }
         }
         // (How big the pixels that show are: what is big for its holder is
         // held by its side; a film reads the top of one.)

@@ -296,7 +296,7 @@ impl Server {
             }
             Request::Check { play } => {
                 let loaded = self.loaded()?;
-                json::answer("check", json!({"films": [super::checking::checked(&loaded.piece, &data, play)]}))
+                json::answer("check", json!({"films": [super::checking::checked(&loaded.piece, &data, play, super::checking::Strictness::default())]}))
             }
             Request::Chrono { moments } => {
                 let loaded = self.loaded()?;

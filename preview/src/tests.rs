@@ -132,3 +132,21 @@ fn a_change_late_in_a_film_plays_from_the_last_moment_still_true_as_if_played_fr
         }
     }
 }
+
+/// The regression films of `tests/films/defects/`: each defect `check
+/// --strict` fails on is seen in its bad film, never in its fixed one.
+#[test]
+#[ignore = "needs the extracted data/ (run with --ignored)"]
+fn each_defect_is_seen_in_its_bad_film_and_not_in_its_fix() {
+    let folder = assets::testing::root().join("tests/films/defects");
+    for (name, kind) in [("strays", engine::SeenKind::Strays), ("bar", engine::SeenKind::Bar), ("unanimated", engine::SeenKind::Unanimated)] {
+        for (fixed, version) in [(false, "bad"), (true, "fixed")] {
+            let text = std::fs::read_to_string(folder.join(format!("{name}_{version}.film"))).expect("the film");
+            let mut session = Session::new(&text, art().expect("the extracted data/"), tables());
+            let report = session.play();
+            assert!(report.read.iter().all(|problem| problem.is_remark()), "{name}_{version}: {:?}", report.read);
+            let seen = report.remarks.iter().any(|seen| seen.kind == kind && !seen.small);
+            assert_eq!(seen, !fixed, "{name}_{version}: {:?}", report.remarks);
+        }
+    }
+}

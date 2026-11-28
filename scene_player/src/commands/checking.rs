@@ -121,9 +121,23 @@ pub fn show(out: &mut String, piece: &Piece, told: &Told, problems: &[Diagnostic
     told.wrong.len()
 }
 
+/// How a check fails: on problems only, or (`strict`) on the defects a film
+/// must never ship with too (`engine::SeenKind::strict`), each a remark.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Strictness {
+    pub strict: bool,
+}
+
+impl Strictness {
+    /// Those remarks it fails on.
+    pub fn failing<'a>(self, remarks: &'a [Seen]) -> impl Iterator<Item = &'a Seen> {
+        remarks.iter().filter(move |seen| self.strict && seen.kind.strict())
+    }
+}
+
 /// Each film read and played through, what is wrong in each told: several
 /// at once, one a core, told in the order given.
-pub fn check(films: &[&String], context: &Arc<Context>, all: bool) -> Result<(), String> {
+pub fn check(films: &[&String], context: &Arc<Context>, all: bool, strictness: Strictness) -> Result<(), String> {
     let data = context.data.as_str();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let done = std::sync::Mutex::new(vec![None; films.len()]);
@@ -137,7 +151,7 @@ pub fn check(films: &[&String], context: &Arc<Context>, all: bool) -> Result<(),
                         return;
                     };
                     let mut out = String::new();
-                    let played = Piece::find(context, film).and_then(|piece| played_through(&mut out, &piece, data, all));
+                    let played = Piece::find(context, film).and_then(|piece| played_through(&mut out, &piece, data, all, strictness));
                     done.lock().unwrap_or_else(|poisoned| poisoned.into_inner())[at] = Some((out, played));
                 }
             });
@@ -158,20 +172,23 @@ pub fn check(films: &[&String], context: &Arc<Context>, all: bool) -> Result<(),
     }
 }
 
-/// A film read, played through, and told in `out`.
-pub fn played_through(out: &mut String, piece: &Piece, data: &str, all: bool) -> Result<(), String> {
+/// A film read, played through, and told in `out`; strict, it fails on
+/// the defects too.
+pub fn played_through(out: &mut String, piece: &Piece, data: &str, all: bool, strictness: Strictness) -> Result<(), String> {
     let problems = refused(piece, data)?;
     let told = rehearsed(piece)?;
-    match show(out, piece, &told, &problems, all) {
-        0 => Ok(()),
-        wrong => Err(format!("{}: {wrong} problem(s)", piece.name)),
+    let defects = strictness.failing(&told.remarks).count();
+    match (show(out, piece, &told, &problems, all), defects) {
+        (0, 0) => Ok(()),
+        (0, defects) => Err(format!("{}: {defects} defect(s) --strict fails on", piece.name)),
+        (wrong, _) => Err(format!("{}: {wrong} problem(s)", piece.name)),
     }
 }
 
 /// What is wrong in a film, for a program: what reading it found, then
 /// (`play`, and nothing wrong read) what playing it through saw; its
 /// length and its scenes. See "For agents" in `film/FILMS.md`.
-pub fn checked(piece: &Piece, data: &str, play: bool) -> Value {
+pub fn checked(piece: &Piece, data: &str, play: bool, strictness: Strictness) -> Value {
     let problems = read_through(piece, data);
     let says = |text: &str, mentions: &[engine::Mention]| piece.says(text, mentions);
     let mut wrong: Vec<Value> = Vec::new();
@@ -193,9 +210,15 @@ pub fn checked(piece: &Piece, data: &str, play: bool) -> Value {
         match piece.film().and_then(|film| rehearsed_film(piece, film)) {
             Ok(told) => {
                 let timeline = &told.timeline;
+                // (Strict: a defect counts as a problem.)
+                let failing: Vec<&Seen> = strictness.failing(&told.remarks).collect();
                 for (seen, is_wrong) in told.wrong.iter().map(|seen| (seen, true)).chain(told.remarks.iter().map(|seen| (seen, false))) {
-                    let value = json::Told::seen(seen, is_wrong, timeline.scene_at(seen.frame as usize)).json(&piece.text, &says);
-                    match (is_wrong, seen.small) {
+                    let mut value = json::Told::seen(seen, is_wrong, timeline.scene_at(seen.frame as usize)).json(&piece.text, &says);
+                    let defect = failing.contains(&seen);
+                    if defect {
+                        value["severity"] = json!("error");
+                    }
+                    match (is_wrong || defect, seen.small) {
                         (true, _) => wrong.push(value),
                         (false, true) => details.push(value),
                         (false, false) => remarks.push(value),
@@ -225,13 +248,13 @@ pub fn checked(piece: &Piece, data: &str, play: bool) -> Value {
 
 /// `check <films…> --json [--no-play]`: one line of JSON, every film;
 /// fails if one has problems.
-pub fn check_json(films: &[&String], context: &Arc<Context>, play: bool) -> Result<(), String> {
+pub fn check_json(films: &[&String], context: &Arc<Context>, play: bool, strictness: Strictness) -> Result<(), String> {
     let data = context.data.as_str();
     let mut checked_films = Vec::new();
     let mut wrong = 0;
     for film in films {
         let value = match Piece::find(context, film) {
-            Ok(piece) => checked(&piece, data, play),
+            Ok(piece) => checked(&piece, data, play, strictness),
             Err(why) => {
                 json!({"film": film, "ok": false, "problems": [{"code": ::film::codes::READ_WRONG, "severity": "erreur", "line": 0, "column": 1, "message": why}], "remarks": [], "details": []})
             }

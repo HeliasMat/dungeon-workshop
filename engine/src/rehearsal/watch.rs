@@ -9,16 +9,10 @@ pub(super) const LOOK_EVERY: u32 = 10;
 pub(super) const AT_REST: u32 = 30;
 pub(super) const ON_TOP: f32 = 12.0;
 pub(super) const MOST_TOLD: usize = 400;
-/// The remarks of a kind that count, in a scene: the others are details.
+/// The remarks of a kind that count, in a scene: the others are details
+/// (but for the kinds `check --strict` fails on: each counts, see
+/// `SeenKind::strict`). Which kinds are remarks: `SeenKind::counts`.
 pub(super) const MOST_OF_A_KIND: usize = 3;
-/// The kinds that are remarks: what is seen wrong on the screen, whatever the
-/// scene means. Who speaks, or is spoken to, out of sight (`view`, `absent`);
-/// a body in the scenery (`wall`), two on one another (`on`); a walk that
-/// goes nowhere or through the scenery (`stuck`, `through`); a line gone
-/// before it is read (`fast`); someone there or gone at once, in sight, with
-/// nothing to say why (`pops`); a sound waited for whose length is not
-/// known (`sound`). Any other is a detail.
-pub(super) const REMARKS: [&str; 9] = ["view", "absent", "wall", "on", "stuck", "through", "fast", "pops", "sound"];
 /// How many at most are looked at two by two.
 pub(super) const MOST_PAIRED: usize = 120;
 /// The frames someone walks without moving before it is said to be stuck.
@@ -53,8 +47,8 @@ pub struct Seen {
     pub line: i32,
     pub frame: u32,
     pub text: String,
-    /// Its kind (see `REMARKS`; `place`, a place the stage found otherwise).
-    pub kind: String,
+    /// Its kind (`SeenKind::Place`: a place the stage found otherwise).
+    pub kind: SeenKind,
     /// A detail: a place moved a little, one more of a kind seen already.
     pub small: bool,
     /// Those its text names (`diagnostics::Mention`).
@@ -85,6 +79,14 @@ pub struct Watch {
     pub(super) away: HashMap<Who, u32>,
     pub(super) cut: HashMap<Who, u32>,
     pub(super) unpainted: HashMap<Who, u32>,
+    /// Where each was last in the picture, in this scene; the frames each
+    /// has stayed off it since it walked out; a bar wrong, a thing held over
+    /// its holder, an animation lacking, so many frames.
+    pub(super) in_picture: HashMap<Who, Vec2>,
+    pub(super) strayed: HashMap<Who, u32>,
+    pub(super) barred: HashMap<Who, u32>,
+    pub(super) hidden_by: HashMap<Who, u32>,
+    pub(super) lacking: HashMap<Who, u32>,
     /// How near each walker came to where it goes, and the looks since.
     pub(super) progress: HashMap<Who, (f32, u32)>,
     pub(super) notes: usize,
@@ -98,7 +100,7 @@ pub struct Watch {
     pub(super) showing: HashMap<Who, Showing>,
     pub(super) scene_began: u32,
     /// How many of each kind were told, by kind and scene.
-    pub(super) kinds: HashMap<(String, usize), usize>,
+    pub(super) kinds: HashMap<(SeenKind, usize), usize>,
     pub(super) scene: usize,
     pub(super) frame: u32,
     /// The sounds of unknown length told so far.
@@ -106,14 +108,14 @@ pub struct Watch {
 }
 
 impl Watch {
-    pub(super) fn tell(&mut self, line: i32, key: String, said: impl Into<diagnostics::Said>) {
+    /// Something seen, of its kind, told once by its key (who, where, when).
+    pub(super) fn tell(&mut self, line: i32, kind: SeenKind, key: String, said: impl Into<diagnostics::Said>) {
         let said = said.into();
-        if self.remarks.len() < MOST_TOLD && self.told.insert(key.clone()) {
-            let kind = key.split(' ').next().unwrap_or_default().to_string();
-            let remark = REMARKS.contains(&kind.as_str());
-            let many = self.kinds.entry((kind.clone(), self.scene)).or_insert(0);
+        if self.remarks.len() < MOST_TOLD && self.told.insert(key) {
+            let many = self.kinds.entry((kind, self.scene)).or_insert(0);
             *many += 1;
-            let small = *many > MOST_OF_A_KIND || !remark;
+            // (A defect `check --strict` fails on is never a detail.)
+            let small = !kind.strict() && (*many > MOST_OF_A_KIND || !kind.counts());
             self.remarks.push(Seen { line, frame: self.frame, text: said.text, kind, small, mentions: said.mentions });
         }
     }
@@ -127,6 +129,7 @@ impl Watch {
         if scene != self.scene {
             (self.before, self.scene, self.scene_began) = (None, scene, self.frame);
             self.showing.clear();
+            self.in_picture.clear();
         }
         self.notes_of(stage);
         self.sounds_unknown(director, line);
@@ -134,6 +137,7 @@ impl Watch {
         self.unpainted(director, stage, line);
         self.cut_by_the_edge(stage, centre, line);
         self.pops(stage, centre, line);
+        self.defects(stage, centre, line);
         if self.frame.is_multiple_of(LOOK_EVERY) {
             self.bodies(stage, centre, line, self.scene);
         }
@@ -148,7 +152,7 @@ impl Watch {
                 "the length of sound {id} is not known (no game sounds here): “wait sound” waits {:.1} s for it → “wait 1s” if it matters",
                 crate::director::SOUND_FALLBACK / 60.0
             );
-            self.tell(line, format!("sound {id}"), text);
+            self.tell(line, SeenKind::Sound, format!("sound {id}"), text);
         }
         self.sounds_told = unknown.len();
     }
@@ -161,7 +165,7 @@ impl Watch {
                 line: note.line,
                 frame: self.frame,
                 text: note.text.clone(),
-                kind: "place".to_string(),
+                kind: SeenKind::Place,
                 small: note.small || !note.wrong,
                 mentions: note.mentions.clone(),
             };
@@ -189,7 +193,7 @@ impl Watch {
                         words.trim(),
                         frames as f32 / 60.0
                     );
-                    self.tell(line, format!("fast {line}"), text);
+                    self.tell(line, SeenKind::Fast, format!("fast {line}"), text);
                 }
             }
             // (A narration has no name before its words.)
@@ -215,14 +219,14 @@ impl Watch {
         // (`???: …`, `umbreon?: …`: one not to be seen yet.)
         let unseen = without_tags(&text).starts_with("???");
         if let Some(why) = speaker.filter(|_| !unseen).and_then(|who| out_of_sight(stage, Some(centre), who, &text)) {
-            self.tell(line, format!("view {line}"), why);
+            self.tell(line, SeenKind::View, format!("view {line}"), why);
         }
         if let Some(who) =
             speaker.filter(|who| stage.cast.get(who).is_some_and(|actor| actor.attributes & attribute::HIDDEN != 0 || actor.shown_opacity() <= 0.1))
         {
             let words: String = without_tags(&text).chars().filter(|letter| *letter != '\n').take(30).collect();
             let text = told!("{} speaks while K.O. or hidden (“{}”) → bring them back before, or give the line to another", who, words.trim());
-            self.tell(line, format!("absent {line}"), text);
+            self.tell(line, SeenKind::Absent, format!("absent {line}"), text);
         }
         self.things_spoken_of(stage, centre, &text, line);
     }

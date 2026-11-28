@@ -154,7 +154,7 @@ impl Told<'_> {
     /// What a rehearsal saw.
     pub fn seen(seen: &engine::Seen, wrong: bool, scene: usize) -> Told<'_> {
         Told {
-            code: codes::seen(&seen.kind, wrong),
+            code: codes::seen(seen.kind, wrong),
             weight: match (wrong, seen.small) {
                 (true, _) => "error",
                 (false, true) => "detail",

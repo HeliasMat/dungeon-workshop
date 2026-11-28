@@ -45,7 +45,7 @@ impl Watch {
                     (Some(speaker), false) => told!("{} is {}, while {} speaks to them (“{}”) → frame {} {}", who, side, speaker, words, speaker, who),
                     (None, _) => told!("{} is {}, while they are spoken of (“{}”) → camera on {}", who, side, words, who),
                 };
-                self.tell(line, format!("absent {who} {line}"), said);
+                self.tell(line, SeenKind::Absent, format!("absent {who} {line}"), said);
             }
         }
     }
@@ -58,7 +58,7 @@ impl Watch {
             let shown = (thing.place - centre) * zoom;
             if shown.x.abs() > HALF.x || shown.y.abs() > HALF.y {
                 let told = format!("{} is spoken of, and is {}", thing.name, super::side(thing.place, centre, zoom));
-                self.tell(line, format!("item {line} {}", thing.id), told);
+                self.tell(line, SeenKind::Item, format!("item {line} {}", thing.id), told);
             }
         }
     }

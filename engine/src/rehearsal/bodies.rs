@@ -51,10 +51,10 @@ impl Watch {
                         short.to_string(),
                         whereabouts(stage, actor.position)
                     );
-                    self.tell(line, format!("stuck {who} {scene}"), text);
+                    self.tell(line, SeenKind::Stuck, format!("stuck {who} {scene}"), text);
                 } else if on_scenery(actor.position) && !actor.habits.vanishes && !stage.place.entering.contains_key(who) {
                     let text = told!("{} walks through the backdrop, {} → a path around it (walk … via …)", *who, whereabouts(stage, actor.position));
-                    self.tell(line, format!("through {who} {scene}"), text);
+                    self.tell(line, SeenKind::Through, format!("through {who} {scene}"), text);
                 }
             }
         }
@@ -62,7 +62,7 @@ impl Watch {
             if collides && on_scenery(*at) {
                 let text =
                     told!("{} stands inside the backdrop (a wall, a tree), {} → a free tile (scene_player ground <place>)", *who, whereabouts(stage, *at));
-                self.tell(line, format!("wall {who} {}", point(*at)), text);
+                self.tell(line, SeenKind::Wall, format!("wall {who} {}", point(*at)), text);
             }
         }
         // (A thing a film put down; those of the place stand where they stand.)
@@ -70,6 +70,7 @@ impl Watch {
         for thing in lying.filter(|thing| collides && on_scenery(thing.place)).collect::<Vec<_>>() {
             self.tell(
                 line,
+                SeenKind::Thing,
                 format!("thing {} {}", thing.id, point(thing.place)),
                 format!("{} is put inside the backdrop, at {}", thing.name, point(thing.place)),
             );
@@ -84,6 +85,7 @@ impl Watch {
             if let Some(actor) = floating.filter(|actor| !on_scenery(actor.position) && !stage.place.flying.contains(to)) {
                 self.tell(
                     line,
+                    SeenKind::Line,
                     format!("line {who} {}", point(actor.position)),
                     told!("the line of {} falls on the ground at {}: not in the water", *who, point(actor.position)),
                 );
@@ -102,6 +104,7 @@ impl Watch {
                 if !blow && at.distance(*there) < ON_TOP {
                     self.tell(
                         line,
+                        SeenKind::On,
                         format!("on {who} {other} {}", point(*at)),
                         told!("{} and {} are on one another, {} → move them apart (put {} left_of {})", *who, *other, whereabouts(stage, *at), *who, *other),
                     );
@@ -120,6 +123,7 @@ impl Watch {
             if let Some((other, _)) = crowd.iter().find(|(_, there)| (there.x - at.x).abs() < 14.0 && there.y > at.y && there.y - at.y < 20.0) {
                 self.tell(
                     line,
+                    SeenKind::Crowd,
                     format!("crowd {who} {scene}"),
                     told!("{} of the crowd is just in front of {} and hides them, at {}", *other, *who, point(*at)),
                 );
@@ -143,7 +147,7 @@ impl Watch {
                 1 => told!("{} does not fight, and stands on the fight's field", one),
                 _ => told!("{} Pokémon who do not fight are on the fight's field, {} among them", count.to_string(), one),
             };
-            self.tell(line, format!("field {scene}"), text);
+            self.tell(line, SeenKind::Field, format!("field {scene}"), text);
         }
     }
 }

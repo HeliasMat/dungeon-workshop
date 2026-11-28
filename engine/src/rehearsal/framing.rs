@@ -24,7 +24,7 @@ impl Watch {
                     who,
                     *painted.first().unwrap_or(&"down")
                 );
-                self.tell(line, format!("painted {who} {line}"), text);
+                self.tell(line, SeenKind::Painted, format!("painted {who} {line}"), text);
             }
         }
     }
@@ -83,7 +83,7 @@ impl Watch {
                             point(*at)
                         ),
                     };
-                    self.tell(line, format!("pops {who} {line}"), text);
+                    self.tell(line, SeenKind::Pops, format!("pops {who} {line}"), text);
                 }
             }
         }
@@ -107,7 +107,7 @@ impl Watch {
             *frames = if steady && share > 0.0 && share < 0.5 { *frames + 1 } else { 0 };
             if *frames == 60 {
                 let text = told!("only {} % of {} shows: the edge of the picture cuts them", (share * 100.0).round().to_string(), *who);
-                self.tell(line, format!("cut {who} {}", self.scene), text);
+                self.tell(line, SeenKind::Cut, format!("cut {who} {}", self.scene), text);
             }
         }
     }
@@ -124,7 +124,7 @@ impl Watch {
         for (who, at) in kept {
             let shown = (at - centre) * zoom;
             if shown.x.abs() > HALF.x || shown.y.abs() > HALF.y {
-                self.tell(line, format!("frame {who} {scene}"), told!("{} stays {}, though the shot or the fight keeps them", who, side(at, centre, zoom)));
+                self.tell(line, SeenKind::Frame, format!("frame {who} {scene}"), told!("{} stays {}, though the shot or the fight keeps them", who, side(at, centre, zoom)));
             }
         }
     }
