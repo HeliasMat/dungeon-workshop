@@ -1065,3 +1065,19 @@ fn who_goes_out_by_any_side_goes_that_way() {
     assert_eq!(stage.side_for(&Exit::Nearest, Vec2::new(160.0, 150.0)), Exit::Side(Edge::Down));
     assert_eq!(Exit::parse("top"), Exit::Side(Edge::Up));
 }
+
+/// A bar goes with who fades out, and one told late is not put back.
+#[test]
+fn no_bar_shows_over_one_gone() {
+    let mut stage = Stage::default();
+    let who = Who::Monster(7);
+    stage.put(who, Vec2::new(50.0, 50.0), 1);
+    stage.direct(Beat::Body(BodyBeat::Bar { who, share: Some(0.5) }), Vec2::ZERO);
+    assert_eq!(stage.cast[&who].bar, Some(0.5));
+    stage.direct(Beat::Body(BodyBeat::Opacity { who, to: 0.0, frames: Frames(10.0) }), Vec2::ZERO);
+    stage.direct(Beat::Body(BodyBeat::Bar { who, share: Some(0.0) }), Vec2::ZERO);
+    assert_eq!(stage.cast[&who].bar, None, "fading out: no bar");
+    run(&mut stage, 12);
+    stage.direct(Beat::Body(BodyBeat::Bar { who, share: Some(0.3) }), Vec2::ZERO);
+    assert_eq!(stage.cast[&who].bar, None, "faded: no bar");
+}

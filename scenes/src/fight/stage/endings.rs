@@ -94,9 +94,10 @@ impl Staging {
         add!(self, "t", 30);
     }
 
-    /// It falls, the view still. (Its own fall, if its
-    /// sprite has one: else asleep. A frame later: a pose asked at the same
-    /// moment would hide it.)
+    /// It falls, the view still (its own fall, if its sprite has one: else
+    /// asleep; a frame later: a pose asked at the same moment would hide
+    /// it), then blinks and fades away, its bar with it, whether its team
+    /// has more or not: no one lies there for the rest of the film.
     pub(crate) fn falls(&mut self, who: Who, more: bool) {
         self.flown.push(who);
         if let Some(ailment) = self.ailing.get(&who).copied() {
@@ -117,12 +118,16 @@ impl Staging {
         add!(self, "after", 8, "quake", 1, 10);
         let text = format!("{} fainted!", self.named(who));
         self.told(text);
-        if more {
-            // (Who fell is carried off the field.)
-            add!(self, "t", 30);
-            add!(self, "vanish", who, 24);
-            add!(self, "t", 24);
-        }
+        // (Who fell is carried off the field: a blink, then gone; the bar
+        // after the last of its own late updates.)
+        add!(self, "t", 30);
+        add!(self, "blink", who, "on");
+        add!(self, "t", 16);
+        add!(self, "blink", who, "off");
+        add!(self, "vanish", who, 24);
+        add!(self, "t", if more { 24 } else { 12 });
+        add!(self, "bar", who, "off");
+        self.bars.remove(&who);
     }
 
     /// The next of a team takes the place of who fell, and its bar.
@@ -159,8 +164,13 @@ impl Staging {
             let standing: Vec<Who> = bodies.iter().filter(|body| !body.down && !body.benched).map(|body| body.who).collect();
             for &who in &standing {
                 self.joy(who);
+            }
+            // (Every bar off, of who stands and of who fell.)
+            let barred: std::collections::BTreeSet<Who> = bodies.iter().map(|body| body.who).chain(self.bars.keys().copied()).collect();
+            for who in barred {
                 add!(self, "bar", who, "off");
             }
+            self.bars.clear();
             add!(self, "t", 50);
             let team: Vec<String> = bodies.iter().map(|body| self.named(body.who)).collect();
             self.logged(format!("{} win the fight!", team.join(" and ")));

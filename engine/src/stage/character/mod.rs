@@ -350,5 +350,15 @@ impl Actor {
         }
         Tween::run(&mut self.looks.colouring, &mut self.colour, frames);
         Tween::run(&mut self.looks.fading, &mut self.looks.opacity, frames);
+        // (Faded out: its bar goes with it.)
+        if self.looks.opacity <= 0.0 && self.looks.fading.is_none() {
+            self.bar = None;
+        }
+    }
+
+    /// Whether it is out of sight or on its way out: faded, fading out, or
+    /// gone once where it walks. (A bar is not shown over one.)
+    pub fn going(&self) -> bool {
+        self.looks.opacity <= 0.0 || self.looks.fading.as_ref().is_some_and(|fading| fading.to <= 0.0) || self.habits.vanishes
     }
 }

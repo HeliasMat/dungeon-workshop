@@ -151,7 +151,7 @@ fn draw_particles(canvas: &mut Canvas, stage: &Stage, close: f32, on_screen: &dy
 
 /// The little bars of those in a fight (see `BodyBeat::Bar`).
 fn draw_bars(canvas: &mut Canvas, stage: &Stage, close: f32, on_screen: &dyn Fn(Vec2) -> (i32, i32)) {
-    for actor in stage.cast.values().filter(|actor| actor.attributes & engine::attribute::HIDDEN == 0) {
+    for actor in stage.cast.values().filter(|actor| actor.attributes & engine::attribute::HIDDEN == 0 && !actor.going()) {
         let Some(share) = actor.bar else {
             continue;
         };

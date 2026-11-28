@@ -91,7 +91,8 @@ impl Stage {
                 true => actor.looks.fading = Some(Tween::new(to.clamp(0.0, 1.0), frames.0)),
                 false => (actor.looks.opacity, actor.looks.fading) = (to.clamp(0.0, 1.0), None),
             }),
-            BodyBeat::Bar { who, share } => self.with(who, |actor| actor.bar = share),
+            // (One going, or gone, shows no bar: a late one is not put back.)
+            BodyBeat::Bar { who, share } => self.with(who, |actor| actor.bar = share.filter(|_| !actor.going())),
             BodyBeat::Fidget { who, on } => self.with(who, |actor| actor.habits.fidgets = on),
             BodyBeat::Bounce { who, height, frames } => self.with(who, |actor| actor.air.bounce = Swing::new(height, frames.0)),
             BodyBeat::Layer { who, place } => {
