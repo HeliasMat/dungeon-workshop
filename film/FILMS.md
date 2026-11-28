@@ -1280,7 +1280,7 @@ Tests (`film/src/tests/docs.rs`) check that this table is the code's, that each 
 | `reel` |  | `fishing/line` | by the line | `reel who:pokemon catch what:word`: He reels in what bit: it flies out of the water and lands beside him. |
 | `shoulder` |  | `bazooka` | by the line | `shoulder who:pokemon what:word`: He swings a bazooka (or any long picture of ours drawn pointing right) onto his far shoulder: it points the way he faces and turns with him. `fire` shoots from `bazooka`. |
 | `aim` |  | `bazooka` | by the line | `aim who:pokemon at target:pokemon`: He aims at the target: the crosshair comes onto the target, drifts, then locks on its middle (wherever its body puts it, small or tall), blinking white, with a beep. It follows the target while it moves. |
-| `fire` |  | `bazooka` | by the line | `fire who:pokemon at target:pokemon miss`: He fires and the target dodges at the last moment: the rocket flies on past and blows up behind. |
+| `fire` |  | `bazooka` | by the line | `fire who:pokemon at target:pokemon miss`: He fires and the target dodges as the rocket reaches it: the rocket flies on past and blows up behind. |
 | `arm` |  | `grenade` | by the line | `arm who:pokemon what:thing`: He pulls the pin: the grenade in his hands, a click, a little start. |
 | `lob` |  | `grenade` | by the line | `lob who:pokemon what:thing at x:number y:number`: He lobs it in a high arc to a point of the place: it lands with a click, rolls on a little the way it flew, beeps twice blinking red, and blows up there. |
 | `go_off` |  | `grenade` | by the line | `go_off what:thing`: It goes off where it is: two beeps, blinking red, then the blast. |

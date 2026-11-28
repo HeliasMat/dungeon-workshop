@@ -41,6 +41,11 @@ impl Lower<'_> {
                 let value = Expr { kind: ExprKind::Name(arg.text.clone()), span: arg.span };
                 self.live_word(&value, number).unwrap_or_else(|| arg.text.clone())
             }
+            // (A number kept by `let` in a recipe, given to a word or a recipe
+            // that takes a number: its value as the line plays.)
+            ArgKind::Word if self.recipe.is_some() && !self.put.contains_key(&arg.text) && self.variable(&arg.text).is_some_and(|var| var.starts_with('_')) => {
+                format!("{{{}}}", self.variable(&arg.text).unwrap_or_default())
+            }
             _ => self.given_word(&arg.text),
         }
     }

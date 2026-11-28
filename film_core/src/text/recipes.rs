@@ -913,7 +913,7 @@ fn last_of(after: &[Instr]) -> bool {
 /// calculation with its values in turn (`volley(floe, [a, b])`, its values
 /// apart by “,”), each given its name in the order of the recipe's form,
 /// its very words put in (`floe at a b`).
-fn positional(form: &[Piece], said: &[String]) -> Result<Vec<String>, String> {
+pub(crate) fn positional(form: &[Piece], said: &[String]) -> Result<Vec<String>, String> {
     if !said.iter().any(|word| word == ",") {
         return Ok(said.to_vec());
     }

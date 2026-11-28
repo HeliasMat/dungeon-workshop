@@ -113,7 +113,7 @@ fn on_stop_is_instant_events_are_known_bare_numbers_in_recipes_are_pixels() {
 
 #[test]
 fn what_needs_the_steps_after_is_told_not_played_yet() {
-    for (text, step) in [("meowth wander until meowth says\n", "step 5"), ("let n = meowth.hp\n", "step 4")] {
+    for (text, step) in [("meowth wander until music reaches 12s\n", "step 5"), ("let n = meowth.gender\n", "step 4")] {
         let read = read(&format!("{SCENE}{text}"));
         assert!(
             read.diagnostics.iter().any(|(_, told)| told.code == Some(crate::codes::NOT_YET) && told.message.contains(step)),

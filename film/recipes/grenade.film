@@ -2,11 +2,13 @@
 # grenade lobbed in a high arc to a point of the place, where it rolls on a
 # little, beeps and blows up (`piplup lob grenade at 320 200`), or one that
 # goes off where it is, in someone's hands too (`grenade go_off`). The
-# grenade is `grenade` (a picture of `library/images/`); `grenade2`,
-# `grenade3`... are more of them, for a volley. The blast is the bazooka's:
-# the game's Egg Bomb fireball, `_bang` (a short flash, a soft shake), then
-# Mud Bomb's grey smoke. Crisp pixels: no engine smoke. `grenade_move who target`
-# is the same as a move of his own, for a directed fight.
+# grenade is `grenade` (a picture of `library/images/`); for a volley, one
+# more is made where it is needed (`piplup lob new grenade at 320 200`, or
+# `let g = new grenade`), and `whenever any grenade goes_off as blast` reacts
+# to each blast (`blast.at`, where). The blast is the bazooka's: the game's
+# Egg Bomb fireball, `_bang` (a short flash, a soft shake), then Mud Bomb's
+# grey smoke. Crisp pixels: no engine smoke. `grenade_move who target` is
+# the same as a move of his own, for a directed fight.
 
 # He pulls the pin: the grenade in his hands, a click, a little start.
 define arm who:pokemon what:thing
@@ -18,9 +20,9 @@ end
 
 # He lobs it in a high arc to a point of the place: it lands with a click, rolls on a little the way it flew, beeps twice blinking red, and blows up there.
 define lob who:pokemon what:thing at x:number y:number
-  who throw what at {x} {y}
-  what go {x + 9 * (x - who.x) / max(abs(x - who.x), 1)} {y + 2} 10f 1
-  go_off what
+  let side = _side(who, x)
+  who throw what at x y
+  _roll what side
 end
 
 # It goes off where it is: two beeps, blinking red, then the blast.
@@ -32,19 +34,25 @@ define go_off what:thing
     prop what flash none
     wait 5f
   end
-  effect Egg Bomb at {what.x} {what.y} &
+  effect Egg Bomb at (what.x) (what.y) &
   _bang
   wait 10f
-  effect Mud Bomb at {what.x} {what.y} &
+  effect Mud Bomb at (what.x) (what.y) &
   gone what
 end
 
 # A move of his own, in a directed fight (`piplup Grenade zubat -40`): he pulls the pin and throws it at the target's feet, where it rolls a little, beeps and blows up; the target sooty a moment; the fight tells it and lands the blow.
 define grenade_move who:pokemon target:pokemon
+  let side = _side(who, target.x)
   who arm grenade
   who throw grenade at target
-  grenade go {target.x + 9 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {target.y + 2} 10f 1
-  go_off grenade
+  _roll grenade side
   target colour 120 120 120 0
   target uncolour 120f &
+end
+
+# Landed, it rolls on a little the way it flew (side: 1 to the right, -1 to the left), then goes off.
+define _roll what:thing side:number
+  what go (what.x + 9 * side) (what.y + 2) 10f 1
+  go_off what
 end

@@ -5,8 +5,11 @@
 # rocket `rocket` while it flies. The small gestures of the library's own,
 # never written in a film: `who _launch target` and `who _muzzle x` (the
 # recoil, the muzzle's puff, the rocket out), `_trail` (a puff left behind),
-# `_blast target` (the explosion on whoever it hits), `_bang`. Every puff and
-# blast is a move effect of the game, crisp pixels: no engine smoke.
+# `_blast target` (the explosion on whoever it hits), `_bang`, `_side(who,
+# x)` (which way he fires: 1 to the right, -1 to the left). Every puff and
+# blast is a move effect of the game, crisp pixels: no engine smoke. What
+# happens to the target happens when the rocket reaches it (`when rocket
+# near target`, `rocket hits target`), however fast it flies.
 
 # He swings a bazooka (or any long picture of ours drawn pointing right) onto his far shoulder: it points the way he faces and turns with him. `fire` shoots from `bazooka`.
 define shoulder who:pokemon what:word
@@ -25,20 +28,20 @@ define aim who:pokemon at target:pokemon
   wield crosshair off
   crosshair shadow off
   prop crosshair z 40
-  let dx = target.middle_x - target.x
-  let dy = target.middle_y - target.y + 4
-  crosshair attach target {dx - 10} {dy - 7}
+  # (Its middle, from its feet: where the crosshair locks.)
+  let middle = target.centre - target.feet + (0, 4)
+  crosshair attach target (middle.x - 10) (middle.y - 7)
   sound click
   wait 9f
-  crosshair attach target {dx + 7} {dy + 5}
+  crosshair attach target (middle.x + 7) (middle.y + 5)
   sound click
   wait 9f
-  crosshair attach target {dx - 4} {dy - 4}
+  crosshair attach target (middle.x - 4) (middle.y - 4)
   sound click
   wait 9f
-  crosshair attach target {dx + 2} {dy + 1}
+  crosshair attach target (middle.x + 2) (middle.y + 1)
   wait 7f
-  crosshair attach target {dx} {dy}
+  crosshair attach target (middle.x) (middle.y)
   repeat 3
     prop crosshair flash white flash_amount 1
     sound click
@@ -58,37 +61,45 @@ define aim who:pokemon off
   gone crosshair
 end
 
-# He fires and the target dodges at the last moment: the rocket flies on past and blows up behind.
+# He fires and the target dodges as the rocket reaches it: the rocket flies on past and blows up behind.
 define fire who:pokemon at target:pokemon miss
+  let side = _side(who, target.x)
+  let aimed = target.feet
   who _launch target
-  rocket go {target.x - 6 * (who.x - target.x) / max(abs(who.x - target.x), 1)} {target.y} 10f 1 &
+  # (The dodge, the moment the rocket is on it, however fast it flies.)
+  when rocket near target 24px
+    gone crosshair
+    target jump 10 10f &
+    target go (aimed.x) (aimed.y + 26) 10f 1
+  end
+  rocket go (aimed.x + 6 * side) (aimed.y) 10f 1 & as shot
   wait 5f
   _trail
-  wait 11f
-  gone crosshair
-  target jump 10 10f &
-  target go {target.x} {target.y + 26} 10f 1
-  wait 4f
-  rocket go {target.x + 70 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {target.y - 4} 8f 1 &
+  wait shot
+  rocket go (aimed.x + 70 * side) (aimed.y - 4) 8f 1 & as past
   wait 3f
   _trail
-  wait rocket
-  effect Egg Bomb at {rocket.x} {rocket.y} &
+  wait past
+  effect Egg Bomb at (rocket.x) (rocket.y) &
   _bang
   wait 10f
-  effect Mud Bomb at {rocket.x} {rocket.y} &
+  effect Mud Bomb at (rocket.x) (rocket.y) &
   gone rocket
   target emote shock
   wait 30f
 end
 
-# He fires: the recoil, a puff of ink-black smoke at the muzzle, the rocket flies straight to the target leaving little white puffs, and blows up on it. The target is knocked back, sooty.
+# He fires: the recoil, a puff of ink-black smoke at the muzzle, the rocket flies straight to the target leaving little white puffs, and blows up on it as it hits it. The target is knocked back, sooty.
 define fire who:pokemon at target:pokemon
   who _launch target
-  rocket go {target.x} {target.y} 12f 1 &
+  rocket go (target.x) (target.y) 12f 1 & as shot
   wait 5f
   _trail
-  wait rocket
+  # (It blows up when it hits him, or where he was if he is gone from there.)
+  race
+    wait until rocket hits target
+    wait shot
+  end
   gone crosshair
   _blast target
   gone rocket
@@ -107,29 +118,29 @@ define fire who:pokemon at x:number y:number
     who face right
   end
   who _muzzle x
-  rocket go {x} {y} 10f 1 &
+  rocket go x y 10f 1 & as shot
   wait 4f
   _trail
-  wait rocket
-  effect Egg Bomb at {x} {y} &
+  wait shot
+  effect Egg Bomb at x y &
   _bang
   gone rocket
   wait 10f
-  effect Mud Bomb at {x} {y} &
+  effect Mud Bomb at x y &
+end
+
+# Which way he fires to reach that x: 1 to the right, -1 to the left.
+define _side who:pokemon x:number -> number
+  if x < who.x
+    return -1
+  end
+  return 1
 end
 
 # The shot out of the muzzle, towards the target.
 define _launch who:pokemon target:pokemon
   who face target
-  who _rocket_out
-  if target.x < who.x
-    prop rocket flip_x on
-  end
-  rocket go {bazooka.x + 20 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {bazooka.y} 1f 1
-  sound jolt
-  effect Octazooka at {bazooka.x + 22 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {bazooka.y - 12} &
-  who go {who.x - 6 * (target.x - who.x) / max(abs(target.x - who.x), 1)} {who.y} 4f 1
-  wait 2f
+  who _muzzle target.x
 end
 
 # The rocket in hand, out of the bazooka, level.
@@ -140,22 +151,23 @@ define _rocket_out who:pokemon
   prop rocket height 8
 end
 
-# The same towards a point's x, a number written in the film (a recipe's `{target.x}` is not known before it plays).
+# The rocket out of the muzzle, towards that x: the recoil, the puff, the jolt.
 define _muzzle who:pokemon x:number
   who _rocket_out
-  if x < who.x
+  let side = _side(who, x)
+  if side < 0
     prop rocket flip_x on
   end
-  rocket go {bazooka.x + 20 * (x - who.x) / max(abs(x - who.x), 1)} {bazooka.y} 1f 1
+  rocket go (bazooka.x + 20 * side) (bazooka.y) 1f 1
   sound jolt
-  effect Octazooka at {bazooka.x + 22 * (x - who.x) / max(abs(x - who.x), 1)} {bazooka.y - 12} &
-  who go {who.x - 6 * (x - who.x) / max(abs(x - who.x), 1)} {who.y} 4f 1
+  effect Octazooka at (bazooka.x + 22 * side) (bazooka.y - 12) &
+  who go (who.x - 6 * side) (who.y) 4f 1
   wait 2f
 end
 
 # A little white puff of smoke left behind where the rocket is (the cloud Metronome shows).
 define _trail
-  effect Metronome at {rocket.x} {rocket.y + 4} &
+  effect Metronome at (rocket.x) (rocket.y + 4) &
 end
 
 # The rocket blows up on it: the game's big fireball (Egg Bomb's), a short

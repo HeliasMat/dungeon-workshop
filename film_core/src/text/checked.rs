@@ -303,7 +303,8 @@ fn wrong_line(alone: &mut Film, line: &Instr, verb: &str, words: &[String], know
             let mut why = Vec::new();
             for words in &tries {
                 for recipe in recipes {
-                    match grammar::bind(alone, &recipe.form, words) {
+                    let words = super::recipes::positional(&recipe.form, words).unwrap_or_else(|_| words.clone());
+                    match grammar::bind(alone, &recipe.form, &words) {
                         Ok(_) => return None,
                         Err(reason) if why.len() < recipes.len() => why.push(format!("“{}”: {reason}", recipe.shape().trim_end())),
                         Err(_) => {}
