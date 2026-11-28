@@ -8,7 +8,9 @@ pub(super) fn gather(elements: &[Element], optional: bool, into: &mut HashMap<St
         match element {
             Element::Param { name, ty, default, many, .. } => {
                 let ty = ty.as_ref().map_or_else(String::new, |ty| ty.name.clone());
-                into.insert(name.text.clone(), (optional || default.is_some(), *many, ty));
+                // (A team typed, `targets:team`, `targets:list<pokemon>`: as `*targets`.)
+                let many = *many || ty == "team" || ty == "list";
+                into.insert(name.text.clone(), (optional || default.is_some(), many, ty));
             }
             Element::Optional(inner) => gather(inner, true, into),
             Element::OneOf(runs) => {

@@ -824,6 +824,7 @@ fn play_recipe(call: &Called, recipe: &Recipe, given: &[Given], depth: usize, re
             lines.push(Instr::beat(number, crate::emit::set(engine::task_var(&plain(name), "result"), own)));
         }
     }
+    again_in_place(&mut lines, &recipe.name, &written[1..], id, number);
     film.call_chain.push(recipe.name.clone());
     // (With `&`: all of it beside the film, a block of its own. Waited for
     // and starting tasks of its own (a `when`, an `every`, a line `& as`,
@@ -844,6 +845,57 @@ fn play_recipe(call: &Called, recipe: &Recipe, given: &[Given], depth: usize, re
         play(&lines, depth + 1, recipes, film, out);
     }
     film.call_chain.pop();
+}
+
+/// A recipe calling itself last with the very words it was given
+/// (`patrol who` at the end of `patrol`): played again from its start, as
+/// the film plays, not written once more, so that it goes on for as long
+/// as what is tested as it plays says (`if who.x < 300`).
+fn again_in_place(lines: &mut Vec<Instr>, name: &str, given: &[String], id: usize, number: usize) {
+    let itself = |line: &Instr| match &line.shape {
+        Shape::Word { verb, words, wait: true } if verb == name => words.as_slice() == given,
+        Shape::Word { verb, words, wait: true } if words.first().is_some_and(|word| plain(word) == name) => {
+            words.len() == given.len() && given.first() == Some(verb) && words[1..] == given[1..]
+        }
+        _ => false,
+    };
+    let again = format!("_again_{id}");
+    let mut found = false;
+    for at in 0..lines.len() {
+        if itself(&lines[at]) && last_of(&lines[at + 1..]) {
+            lines[at] = Instr { from: lines[at].from.clone(), ..Instr::beat(lines[at].number, crate::emit::goto(again.clone())) };
+            found = true;
+        }
+    }
+    if found {
+        lines.insert(0, Instr::beat(number, crate::emit::label(again)));
+    }
+}
+
+/// Whether nothing plays after a line but the ends of its `if`s (a way
+/// not taken is gone past), its call's end and what it gives back.
+fn last_of(after: &[Instr]) -> bool {
+    let mut skipping = 0;
+    for line in after {
+        let Shape::Beat(engine::Beat::Flow(flow)) = &line.shape else {
+            match &line.shape {
+                Shape::Blank => continue,
+                Shape::Beat(engine::Beat::Data(engine::DataBeat::Set { var, .. })) if var.starts_with("_return_") => continue,
+                _ if skipping > 0 => continue,
+                _ => return false,
+            }
+        };
+        match flow {
+            engine::FlowBeat::If(_) if skipping > 0 => skipping += 1,
+            engine::FlowBeat::ElseIf(_) | engine::FlowBeat::Else if skipping == 0 => skipping = 1,
+            engine::FlowBeat::EndIf if skipping > 0 => skipping -= 1,
+            engine::FlowBeat::EndIf => {}
+            engine::FlowBeat::Label(label) if label.starts_with("_returned_") => {}
+            _ if skipping > 0 => {}
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// A recipe's words as a line gives them: as they are, or, called in a

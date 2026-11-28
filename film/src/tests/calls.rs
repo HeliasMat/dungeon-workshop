@@ -40,11 +40,20 @@ fn a_recipe_calls_itself_until_its_numbers_say_stop() {
 
 #[test]
 fn a_recipe_calling_itself_without_end_is_told_its_chain() {
-    let film =
-        "define on_and_on who:pokemon\n  if who.x < 300\n    who walk to 10 10\n    on_and_on who\n  end\nend\nscene: beach pikachu\npikachu on_and_on\n";
+    // (Something played after it calls itself: it cannot go on in place.)
+    let film = "define on_and_on who:pokemon\n  if who.x < 300\n    who walk to 10 10\n    on_and_on who\n    who jump\n  end\nend\nscene: beach pikachu\npikachu on_and_on\n";
     let (_, problems) = engine_lines(film);
     assert_eq!(problems.iter().filter(|problem| problem.contains("64 deep")).count(), 1, "{problems:?}");
     assert!(problems.iter().any(|problem| problem.contains("on_and_on ×65")), "{problems:?}");
+}
+
+#[test]
+fn a_recipe_calling_itself_last_goes_on_as_the_film_plays() {
+    let film = "define patrol who:pokemon\n  if who.x < 300\n    who walk to 320 200\n    patrol who\n  else\n    who jump\n  end\nend\nscene: beach pikachu\npikachu patrol\n";
+    let (lines, problems) = engine_lines(film);
+    assert!(problems.is_empty(), "{problems:?}");
+    let again = lines.iter().filter(|fields| fields.len() == 2 && fields[1].starts_with("_again_")).count();
+    assert_eq!(again, 2, "a label and its goto: {lines:?}");
 }
 
 #[test]
@@ -97,4 +106,16 @@ fn a_call_in_a_calculation_gives_its_values_in_turn() {
 fn calls_are_written_the_same_each_time() {
     let film = "define countdown who:pokemon n:number\n  if n > 0\n    who: {n}!\n    countdown who (n - 1)\n  end\n  when who near who 1px\n    who jump\n  end\nend\nscene: beach pikachu\npikachu countdown 2\n";
     assert_eq!(engine_lines(film), engine_lines(film));
+}
+
+#[test]
+fn a_team_is_typed_as_a_team() {
+    for ty in ["team", "list<pokemon>"] {
+        let film = format!(
+            "define cheer_all who:pokemon targets:{ty}\n  for each one in targets\n    one jump\n  end\nend\nscene: beach pikachu piplup eevee\npikachu cheer_all piplup eevee\n"
+        );
+        let (lines, problems) = engine_lines(&film);
+        assert!(problems.is_empty(), "{ty}: {problems:?}");
+        assert_eq!(lines.iter().filter(|fields| fields[0] == "jump").count(), 2, "{ty}: {lines:?}");
+    }
 }

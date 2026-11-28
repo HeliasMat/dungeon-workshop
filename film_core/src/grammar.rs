@@ -181,6 +181,8 @@ fn piece(word: &str, _recipe: bool) -> Piece {
         return Piece::Words { name: plain(name), least, kind, default };
     }
     match word.split_once(':') {
+        // (A team typed, `targets:team`, `targets:list<pokemon>`: those named, as `*targets`.)
+        Some((name, "team" | "list<pokemon>")) => Piece::Team(plain(name)),
         Some((name, kind)) => Piece::One { name: plain(name), kind: Kind::read(&plain(kind)), default },
         None if default.is_some() => Piece::One { name: plain(word), kind: Kind::Word, default },
         None => Piece::Choice(word.split('|').map(str::to_string).collect()),
