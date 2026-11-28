@@ -132,6 +132,8 @@ pub struct Kind {
     pub from: u16,
     pub learnset: Vec<(u8, u16)>,
     pub machines: Vec<u16>,
+    /// Its whole life at level 30 (its base, and what each level gives).
+    pub life30: Option<i32>,
 }
 
 /// All of the game's files a film needs.

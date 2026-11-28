@@ -148,6 +148,7 @@ fn compile_as(lexicon: &'static crate::verbs::Lexicon, text: &str, tables: std::
     for at in 0..scenes.len() {
         film.one_scene(at, &scenes, &mut song, &mut body_at);
     }
+    any_of_a_kind(&mut film);
     // (How big they are, told once: the view and the places go by it.)
     let at = body_at.unwrap_or(0);
     let bodies = bodies(&film);
@@ -317,4 +318,34 @@ fn scenes_of(played: &[(usize, Sortie)]) -> Vec<Scene> {
         }
     }
     scenes
+}
+
+/// `any grenade goes_off`: the kind its event watches, by the code of those
+/// the film named so (`grenade`, `grenade2`, `grenade101` made `new`), each
+/// a copy of one picture or species, wherever they were first drawn.
+fn any_of_a_kind(film: &mut Film) {
+    let kind_of = |film: &Film, word: &str| -> Option<String> {
+        let numbered = |name: &str| name.strip_prefix(word).is_some_and(|rest| rest.chars().all(|letter| letter.is_ascii_digit()));
+        let mut named: Vec<(&String, &String)> = film.actors.iter().filter(|(name, _)| numbered(name)).collect();
+        named.sort();
+        named.first().and_then(|(_, code)| code.split('.').next()).map(str::to_string)
+    };
+    let kinds: Vec<(usize, usize, String)> = film
+        .written
+        .iter()
+        .enumerate()
+        .filter_map(|(at, (_, sortie))| match sortie {
+            Sortie::Beat(Beat::Data(engine::DataBeat::Watch { leaves, .. })) => Some((at, leaves)),
+            _ => None,
+        })
+        .flat_map(|(at, leaves)| {
+            leaves.iter().enumerate().filter(|(_, leaf)| leaf.len() == 3 && leaf[0] == "goes_off" && leaf[2] == "any").map(move |(place, leaf)| (at, place, leaf[1].clone()))
+        })
+        .filter_map(|(at, place, word)| Some((at, place, kind_of(film, &word)?)))
+        .collect();
+    for (at, place, kind) in kinds {
+        if let (_, Sortie::Beat(Beat::Data(engine::DataBeat::Watch { leaves, .. }))) = &mut film.written[at] {
+            leaves[place][1] = kind;
+        }
+    }
 }

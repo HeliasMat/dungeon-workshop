@@ -67,6 +67,14 @@ pub enum Leaf {
     Leaves(String),
     /// So many frames from the arming.
     After(f32),
+    /// On the ground, not in the air: from the air, it lands.
+    Lands(String),
+    /// Its line showing (the box, a bubble); its line closed.
+    Says(String),
+    Said(String),
+    /// One of its kind gone from the stage (`any grenade goes_off`: each
+    /// of `grenade`, `grenade2`, one made `new`…), each time one goes.
+    AnyGoesOff(String),
 }
 
 /// What a leaf found: true or not, who and where.
@@ -92,6 +100,24 @@ pub struct Watch {
     /// The film's line that armed it.
     pub line: i32,
     pub count: u32,
+    /// For each `any … goes_off`, those of its kind on the stage when last
+    /// tested, and where.
+    pub members: Vec<Vec<(Who, Vec2)>>,
+}
+
+/// Whether two are of one kind: the same species, object, item or drawing,
+/// whichever copy (`d0`, `d0.3`).
+pub fn of_a_kind(a: Who, b: Who) -> bool {
+    let kind = |one: Who| one.to_string().split('.').next().map(str::to_string);
+    kind(a) == kind(b)
+}
+
+impl Watch {
+    /// Those of a kind on the stage now, and where.
+    pub fn of_kind(stage: &Stage, kind: Option<Who>) -> Vec<(Who, Vec2)> {
+        let Some(kind) = kind else { return Vec::new() };
+        stage.cast.iter().filter(|(one, _)| of_a_kind(**one, kind)).map(|(one, actor)| (*one, actor.position)).collect()
+    }
 }
 
 impl Leaf {
@@ -106,7 +132,11 @@ impl Leaf {
             "sees" => Leaf::Sees { a: word(1)?, b: word(2)?, within: number(3).unwrap_or(SIGHT), could: word(4).as_deref() == Some("could") },
             "hits" => Leaf::Hits { a: word(1)?, b: word(2)? },
             "strikes" => Leaf::Strikes(word(1)?),
+            "goes_off" if word(2).as_deref() == Some("any") => Leaf::AnyGoesOff(word(1)?),
             "goes_off" => Leaf::GoesOff(word(1)?),
+            "lands" => Leaf::Lands(word(1)?),
+            "says" => Leaf::Says(word(1)?),
+            "said" => Leaf::Said(word(1)?),
             "ko" => Leaf::Ko(word(1)?),
             "arrives" => Leaf::Arrives(word(1)?),
             "leaves" => Leaf::Leaves(word(1)?),
@@ -135,13 +165,24 @@ impl Leaf {
             Leaf::Arrives(a) => owned(&["arrives", a]),
             Leaf::Leaves(a) => owned(&["leaves", a]),
             Leaf::After(frames) => owned(&["after", &frames.to_string()]),
+            Leaf::Lands(a) => owned(&["lands", a]),
+            Leaf::Says(a) => owned(&["says", a]),
+            Leaf::Said(a) => owned(&["said", a]),
+            Leaf::AnyGoesOff(a) => owned(&["goes_off", a, "any"]),
         }
+    }
+
+    /// Whether it holds now, no one speaking.
+    #[cfg(test)]
+    pub fn test(&self, stage: &Stage, who: &dyn Fn(&str) -> Option<Who>, hidden: &dyn Fn(Who) -> bool, since: f32) -> Found {
+        self.test_with(stage, who, hidden, &|_| false, since)
     }
 
     /// Whether it holds now: `who` names someone by his word (his code, a
     /// number holding him), `hidden` whether someone hides (`hide`),
-    /// `since` the frames from the arming.
-    pub fn test(&self, stage: &Stage, who: &dyn Fn(&str) -> Option<Who>, hidden: &dyn Fn(Who) -> bool, since: f32) -> Found {
+    /// `speaking` whether his line shows, `since` the frames from the
+    /// arming. (`AnyGoesOff` is the director's, who keeps who was there.)
+    pub fn test_with(&self, stage: &Stage, who: &dyn Fn(&str) -> Option<Who>, hidden: &dyn Fn(Who) -> bool, speaking: &dyn Fn(Who) -> bool, since: f32) -> Found {
         let feet = |one: Who| stage.cast.get(&one).map(|actor| actor.position);
         let two = |a: &str, b: &str| Some((who(a)?, who(b)?));
         let found = |holds: bool, a: Option<Who>, b: Option<Who>| Found { holds, who: a, other: b, at: a.and_then(feet) };
@@ -178,6 +219,17 @@ impl Leaf {
                 found(on && moving == matches!(self, Leaf::Leaves(_)), a, None)
             }
             Leaf::After(frames) => Found { holds: since >= *frames, ..Found::default() },
+            Leaf::Lands(a) => {
+                let a = who(a);
+                let grounded = a.and_then(|a| stage.cast.get(&a)).is_some_and(|actor| actor.air.arc.is_none() && actor.shown_height() <= 0.5);
+                found(grounded, a, None)
+            }
+            Leaf::Says(a) | Leaf::Said(a) => {
+                let a = who(a);
+                let says = a.is_some_and(|a| speaking(a) || stage.words.bubbles.iter().any(|bubble| bubble.who == a));
+                found(says == matches!(self, Leaf::Says(_)), a, None)
+            }
+            Leaf::AnyGoesOff(_) => Found::default(),
         }
     }
 }
@@ -306,6 +358,21 @@ mod tests {
         // (Below the roof's line: before it, seen.)
         stage.cast.get_mut(&agent).expect("put").position = Vec2::new(120.0, 100.0);
         assert!(!stage.under_upper(agent));
+    }
+
+    #[test]
+    fn one_lands_speaks_and_is_of_a_kind() {
+        let (stage, guard, agent) = stage_of(None);
+        let named = |word: &str| Who::parse(word);
+        let nobody = |_: Who| false;
+        assert!(Leaf::Lands(guard.to_string()).test(&stage, &named, &nobody, 0.0).holds);
+        let speaking = |one: Who| one == agent;
+        assert!(Leaf::Says(agent.to_string()).test_with(&stage, &named, &nobody, &speaking, 0.0).holds);
+        assert!(!Leaf::Said(agent.to_string()).test_with(&stage, &named, &nobody, &speaking, 0.0).holds);
+        assert!(Leaf::Said(guard.to_string()).test_with(&stage, &named, &nobody, &speaking, 0.0).holds);
+        let (one, copy) = (Who::parse("d0").expect("a drawing"), Who::parse("d0.3").expect("a copy"));
+        assert!(of_a_kind(one, copy) && !of_a_kind(one, guard));
+        assert_eq!(Leaf::read(&Leaf::AnyGoesOff("d0".into()).words()), Some(Leaf::AnyGoesOff("d0".into())));
     }
 
     #[test]

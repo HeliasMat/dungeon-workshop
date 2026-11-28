@@ -26,13 +26,26 @@ impl Director {
         self.vars.get(&format!("_hiding_{}", who.number())).is_some_and(|hiding| *hiding != 0.0)
     }
 
+    /// Whether someone's line shows now (the box he speaks in).
+    fn speaking(&self, who: Who) -> bool {
+        self.reading && self.manner.last_speaker == Some(who)
+    }
+
     /// An event watched from now on: each of its conditions read as it is
     /// now, so that one already true waits to be false first.
     pub(super) fn arm(&mut self, id: u32, once: bool, leaves: &[Vec<String>], stage: &Stage) {
         let leaves: Vec<Leaf> = leaves.iter().filter_map(|leaf| Leaf::read(leaf)).collect();
         let who = |word: &str| self.who_of(word);
         let hidden = |one: Who| self.hiding(one);
-        let found: Vec<_> = leaves.iter().map(|leaf| leaf.test(stage, &who, &hidden, 0.0)).collect();
+        let speaking = |one: Who| self.speaking(one);
+        let found: Vec<_> = leaves.iter().map(|leaf| leaf.test_with(stage, &who, &hidden, &speaking, 0.0)).collect();
+        let members = leaves
+            .iter()
+            .map(|leaf| match leaf {
+                Leaf::AnyGoesOff(kind) => Watch::of_kind(stage, self.who_of(kind)),
+                _ => Vec::new(),
+            })
+            .collect();
         let watch = Watch {
             was: found.iter().map(|found| found.holds).collect(),
             last: found.iter().map(|found| found.at.or_else(|| found.who.and_then(|one| stage.cast.get(&one).map(|actor| actor.position)))).collect(),
@@ -41,6 +54,7 @@ impl Director {
             once,
             line: self.line_now(),
             count: 0,
+            members,
         };
         for what in ["", "count"] {
             self.vars.insert(event_var(id, what), 0.0);
@@ -52,7 +66,8 @@ impl Director {
     pub(super) fn holds_now(&self, leaf: &[String], stage: &Stage) -> bool {
         let who = |word: &str| self.who_of(word);
         let hidden = |one: Who| self.hiding(one);
-        Leaf::read(leaf).is_some_and(|leaf| leaf.test(stage, &who, &hidden, 0.0).holds)
+        let speaking = |one: Who| self.speaking(one);
+        Leaf::read(leaf).is_some_and(|leaf| leaf.test_with(stage, &who, &hidden, &speaking, 0.0).holds)
     }
 
     /// Every event tested, in the order of their numbers, on the stage as
@@ -69,7 +84,22 @@ impl Director {
             let since = now - watch.armed;
             let who = |word: &str| self.who_of(word);
             let hidden = |one: Who| self.hiding(one);
-            let found: Vec<_> = watch.leaves.iter().map(|leaf| leaf.test(stage, &who, &hidden, since)).collect();
+            let speaking = |one: Who| self.speaking(one);
+            let mut found: Vec<_> = watch.leaves.iter().map(|leaf| leaf.test_with(stage, &who, &hidden, &speaking, since)).collect();
+            // (One of a kind gone since the last frame: each time one goes.)
+            let mut present = Vec::new();
+            for (at, leaf) in watch.leaves.iter().enumerate() {
+                let Leaf::AnyGoesOff(kind) = leaf else {
+                    present.push(Vec::new());
+                    continue;
+                };
+                let now_there = Watch::of_kind(stage, self.who_of(kind));
+                let gone = watch.members[at].iter().find(|(one, _)| !now_there.iter().any(|(there, _)| there == one));
+                if let Some((one, at_last)) = gone {
+                    found[at] = crate::script::events::Found { holds: true, who: Some(*one), other: None, at: Some(*at_last) };
+                }
+                present.push(now_there);
+            }
             let Some(watch) = self.schedule.watches.get_mut(&id) else { continue };
             let mut first = None;
             for (at, found) in found.iter().enumerate() {
@@ -81,6 +111,11 @@ impl Director {
                 watch.was[at] = found.holds;
                 if at_now.is_some() {
                     watch.last[at] = at_now;
+                }
+                if let Leaf::AnyGoesOff(_) = watch.leaves[at] {
+                    // (Each one gone is once: ready for the next at once.)
+                    watch.was[at] = false;
+                    watch.members[at] = std::mem::take(&mut present[at]);
                 }
             }
             if let Some(found) = first {

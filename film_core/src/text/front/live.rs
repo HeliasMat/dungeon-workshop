@@ -119,6 +119,9 @@ impl Lower<'_> {
 
     /// Whether a value is read by the live values (else as a number, as before).
     pub(super) fn is_live(&self, value: &Expr) -> bool {
+        if let Some(field) = self.record_field(value) {
+            return self.is_live(&field);
+        }
         match &value.kind {
             ExprKind::Method(..) | ExprKind::Where(..) | ExprKind::SortedBy(..) | ExprKind::Nearest(..) | ExprKind::List(_) | ExprKind::Point(..) => true,
             ExprKind::Name(name) => self.kept_kind(name).is_some_and(|(_, kind)| kind != Live::Number) || self.watched.contains_key(name),
@@ -207,6 +210,9 @@ impl Lower<'_> {
 
     /// A value of any type, lowered: none if it cannot be (told).
     pub(super) fn live(&mut self, value: &Expr, number: usize) -> Option<Val> {
+        if let Some(field) = self.record_field(value) {
+            return self.live(&field, number);
+        }
         if let Some(known) = folded(value) {
             return Some(Val::Num(number_text(known)));
         }
@@ -457,7 +463,12 @@ impl Lower<'_> {
                     }
                     _ => {}
                 }
-                Some(Self::kept_as(self.get(number, &of, base, &given), &kind))
+                let made = self.get(number, &of, base, &given);
+                // (Words read: kept by that name, so a `let` copies them.)
+                if kind == Live::Text {
+                    self.kinds.insert(made.clone(), Live::Text);
+                }
+                Some(Self::kept_as(made, &kind))
             }
             Val::Num(_) | Val::Text(_) => {
                 self.error(field.span, format!("“.{name}” is read on a name, a point or a team, not on {}", on.said()));
@@ -888,5 +899,16 @@ impl Lower<'_> {
     pub(super) fn kept_who(&self, name: &str) -> bool {
         let kept = self.variable(name).is_some_and(|var| matches!(self.kinds.get(&var), Some(Live::Who(_))));
         kept || self.put.get(name).is_some_and(|put| matches!(self.kinds.get(put), Some(Live::Who(_))))
+    }
+}
+
+impl Lower<'_> {
+    /// A field of a record kept by a name (`plan.target`, `let plan =
+    /// [target: meowth]`): the name it is kept by.
+    pub(super) fn record_field(&self, value: &Expr) -> Option<Expr> {
+        let ExprKind::Field(base, field) = &value.kind else { return None };
+        let ExprKind::Name(name) = &base.kind else { return None };
+        let key = format!("{name}.{}", field.text);
+        (self.variable(&key).is_some() || self.put.contains_key(&key)).then(|| Expr { kind: ExprKind::Name(key), span: value.span })
     }
 }

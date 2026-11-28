@@ -106,6 +106,8 @@ impl Stage {
             "on_screen" => Reading::Bool(self.in_view(actor.position)),
             // (Who it is: kept as a number, `let h = squad.first`.)
             "itself" => Reading::Who(Some(who)),
+            // (The share of its life its bar shows: whole when it has none.)
+            "life" => Reading::Number(f64::from(actor.bar.unwrap_or(1.0))),
             "animation" => Reading::Number(showing()?.animation as f64),
             "frame" => Reading::Number(showing()?.step as f64 + 1.0),
             "frames" => Reading::Number(showing()?.steps as f64),

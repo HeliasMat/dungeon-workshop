@@ -94,6 +94,7 @@ fn natures(folder: &str) -> Natures {
                 from: species.evolution.from,
                 learnset: species.learnset.iter().map(|(level, slot)| (*level, slot.id)).collect(),
                 machines: species.machines.clone(),
+                life30: (species.base[0] > 0).then(|| species.base[0] + species.growth.iter().take(30).skip(1).map(|gain| gain.hp).sum::<i32>()),
             };
             (number.to_string(), kind)
         })

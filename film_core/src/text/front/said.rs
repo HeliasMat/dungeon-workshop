@@ -112,6 +112,24 @@ impl Lower<'_> {
                 let stmt = Stmt { kind: Kind::Call(call), ..stmt.clone() };
                 self.statement(&stmt);
             }
+            // (`piplup lob new grenade at p`: one more of them made there, a
+            // name of its own, as `let g = new grenade` makes it.)
+            Kind::Call(call) if call.args.windows(2).any(|pair| pair[0].text == "new" && matches!(pair[1].kind, ArgKind::Word)) => {
+                let mut args = Vec::new();
+                let mut given = call.args.iter().peekable();
+                while let Some(arg) = given.next() {
+                    match given.peek() {
+                        Some(next) if arg.text == "new" && matches!(next.kind, ArgKind::Word) => {
+                            let thing = given.next().expect("peeked");
+                            args.push(language::ast::Arg { text: self.made_new(&thing.text), span: arg.span.to(thing.span), kind: ArgKind::Word });
+                        }
+                        _ => args.push(arg.clone()),
+                    }
+                }
+                let call = language::ast::Call { word: call.word.clone(), args };
+                let stmt = Stmt { kind: Kind::Call(call), ..stmt.clone() };
+                self.statement(&stmt);
+            }
             Kind::Call(call) => {
                 // (`cease sound rain`, `cease ambient wind`, `cease anim a`: a sound's, a word's.)
                 let sound = call.args.first().is_some_and(|first| matches!(first.text.as_str(), "sound" | "ambient" | "anim"));
@@ -151,18 +169,34 @@ impl Lower<'_> {
             // (`let g = new grenade`: one more of them, a name of its own
             // (`grenade101`, a call's `grenade3001`), which `g` stands for.)
             Kind::Let { kept: false, name, value: Expr { kind: ExprKind::New(thing), .. } } => {
-                self.news += 1;
-                let base = self.call.as_ref().map_or(100, |call| call.id * 1000);
-                let made = format!("{}{}", crate::words::plain(&thing.text), base + self.news);
+                let made = self.made_new(&thing.text);
                 self.put.insert(name.text.clone(), made);
+            }
+            // (`let plan = [target: meowth, shots: 3]`: each field a value of
+            // its own, read as `plan.target`, `plan.shots`.)
+            Kind::Let { kept: false, name, value: Expr { kind: ExprKind::Record(fields), .. } } => {
+                for (field, value) in fields {
+                    let key = format!("{}.{}", name.text, field.text);
+                    // (Someone of the scene: the field names him.)
+                    if let ExprKind::Name(who) = &value.kind
+                        && self.variable(who).is_none()
+                        && !matches!(who.as_str(), "true" | "false")
+                    {
+                        let who = self.put.get(who).cloned().unwrap_or_else(|| who.clone());
+                        self.put.insert(key, who);
+                        continue;
+                    }
+                    let one = Stmt { kind: Kind::Let { kept: false, name: language::ast::Name { text: key, span: field.span }, value: value.clone() }, ..stmt.clone() };
+                    self.statement(&one);
+                }
             }
             Kind::Let { kept, name, value } => {
                 let var = if *kept {
                     name.text.clone()
                 } else if let Some(call) = &self.call {
-                    format!("_{}_{}", crate::words::plain(&name.text), call.id)
+                    format!("_{}_{}", crate::words::plain(&name.text).replace(".", "_"), call.id)
                 } else {
-                    format!("_{}", name.text)
+                    format!("_{}", name.text.replace(".", "_"))
                 };
                 if let Some(scope) = self.scopes.last_mut() {
                     scope.insert(name.text.clone(), var.clone());
@@ -284,5 +318,15 @@ impl Lower<'_> {
         if let Some(field) = self.value(value, number) {
             self.flow(number, crate::emit::set(var, operand(&field)));
         }
+    }
+}
+
+impl Lower<'_> {
+    /// One more thing of that kind (`new grenade`): a name of its own,
+    /// `grenade101`, a call's `grenade3001`.
+    pub(super) fn made_new(&mut self, thing: &str) -> String {
+        self.news += 1;
+        let base = self.call.as_ref().map_or(100, |call| call.id * 1000);
+        format!("{}{}", crate::words::plain(thing), base + self.news)
     }
 }

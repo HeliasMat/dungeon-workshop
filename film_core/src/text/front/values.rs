@@ -244,6 +244,9 @@ impl Lower<'_> {
     /// A calculation as one field of the engine's: a number, or the name of
     /// the number made to hold it (the lines that make it written first).
     pub(super) fn value(&mut self, value: &Expr, number: usize) -> Option<String> {
+        if let Some(field) = self.record_field(value) {
+            return self.value(&field, number);
+        }
         if let Some(folded) = folded(value) {
             return Some(number_text(folded));
         }

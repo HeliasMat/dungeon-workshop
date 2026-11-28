@@ -287,11 +287,38 @@ impl Director {
     /// The tasks a new scene leaves: none of the passages, nor what never
     /// ends; what was to happen later still does (the game's own blows).
     pub(super) fn scene_changes(&mut self, stage: &mut Stage, calls: &mut Vec<Call>) {
+        self.note_cut_tasks(stage);
         let ending: Vec<TaskId> =
             self.schedule.tasks.iter().filter(|task| task.parent.is_none() && !matches!(task.body, Body::Later(_))).map(|task| task.id).collect();
         for id in ending {
             self.stop_task(id, stage, calls);
         }
+    }
+
+    /// The tasks the scene's end cuts while they move someone on the screen
+    /// (those that never end of themselves too: a wander, a whenever), told
+    /// once each by their line (`R-CUT-TASK`).
+    pub(super) fn note_cut_tasks(&mut self, stage: &Stage) {
+        let moving = |who: &Who| stage.cast.get(who).is_some_and(|actor| (actor.way.left > 0.0 || !actor.way.route.is_empty()) && stage.in_view(actor.position));
+        let cut: Vec<i32> = self
+            .schedule
+            .tasks
+            .iter()
+            .filter(|task| task.line > 0)
+            .filter(|task| self.schedule.tasks.channels.held_by(Some(task.id)).iter().any(|(who, channel)| *channel == Channel::Movement && moving(who)))
+            .map(|task| task.line)
+            .collect();
+        for line in cut {
+            if self.schedule.cut.len() < 100 && !self.schedule.cut.contains(&line) {
+                self.schedule.cut.push(line);
+            }
+        }
+    }
+
+    /// The film's lines of the tasks cut at their scene's end while they
+    /// moved someone on the screen (`R-CUT-TASK`).
+    pub fn cut_tasks(&self) -> &[i32] {
+        &self.schedule.cut
     }
 
     /// The channels a beat orders, taken by the one playing it.

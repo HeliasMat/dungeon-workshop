@@ -156,6 +156,9 @@ struct Schedule {
     /// The film's lines of the `when`s whose event never happened in
     /// their scene (`R-NEVER`).
     never: Vec<i32>,
+    /// The film's lines of the tasks cut at their scene's end while they
+    /// moved someone on the screen (`R-CUT-TASK`).
+    cut: Vec<i32>,
 }
 
 /// The time gone, in frames.

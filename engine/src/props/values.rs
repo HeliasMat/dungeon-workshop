@@ -246,9 +246,9 @@ const STANDS: &str = "where it stands (Actor)";
 /// Every readable property, by owner.
 pub const READABLE: &[Readable] = &[
     // The Pokémon.
-    of(O::Pokemon, "name", "text", Film("its name in the film (`floe = prinplup`)"), Fixed, Read, "its name, as the film calls it"),
-    of(O::Pokemon, "species", "text", Rom("the species' names (monsters.txt)"), Transform, Read, "its species"),
-    of(O::Pokemon, "shown", "text", Film("the name given it, else its species'"), Fixed, Read, "the name its dialogue box shows"),
+    of(O::Pokemon, "name", "text", Film("its name in the film (`floe = prinplup`)"), Fixed, Played, "its name, as the film calls it"),
+    of(O::Pokemon, "species", "text", Rom("the species' names (monsters.txt)"), Transform, Played, "its species"),
+    of(O::Pokemon, "shown", "text", Film("the name given it, else its species'"), Fixed, Played, "the name its dialogue box shows"),
     of(O::Pokemon, "feet", "point", Scene(STANDS), Frame, Played, "where its feet are on the place"),
     of(O::Pokemon, "x", "distance", Scene(STANDS), Frame, Played, "its feet, from left to right").alias("feet.x"),
     of(O::Pokemon, "y", "distance", Scene(STANDS), Frame, Played, "its feet, from top to bottom").alias("feet.y"),
@@ -316,9 +316,9 @@ pub const READABLE: &[Readable] = &[
     of(O::Pokemon, "velocity", "vector", Scene("its way: where it goes, how fast"), Frame, Played, "where it goes and how fast, in pixels a second"),
     of(O::Pokemon, "moving", "bool", Scene("its way"), Frame, Played, "whether it is on its way somewhere"),
     of(O::Pokemon, "going_to", "point?", Scene("its way"), Frame, Played, "where it goes (its feet when it stands still)"),
-    of(O::Pokemon, "hp", "number", Derived("the fight's; out of a fight, the species' base and growth at level 30"), Frame, Later(4), "its life left"),
-    of(O::Pokemon, "max_hp", "number", Derived("the fight's; out of a fight, the species' base and growth at level 30"), Frame, Later(4), "its whole life"),
-    of(O::Pokemon, "level", "number", Derived("the fight's; out of a fight, 30"), Frame, Later(4), "its level"),
+    of(O::Pokemon, "hp", "number", Derived("its whole life by the share its bar shows (a fight's), whole when it has none"), Frame, Played, "its life left"),
+    of(O::Pokemon, "max_hp", "number", Rom("the species' base and growth at level 30 (Species.base, growth)"), Frame, Played, "its whole life"),
+    of(O::Pokemon, "level", "number", Derived("30, the level the films stage everyone at"), Frame, Played, "its level"),
     of(O::Pokemon, "types", "list<text>", Rom(SPECIES), Transform, Played, "its one or two types"),
     of(O::Pokemon, "weight", "number", Rom(SPECIES), Transform, Played, "how heavy it is (who wins a shove)"),
     of(O::Pokemon, "movement", "text", Rom(SPECIES), Transform, Played, "how it goes about: walks, hovers, ghost, water or lava"),

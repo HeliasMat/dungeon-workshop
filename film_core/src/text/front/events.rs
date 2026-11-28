@@ -97,6 +97,11 @@ impl Lower<'_> {
                 if verb == "after" {
                     return Some(vec![format!("after {}", self.measured(measure.as_ref(), 0.0, true, number)?)]);
                 }
+                // (`any grenade goes_off`: each thing of that kind, `grenade2`, one made `new`.)
+                if *any && verb == "goes_off" && !matches!(self.live(&Expr { kind: ExprKind::Name(who.text.clone()), span: who.span }, number), Some(Val::Team(..))) {
+                    let kind = self.put.get(&who.text).cloned().unwrap_or_else(|| who.text.clone());
+                    return Some(vec![format!("goes_off {kind} any")]);
+                }
                 let subjects = self.event_who(who, *any)?;
                 let other = match (other, verb) {
                     (Some(other), _) => Some(self.event_who(other, false)?.remove(0)),
@@ -120,6 +125,9 @@ impl Lower<'_> {
                         ("ko", None) => one(&subject, "ko"),
                         ("arrives", None) => one(&subject, "arrives"),
                         ("leaves", None) => one(&subject, "leaves"),
+                        ("lands", None) => one(&subject, "lands"),
+                        ("says", None) => one(&subject, "says"),
+                        ("said", None) => one(&subject, "said"),
                         _ => {
                             self.not_played(*span, &format!("the event “{verb}”"), 5);
                             return None;

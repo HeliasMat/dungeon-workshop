@@ -83,6 +83,7 @@ impl Director {
     /// The scene at hand opens.
     fn open_scene(&mut self, at: Mark, stage: &mut Stage, calls: &mut Vec<Call>) {
         self.opened = true;
+        self.note_cut_tasks(stage);
         self.watches_end();
         self.lines_end(|_| true);
         let cleared = std::mem::take(&mut self.wipe) || at.scene == 0;

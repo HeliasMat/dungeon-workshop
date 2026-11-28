@@ -108,6 +108,7 @@ pub struct Watch {
     sounds_told: usize,
     overtaken_told: usize,
     never_told: usize,
+    cut_told: usize,
 }
 
 impl Watch {
@@ -139,6 +140,7 @@ impl Watch {
         self.sounds_unknown(director, line);
         self.overtaken(director);
         self.never(director);
+        self.cut_tasks(director);
         self.line_shown(director, stage, centre, page, line);
         self.unpainted(director, stage, line);
         self.cut_by_the_edge(stage, centre, line);
@@ -172,6 +174,15 @@ impl Watch {
         self.never_told = director.never_happened().len();
     }
 
+
+    /// A task cut at its scene's end while it moved someone on the screen.
+    fn cut_tasks(&mut self, director: &Director) {
+        for line in director.cut_tasks().iter().skip(self.cut_told) {
+            let text = "its task was cut at its scene's end while it moved someone on the screen: the move stopped where it was → wait for it (wait name), or end it before the scene does".to_string();
+            self.tell(*line, SeenKind::CutTask, format!("cut task {line}"), text);
+        }
+        self.cut_told = director.cut_tasks().len();
+    }
     /// Two courses ordering one channel of one actor in one frame.
     fn overtaken(&mut self, director: &Director) {
         let seen = director.overtaken();

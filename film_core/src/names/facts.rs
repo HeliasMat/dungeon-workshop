@@ -20,6 +20,9 @@ impl Film {
         Some(match prop {
             "weight" => Reading::Number(f64::from(self.weight_of(code)?)),
             "family" => Reading::Number(f64::from(self.kind_of(code)?.family)),
+            // (Out of a fight: at level 30, its whole life by its base and what each level gives.)
+            "max_hp" => Reading::Number(f64::from(self.kind_of(code)?.life30?)),
+            "level" => Reading::Number(30.0),
             "footing" => Reading::Number(FOOTINGS[usize::from(self.kind_of(code)?.shadow?.min(2))]),
             "body_size" => Reading::Text(["small", "medium", "big"][usize::from(self.kind_of(code)?.shadow?.min(2))].to_string()),
             "types" => {

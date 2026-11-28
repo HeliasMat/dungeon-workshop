@@ -1155,3 +1155,11 @@ end
     let (director, _) = played(text, 300);
     assert_eq!(director.vars.get("past"), Some(&1.0));
 }
+
+#[test]
+fn a_task_cut_at_its_scene_s_end_while_it_moves_someone_is_told() {
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t20\t20\tdown\ntask\tgo\tendless\nwait\t5\nend\n\
+                label\tgo\nfilmline\t9\nwalk\t0\t100\t20\nwaitfor\t0\nreturn\nscene\t2\tb\nwait\t5\nend\n";
+    let (director, _) = played(text, 20);
+    assert_eq!(director.cut_tasks(), [9]);
+}

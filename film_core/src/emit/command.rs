@@ -37,6 +37,47 @@ impl Film {
             self.beat(crate::emit::set(y, engine::Value::Number(b)));
             return;
         }
+        // (`read pikachu hp _x _y`: his life left, as `get` reads it.)
+        if let ("read", [who, prop, x, _]) = (verb, words)
+            && prop == "hp"
+        {
+            self.engine_command("get", &[x.clone(), who.clone(), prop.clone()], None);
+            return;
+        }
+        // (Who he is in the film, known now: his name there, his species', the
+        // name his box shows; his life left, his whole life by the share
+        // his bar shows as it plays.)
+        if let ("get", [var, who, prop]) = (verb, words)
+            && matches!(prop.as_str(), "name" | "species" | "shown" | "hp")
+            && let Some(code) = self.actor(who)
+        {
+            let text = |var: &str, text: String| Beat::Data(engine::DataBeat::SetText { var: var.to_string(), text: text.replace(char::is_whitespace, "_") });
+            match prop.as_str() {
+                "name" => {
+                    // (The name the film gave him, `floe = prinplup`, else the word.)
+                    let own = Some(plain(who)).filter(|own| self.actors.contains_key(own));
+                    let given = own.or_else(|| self.names.iter().find(|name| self.actors.get(*name) == Some(&code)).cloned());
+                    self.beat(text(var, given.unwrap_or_else(|| plain(who))));
+                }
+                "shown" => {
+                    let shown = self.called(who);
+                    self.beat(text(var, shown));
+                }
+                "species" => {
+                    let number = crate::names::species(&code).unwrap_or_default().to_string();
+                    let named = self.tables.monsters.iter().find(|(_, (at, _))| *at == number).map_or_else(|| plain(who), |(key, _)| key.clone());
+                    self.beat(text(var, named));
+                }
+                _ => {
+                    let whole = self.fact(&code, "max_hp").and_then(|read| read.numbers()).map_or(100.0, |(whole, _)| whole);
+                    let life = format!("{var}_life");
+                    self.engine_command("get", &[life.clone(), who.clone(), "life".to_string()], None);
+                    self.beat(crate::emit::calc(var.clone(), engine::Value::Var(life), "*", engine::Value::Number(whole)));
+                    self.beat(crate::emit::calc(var.clone(), engine::Value::Var(var.clone()), "div", engine::Value::Number(1.0)));
+                }
+            }
+            return;
+        }
         // (The same with `get var who prop`: kept as the value is, one way
         // for each type, see `engine::script::query`.)
         if let ("get", [var, who, prop]) = (verb, words)

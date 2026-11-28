@@ -91,3 +91,37 @@ fn a_member_s_point_given_as_numbers_in_a_recipe() {
     let (_, problems) = engine_lines(film);
     assert!(problems.is_empty(), "{problems:?}");
 }
+
+#[test]
+fn who_one_is_and_his_life_are_read() {
+    let film = "floe = prinplup\nscene: beach floe pikachu\nlet n = floe.name\nlet s = floe.species\nlet b = floe.shown\nfloe: {n} {s} {b}\nif pikachu.hp < pikachu.max_hp\n  pikachu jump\nend\nif pikachu.level = 30\n  pikachu jump\nend\n";
+    let (lines, problems) = engine_lines(film);
+    assert!(problems.is_empty(), "{problems:?}");
+    let texts: Vec<&Vec<String>> = lines.iter().filter(|fields| fields[0] == "settext").collect();
+    assert!(texts.iter().any(|fields| fields[2] == "Floe") && texts.iter().filter(|fields| fields[2] == "prinplup").count() == 2, "{texts:?}");
+    let raw = super::compile(film);
+    assert!(raw.lines.iter().any(|(_, fields)| fields.first().is_some_and(|first| first == "settext") && fields.get(2).is_some_and(|said| said == "floe")), "{:?}", raw.lines);
+    assert!(lines.iter().any(|fields| fields[0] == "get" && fields[3] == "life"), "{lines:?}");
+}
+
+#[test]
+fn a_record_is_read_and_a_thing_made_in_its_line() {
+    let film = "uses grenade\nscene: beach piplup pikachu\nlet plan = [target: pikachu, shots: 2, at: (300, 200)]\nrepeat plan.shots\n  piplup lob new grenade at plan.at\nend\npiplup face plan.target\nif plan.shots > 1\n  piplup jump\nend\n";
+    let (lines, problems) = engine_lines(film);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert!(lines.iter().filter(|fields| fields[0] == "drawing").count() >= 1, "{lines:?}");
+}
+
+#[test]
+fn landing_speaking_and_any_of_a_kind_are_events() {
+    let film = "uses grenade\nscene: beach piplup pikachu\nwhenever any grenade goes_off as blast\n  pikachu jump\nend\nwhen pikachu lands\n  pikachu: Ow!\nend\nwhen pikachu said\n  piplup jump\nend\nwait until piplup says\npiplup lob new grenade at 300 200\npiplup lob new grenade at 320 200\npikachu jump 20 20f\npiplup: Duck!\n";
+    let raw = super::compile(film);
+    let wrong: Vec<_> = raw.problems.iter().filter(|problem| !problem.is_remark()).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+    let watches: Vec<&Vec<String>> = raw.lines.iter().map(|(_, fields)| fields).filter(|fields| fields[0] == "watch").collect();
+    assert!(watches.iter().any(|fields| fields.ends_with(&["any".to_string()])), "{watches:?}");
+    assert!(watches.iter().any(|fields| fields.contains(&"lands".to_string())) && watches.iter().any(|fields| fields.contains(&"said".to_string())), "{watches:?}");
+    let drawn: Vec<&Vec<String>> = raw.lines.iter().map(|(_, fields)| fields).filter(|fields| fields[0] == "drawing").collect();
+    let any = watches.iter().find(|fields| fields.ends_with(&["any".to_string()])).expect("any");
+    assert!(drawn.iter().all(|fields| fields[1].split('.').next() == Some(any[any.len() - 2].as_str())), "{drawn:?} {any:?}");
+}
