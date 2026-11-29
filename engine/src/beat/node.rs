@@ -228,8 +228,8 @@ declare! {
 pub(in crate::beat) const FORMS: &[Form] = &[
     Form::new(
         "attach",
-        &["node:word parent:word [dx:number dy:number] [behind|inside|front|over|around] [inherit pos angle:number scale:number opacity colour:word]"],
-        "the node hangs from its parent: it goes where the parent puts it, at dx dy from its position in its turned and scaled frame (without dx dy: where it is), its pivot kept; it takes from it what `inherit` says (without: everything); a parent's parent counts too; neither the caption nor an emitter; a body carried or on a back is let go; the two are drawn as one at the parent's feet, the node `behind` it, `inside` it (between its back and its front part), in `front` (by default), `over` it and what is in front, or `around` it (its own back behind the parent, its front part in front); of the same rank, the later attached in front; a node with a `z` of its own is drawn at its own",
+        &["node:word parent:word [dx:number dy:number] [rank:word] [inherit pos angle:number scale:number opacity colour:word]"],
+        "the node hangs from its parent: it goes where the parent puts it, at dx dy from its position in its turned and scaled frame (without dx dy: where it is), its pivot kept; it takes from it what `inherit` says (without: everything); a parent's parent counts too; neither the caption nor an emitter; a body carried or on a back is let go; the two are drawn as one at the parent's feet, by its rank: the node `behind` it, `inside` it (between its back and its front part), in `front` (by default), `over` it and what is in front, or `around` it (its own back behind the parent, its front part in front); of the same rank, the later attached in front; a node with a `z` of its own is drawn at its own",
     ),
     Form::new("detach", &["node:word"], "it no longer hangs from anything and stays where it is"),
     Form::new(

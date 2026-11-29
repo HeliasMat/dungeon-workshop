@@ -12,6 +12,9 @@ const LASTS: u32 = 30;
 const WALKED_OUT: f32 = 24.0;
 /// The share of its holder a thing held before it may hide.
 const MOST_HIDDEN: f32 = 0.5;
+/// How far up the screen one may slide on the ground (a step back, a
+/// shove) before it looks like rising.
+const CLIMB: f32 = 16.0;
 
 /// Whether one of the cast is a body (not a thing, a picture, the camera).
 fn body(who: &Who) -> bool {
@@ -31,6 +34,33 @@ impl Watch {
         self.bars(stage, line);
         self.covered(stage, line);
         self.unanimated(stage, line);
+        self.climbs(stage, line);
+    }
+
+    /// Someone sliding far up the screen with its feet on the ground (not
+    /// carried, not flying): it rises for the eye, but is sorted, shadowed
+    /// and covered by the place as one standing further back.
+    fn climbs(&mut self, stage: &Stage, line: i32) {
+        for (who, actor) in &stage.cast {
+            let up = actor.position.y - actor.way.to.y;
+            let sliding = actor.way.slide && actor.way.left > 0.0 && actor.air.height <= 0.0 && stage.drawn_with(*who).is_none();
+            if sliding && up > CLIMB && up > 2.0 * (actor.way.to.x - actor.position.x).abs() {
+                let up = up.round().to_string();
+                let text = match who.is_thing() {
+                    true => told!(
+                        "a thing slides {} pixels up the screen on the ground: it is drawn as standing further back, behind the rest and the decor → <thing> rise <height> <time> (put object <thing> in <chest> first, to come out of it), or shift … high <height>",
+                        up
+                    ),
+                    false => told!(
+                        "{} slides {} pixels up the screen on the ground: it is drawn as standing further back, behind the rest and the decor → {} rise <height> <time>, shift … high <height>, or fly",
+                        *who,
+                        up,
+                        *who
+                    ),
+                };
+                self.tell(line, SeenKind::Climbs, format!("climbs {who} {line} {}", self.scene), text);
+            }
+        }
     }
 
     /// Someone seen in the picture who walked out of it and stays there, at
@@ -102,8 +132,8 @@ impl Watch {
             let Some(holder) = stage.cast.get(&by) else { continue };
             let (Some(size), Some(holder_size)) = (thing.drawn, holder.drawn) else { continue };
             let shown = thing.attributes & attribute::HIDDEN == 0 && thing.shown_opacity() > 0.5;
-            // (Drawn after him, before him: lower on the screen.)
-            let before = thing.position.y >= holder.position.y;
+            // (Drawn after him, in front of him.)
+            let before = stage.drawn_with(*what).is_some_and(|(_, rank)| rank != crate::base::Rank::Behind);
             let ((low, high), (holder_low, holder_high)) = (drawn_box(thing, size * thing.looks.scale), drawn_box(holder, holder_size * holder.looks.scale));
             let common = (high.min(holder_high) - low.max(holder_low)).max(Vec2::ZERO);
             let hidden = common.x * common.y / (holder_size.x * holder_size.y * holder.looks.scale * holder.looks.scale).max(1.0);

@@ -35,8 +35,8 @@ pub const WORDS: &[Word] = &[
     // Movement.
     Word::new(
         "shift",
-        &["who:pokemon by dx:number dy:number [in d:duration]", "who:pokemon [to] where:place [in d:duration]"],
-        "slides there, still looking the same way: go, sliding",
+        &["who:pokemon by dx:number dy:number [high h:number] [in d:duration]", "who:pokemon [to] where:place [high h:number] [in d:duration]"],
+        "slides there, still looking the same way: go, sliding; high: rising (or coming down) to that height over the ground on the way, its shadow left on the ground: rise",
     ).family("Movement").ds_direct("SlidePositionMark<actor>(speed, Position)")
     .maybe(read_shifted),
     Word::new(
@@ -397,6 +397,9 @@ fn shifted(film: &mut Film, line: &Line) {
     };
     let Some(spot) = spot else { return };
     let to = found(film, &who, spot, &["exact"]);
+    if let Some(high) = line.args.number("h") {
+        film.on(&who, |one| emit::rise(one, high, frames));
+    }
     film.on_at(&who, to, |one, at| emit::go_point(one, at, frames, true));
     film.wait_for(&who, line.wait);
 }

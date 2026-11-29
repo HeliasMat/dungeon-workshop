@@ -69,7 +69,9 @@ impl BodyBeat {
             BodyBeat::Slow { who, by } => line("slowmo", [who.to_string(), by.to_string()]),
             BodyBeat::Freeze { who, on: true } => line("still", [who.to_string()]),
             BodyBeat::Freeze { who, on: false } => line("unfreeze", [who.to_string()]),
-            BodyBeat::InFront { who, of } => line("infront", [who.to_string(), or_off(of)]),
+            BodyBeat::InFront { who, of, rank } => {
+                line("infront", [who.to_string(), or_off(of)].into_iter().chain(rank.map(|rank| rank.word().to_string())).collect::<Vec<_>>())
+            }
             BodyBeat::Bar { who, share } => line("bar", std::iter::once(who.to_string()).chain(share.map(|share| share.to_string()))),
             BodyBeat::Status { who, icon, add } => {
                 line("status", [who.to_string(), icon.unwrap_or("off").to_string()].into_iter().chain(add.then(|| "plus".to_string())))
@@ -146,8 +148,9 @@ mod tests {
             BodyBeat::Slow { who: hero, by: 0.3 },
             BodyBeat::Freeze { who: krabby, on: true },
             BodyBeat::Freeze { who: krabby, on: false },
-            BodyBeat::InFront { who: hero, of: Some(krabby) },
-            BodyBeat::InFront { who: hero, of: None },
+            BodyBeat::InFront { who: hero, of: Some(krabby), rank: None },
+            BodyBeat::InFront { who: hero, of: Some(krabby), rank: Some(crate::base::Rank::Inside) },
+            BodyBeat::InFront { who: hero, of: None, rank: None },
             BodyBeat::Jump { who: hero, height: 10.0, frames: Frames(12.0) },
             BodyBeat::Hop { who: krabby, at: glam::Vec2::new(40.0, 60.0).into(), height: 12.0, frames: Frames(18.0) },
             BodyBeat::Spin { who: hero, turns: 1.5, frames: Frames(30.0), rotate: false },

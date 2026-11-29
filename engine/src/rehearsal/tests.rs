@@ -348,7 +348,7 @@ fn a_thing_held_over_its_holder_is_told() {
         if !small {
             for _ in 0..40 {
                 let actor = stage.cast.get_mut(&thing).expect("there");
-                actor.habits.carried_by = Some(who);
+                (actor.habits.carried_by, actor.habits.rank) = (Some(who), crate::base::Rank::Front);
                 actor.position = centre + Vec2::new(0.0, 2.0);
                 actor.air.height = 3.0;
                 watch.look(&director, &stage, centre, None);

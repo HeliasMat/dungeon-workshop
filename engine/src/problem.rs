@@ -48,12 +48,15 @@ pub enum SeenKind {
     Never,
     /// A task cut at its scene's end while it moved someone on the screen.
     CutTask,
+    /// Someone slid far up the screen on the ground, as if it rose: behind
+    /// what stands lower, under the place's upper layer.
+    Climbs,
     Other,
 }
 
 impl SeenKind {
     /// Every kind but `Other`.
-    pub const ALL: [SeenKind; 25] = [
+    pub const ALL: [SeenKind; 26] = [
         SeenKind::View,
         SeenKind::Absent,
         SeenKind::Wall,
@@ -79,6 +82,7 @@ impl SeenKind {
         SeenKind::Overtaken,
         SeenKind::Never,
         SeenKind::CutTask,
+        SeenKind::Climbs,
     ];
 
     /// Its word, its code, what it is.
@@ -115,6 +119,11 @@ impl SeenKind {
             SeenKind::CutTask => {
                 ("cut_task", "R-CUT-TASK", "a task cut at its scene's end while it moved someone on the screen: its move stopped where it was")
             }
+            SeenKind::Climbs => (
+                "climbs",
+                "R-PLAY-CLIMBS",
+                "someone slides far up the screen on the ground as if rising: drawn behind what stands lower, under the place's top (rise, shift … high, fly)",
+            ),
             SeenKind::Other => ("other", "R-PLAY-OTHER", "what the game sees, of another kind"),
         }
     }
@@ -156,6 +165,7 @@ impl SeenKind {
                 | SeenKind::Unanimated
                 | SeenKind::Overtaken
                 | SeenKind::Never
+                | SeenKind::Climbs
         )
     }
 

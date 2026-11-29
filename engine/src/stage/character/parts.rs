@@ -285,8 +285,10 @@ pub(crate) struct Looks {
     pub(crate) frozen: bool,
     /// How fast its own time goes (see `BodyBeat::Slow`).
     pub(crate) time: f32,
-    /// Who it is drawn in front of; how much lower it is drawn as if it stood.
+    /// Who it is drawn in front of; who it is drawn with, at what rank
+    /// (`infront a b inside`); how much lower it is drawn as if it stood.
     pub(crate) in_front_of: Option<Who>,
+    pub(crate) with: Option<(Who, Rank)>,
     pub(crate) depth: f32,
 }
 

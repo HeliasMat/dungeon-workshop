@@ -88,10 +88,12 @@ pub enum BodyBeat {
         on: bool,
     },
     /// Someone is drawn in front of another, wherever they stand (none: as
-    /// where it stands has it).
+    /// where it stands has it); with a rank, drawn with it, at its feet, by
+    /// that rank (a thing put `inside` a chest).
     InFront {
         who: Who,
         of: Option<Who>,
+        rank: Option<crate::base::Rank>,
     },
     /// Someone jumps on the spot, that high, in that many frames.
     Jump {

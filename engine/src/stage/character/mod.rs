@@ -130,6 +130,7 @@ impl Actor {
                 frozen: false,
                 time: 1.0,
                 in_front_of: None,
+                with: None,
                 depth: 0.0,
             },
         }

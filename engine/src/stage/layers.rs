@@ -259,7 +259,8 @@ impl Layer {
 impl Stage {
     /// Whom someone is drawn with, and where about them: the body it hangs
     /// on (`attach`, going where it goes, with no `z` of its own), or who
-    /// carries it, holds it, has it on its back or under it.
+    /// carries it, holds it, has it on its back or under it; or the one it
+    /// was told to be with (`infront a b inside`).
     pub fn drawn_with(&self, who: Who) -> Option<(Who, Rank)> {
         use crate::beat::NodeRef;
         let hung = self.nodes.get(&NodeRef::Who(who)).filter(|kept| kept.z.is_none() && kept.inherit.pos);
@@ -270,8 +271,10 @@ impl Stage {
             return Some((parent, kept.rank));
         }
         let actor = self.cast.get(&who)?;
-        let by = actor.habits.carried_by.filter(|by| *by != who && self.cast.contains_key(by))?;
-        Some((by, actor.habits.rank))
+        match actor.habits.carried_by.filter(|by| *by != who && self.cast.contains_key(by)) {
+            Some(by) => Some((by, actor.habits.rank)),
+            None => actor.looks.with.filter(|(with, _)| *with != who && self.cast.contains_key(with)),
+        }
     }
 
     /// The first of those someone is drawn with: itself if it is with no
@@ -532,9 +535,9 @@ mod tests {
         depth(&mut stage, 60.0);
         assert_eq!(order(&stage), [b, a]);
         depth(&mut stage, 0.0);
-        stage.direct(Beat::Body(BodyBeat::InFront { who: a, of: Some(b) }), Vec2::ZERO);
+        stage.direct(Beat::Body(BodyBeat::InFront { who: a, of: Some(b), rank: None }), Vec2::ZERO);
         assert_eq!(order(&stage), [b, a]);
-        stage.direct(Beat::Body(BodyBeat::InFront { who: a, of: None }), Vec2::ZERO);
+        stage.direct(Beat::Body(BodyBeat::InFront { who: a, of: None, rank: None }), Vec2::ZERO);
         assert_eq!(order(&stage), [a, b]);
     }
 

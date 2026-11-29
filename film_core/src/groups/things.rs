@@ -17,7 +17,7 @@ pub const WORDS: &[Word] = &[
         .family("Presence")
         .ds_direct("the actor's place and direction in the .ssa; later: SetPositionMark, SetDirection")
         .does(put_on_stage),
-    Word::new("shift", &["thing:word [to] where:place [in d:duration]"], "find, go").does(slid),
+    Word::new("shift", &["thing:word [to] where:place [high h:number] [in d:duration]"], "find, go, rise").does(slid),
     Word::new("open", &["thing:word"], "anim, sound")
         .family("Objects")
         .ds_direct("the thing put in the scene's layout (an object of the game); SetAnimation<object>(17): its animation once")
@@ -161,13 +161,21 @@ pub fn own_picture(film: &mut Film, words: &[String], number: usize) {
     film.own.insert(name, (file, cells));
 }
 
-/// `put object chest front_of a`: there from the scene's start.
+/// `put object chest front_of a`: there from the scene's start. `put
+/// object bazooka in chest`: where the chest stands, drawn inside it
+/// (between its back and its front part), to come out of it by `rise`.
 fn put_on_stage(film: &mut Film, line: &Line) {
     let said = line.args.words("what").to_vec();
     let Some((used, thing)) = leading_thing(film, &said) else {
         thing_said(film, &said[..said.len().min(1)], line.number);
         return;
     };
+    if let [word, other] = &said[used..]
+        && plain(word) == "in"
+    {
+        put_inside(film, &thing, other, line);
+        return;
+    }
     if film.staging.started {
         film.remark(
             line.number,
@@ -175,6 +183,24 @@ fn put_on_stage(film: &mut Film, line: &Line) {
         );
     }
     set_down(film, &thing, &said[used..], line.number);
+}
+
+/// A thing put where another stands, drawn inside it.
+fn put_inside(film: &mut Film, thing: &Thing, other: &str, line: &Line) {
+    let Some(at) = placed(film, other, line) else {
+        return;
+    };
+    let of = film.things.stuff[at].code.clone();
+    let code = thing_out(film, thing);
+    let Some(spot) = film.spot_by(&of, 0.0, 0.0) else {
+        return;
+    };
+    let to = found(film, &code, spot, &["exact"]);
+    film.put_point_at(&code, to);
+    match film.other(&of) {
+        Some(of) => film.on(&code, |who| emit::drawn_with(who, of, engine::Rank::Inside)),
+        None => film.not_a(other, "a thing of the scene"),
+    }
 }
 
 /// `shift letter to b in 2s`: it slides there, no one carrying it.
@@ -196,6 +222,10 @@ fn slid(film: &mut Film, line: &Line) {
         film.on(&code, |who| emit::carry(who, None, true));
     }
     let to = found(film, &code, spot, &[]);
+    // (Up in the air on the way, its shadow on the ground.)
+    if let Some(high) = line.args.number("h") {
+        film.on(&code, |who| emit::rise(who, high, frames as f32));
+    }
     // (Where it goes, found as it plays.)
     film.on_at(&code, to, |who, at| emit::go_point(who, at, frames as f32, true));
     film.wait_for(&code, line.wait);

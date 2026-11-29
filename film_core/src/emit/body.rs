@@ -334,5 +334,11 @@ pub fn flip(who: Who, on: bool) -> Beat {
 
 /// Someone drawn just in front of someone else (none: as it stands again).
 pub fn in_front(who: Who, of: Option<Who>) -> Beat {
-    Beat::Body(BodyBeat::InFront { who, of })
+    Beat::Body(BodyBeat::InFront { who, of, rank: None })
+}
+
+/// Someone drawn with someone else at their feet, by that rank (a thing
+/// put in a chest: `inside`).
+pub fn drawn_with(who: Who, of: Who, rank: engine::Rank) -> Beat {
+    Beat::Body(BodyBeat::InFront { who, of: Some(of), rank: Some(rank) })
 }

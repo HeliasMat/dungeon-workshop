@@ -96,8 +96,12 @@ fn bodies_are_told_exactly() {
     assert_eq!(line("height m25 12"), Some(Beat::Body(BodyBeat::Rise { who: a, height: 12.0, frames: Frames(1.0) })));
     assert_eq!(line("tremble m25 2 30"), Some(Beat::Body(BodyBeat::Tremble { who: a, frames: Frames(30.0), strength: 2.0 })));
     assert_eq!(line("tremble m25 30"), Some(Beat::Body(BodyBeat::Tremble { who: a, frames: Frames(30.0), strength: 1.0 })));
-    assert_eq!(line("infront m25 0"), Some(Beat::Body(BodyBeat::InFront { who: a, of: Some(Who::Character(0)) })));
-    assert_eq!(line("infront m25 off"), Some(Beat::Body(BodyBeat::InFront { who: a, of: None })));
+    assert_eq!(line("infront m25 0"), Some(Beat::Body(BodyBeat::InFront { who: a, of: Some(Who::Character(0)), rank: None })));
+    assert_eq!(line("infront m25 off"), Some(Beat::Body(BodyBeat::InFront { who: a, of: None, rank: None })));
+    assert_eq!(
+        line("infront m25 0 inside"),
+        Some(Beat::Body(BodyBeat::InFront { who: a, of: Some(Who::Character(0)), rank: Some(crate::base::Rank::Inside) }))
+    );
     assert_eq!(line("resume m25"), Some(Beat::Motion(MotionBeat::Resume(a))));
     assert_eq!(
         line("orbit m25 0 2 90"),

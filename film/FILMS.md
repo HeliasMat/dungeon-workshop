@@ -224,6 +224,8 @@ The words of a film, family by family (`film_core/src/vocabulary.rs`); each has 
 
 **A face changing in a line.** A face between brackets in the words changes there, the words going on in the same box: `pikachu (happy): We won! [sad] But at what cost...` (a face the species lacks: its nearest, as above; the narrator's lines have none, the mark taken out). On DS the same, with the mega patch (`[FACE:n]`); without it, a box for each face.
 
+**Who is drawn over whom.** Who stands lower on the screen hides who stands higher: the feet sort, never the height. Whoever is attached to someone, carried, held, shouldered, riding on a back or under him as his vehicle is drawn with him, at his feet, by a rank: `moto attach pikachu 0 4 under` (behind him: `behind`, `under`), `inside` (between his back and his front part), `front` (by default), `over` (over him and what is in front of him: a hat, a rotor), `around` (its back behind him, its front in front: a turret). Of the same rank, the one attached later is in front. The group takes his depth, his `z` and his layer. **Rising.** To go up in the air, change the height, not the feet: `bazooka rise 22 0.8s`, `pidgey shift to 160 180 high 60 in 1s` (it slides there rising to 60 over the ground, its shadow on the ground), `pidgey fly`. `put object bazooka in chest` puts it where the chest stands, drawn inside it, to come out of it with `rise`. `check` remarks one sliding more than 16 pixels up the screen on the ground (`R-PLAY-CLIMBS`): it is drawn as standing further back, behind the rest and the decor. On DS, ranks are lost (`R-DS-LOSS`): Sky sorts by the feet only.
+
 **Hiding.** `pikachu hide behind snorlax` (or behind a thing of the scene, `behind chest`, or behind the place's own, `behind 300 140`) walks him just behind it, a little higher up the screen: who stands lower is drawn over him, and a place's upper layer (a roof, foliage) covers whoever stands behind it. He turns to us and crouches (his Cringe, else the nearest his sprite has); `pikachu peek`: up, a look one way and the other, crouched again; `pikachu hide off`: up again. `diglett burrow [at where]` digs in (walking there first): he trembles, clods of earth are flung, sharp, and the ground's line cuts him step by step until he is gone; `diglett pop_out [at where]` brings him up again, there if told, with a hop. On DS, he is hidden and shown at once (`R-DS-LOSS`).
 
 **Several conversations at once.** `pikachu (bubble, happy): The sea is calm.` says the line in a bubble over him, following him, as long as it takes to read, and the film waits for it as for a line; the box stays free. With `beside … end`, two skits or more play in the same shot, each in its bubbles (they push apart, never over one another):
@@ -1086,6 +1088,7 @@ Every problem has its code, a stable one: `E-…` an error (the film does not pl
 | `R-OVERTAKEN` | two tasks order the same channel of one actor in the same frame (moving, looking, a pose, speaking): the first is overtaken at once |
 | `R-NEVER` | a `when` whose event never happened in its scene, as it played: its lines never played |
 | `R-CUT-TASK` | a task cut at its scene's end while it moved someone on the screen: its move stopped where it was |
+| `R-PLAY-CLIMBS` | someone slides far up the screen on the ground as if rising: drawn behind what stands lower, under the place's top (rise, shift … high, fly) |
 | `E-PLAY-PLACE` | a place the scene does not find as written |
 | `R-PLAY-OTHER` | what the game sees, of another kind |
 <!-- end of codes -->
@@ -1119,7 +1122,7 @@ Tests (`film/src/tests/docs.rs`) check that this table is the code's, that each 
 | `narrate` | `narrate text...` | `acting` | by the line | narrate: words of no one's in the box; narrate screen: words on the screen, centred; narrate sign: a sign read, centred in the box |
 | `box` | `box auto` | `acting` | by the line | boxside auto: where it hides no speaker, as the game does: at the foot of the screen, at the top for a line of one standing low |
 | `vanish` | `who:pokemon vanish [smoke\|fade\|flash\|vision]` | `acting` | by the line | gone in the game's smoke, a fade (by default), a flash or a vision |
-| `shift` | `who:pokemon shift by dx:number dy:number [in d:duration]`; `who:pokemon shift [to] where:place [in d:duration]` | `acting` | by the line | slides there, still looking the same way: go, sliding |
+| `shift` | `who:pokemon shift by dx:number dy:number [high h:number] [in d:duration]`; `who:pokemon shift [to] where:place [high h:number] [in d:duration]` | `acting` | by the line | slides there, still looking the same way: go, sliding; high: rising (or coming down) to that height over the ground on the way, its shadow left on the ground: rise |
 | `jump` | `who:pokemon jump [to] where:place [height h:number]`; `who:pokemon jump height h:number`; `who:pokemon jump` | `acting` | by the line | a leap of his body, higher than a hop: on the spot, or to a place, so high |
 | `hop` | `who:pokemon hop [happy\|surprised\|angry] [times n:number]` | `acting` | by the line | the game's hop: his Hop animation; happy, surprised, angry: its emote and its sound (angry: two) |
 | `follow` | `who:pokemon follow off` | `acting` | by the line | follow -: stops following |
@@ -1177,7 +1180,7 @@ Tests (`film/src/tests/docs.rs`) check that this table is the code's, that each 
 | `steal` | `who:pokemon steal thing...` | `dungeon` | by the line | picks up without paying; the shopkeeper: emote, tremble, quake, popup, sound, battlelog |
 | `job` | `job take\|done\|fail name:text...` | `guild` | by the line | take: cutaway job_board, narrate, jingle; done: music mission_accomplished, narrate; fail: narrate |
 | `put` | `put object what:thing...` | `things` | by the line | put object: find, put, thing |
-| `shift` | `shift thing:word [to] where:place [in d:duration]` | `things` | by the line | find, go |
+| `shift` | `shift thing:word [to] where:place [high h:number] [in d:duration]` | `things` | by the line | find, go, rise |
 | `open` | `open thing:word` | `things` | by the line | anim, sound |
 | `close` | `close thing:word` | `things` | by the line | pose image 1, sound |
 | `sound` | `sound name:word off`; `sound name:thing... at d:duration`; `sound name:thing... on who:pokemon`; `sound name:thing...` | `heard` | by the line | sound, movesound, playsound; after (at 12), onhit (on a); [left|right|pan n] [from who] [volume n] [pitch n] [loop] [as name] [in d] |

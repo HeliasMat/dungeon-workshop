@@ -75,7 +75,10 @@ impl Stage {
             BodyBeat::Tremble { who, frames, strength } => self.with(who, |actor| (actor.air.tremble, actor.air.tremble_by) = (frames.0, strength)),
             BodyBeat::Slow { who, by } => self.with(who, |actor| actor.looks.time = by),
             BodyBeat::Freeze { who, on } => self.with(who, |actor| actor.looks.frozen = on),
-            BodyBeat::InFront { who, of } => self.with(who, |actor| actor.looks.in_front_of = of),
+            BodyBeat::InFront { who, of, rank } => self.with(who, |actor| match rank {
+                Some(rank) => (actor.looks.in_front_of, actor.looks.with) = (None, of.map(|of| (of, rank))),
+                None => (actor.looks.in_front_of, actor.looks.with) = (of, None),
+            }),
             BodyBeat::Hop { who, at, height, frames } => self.with(who, |actor| {
                 actor.go(at.vec2(), frames.0, true);
                 // (From up there, it keeps that height, as a throw.)

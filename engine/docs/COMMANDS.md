@@ -170,7 +170,7 @@ Movements do not wait: the scene goes on. `waitfor <who>` waits until they have 
 | `slowmo <who> <times\|off>` (`slowmo a 0.3`) | their own time alone, so many times slower (or faster): their steps, their jumps, their laps, their frames, what shows on them; the rest of the scene on the scene's time (`tempo` multiplies them). What waits for them (`waitfor`) waits for their slowed time. `off` (or `1`): like the scene |
 | `still <who>`, `unfreeze <who>` | they stay as they are, mid-gesture, and no longer count for `waitall`; then they go on |
 | `height <who> <height> [frames]` | at this height above the ground, at once or in so many frames |
-| `infront <who> <other\|off>` | drawn in front of the other, wherever they are |
+| `infront <who> <other\|off> [<rank>]` | drawn in front of the other, wherever they are; with a rank (behind, inside, front, over, around), drawn with the other at its feet, by that rank, as one attached is (`inside`: a thing put in a chest, between its back and its front part) |
 | `move <who> <move> [<target>]` | uses a move (`data/rom/moves.txt`) as in a dungeon: its gesture, its effects, its sound, the target takes it |
 
 Animations by their name, as SpriteCollab names them:
@@ -203,7 +203,7 @@ An animation a Pokémon does not have: they stay as they are (see 18 to add some
 | `flip <who> on\|off` | their picture flipped from left to right (a game item painted facing one way only: a wake) / put back |
 | `bar <who> <0 to 1>` / `bar <who> off` | a little health bar above them: what they have left |
 | `prop <node> <property> <value>` | a property of any node, at once: `prop m25 angle 45`, `prop m25 opacity 50%`, `prop m25 tint #ff8800`, `prop m25 position @m7+10,-4`, `prop m25 scale x1.5`, `prop m25 angle +30`, `prop m25 angle default`. The node: someone (`m25`, `o66.3`), `node:<name>` (a picture, a node made by `node`), `caption`, `halo:<rank>`, `emitter:<who>`. The properties, their types, units, defaults and advised ranges: the "Properties" table of `film/FILMS.md` (the registry, `engine/src/props/`); a value outside the advised range plays as is, with an `R-HORS-PLAGE` remark; an impossible one (a negative size) is an `E-VALEUR-IMPOSSIBLE` error |
-| `attach <node> <parent> [dx dy] [behind|inside|front|over|around] [inherit pos angle scale opacity colour]` | the node hangs from its parent: it goes where the parent puts it, at dx dy from its position in its turned and scaled frame (without dx dy: where it is), its pivot kept; it takes from it what `inherit` says (without: everything); a parent's parent counts too; neither the caption nor an emitter; a body carried or on a back is let go; the two are drawn as one at the parent's feet, the node `behind` it, `inside` it (between its back and its front part), in `front` (by default), `over` it and what is in front, or `around` it (its own back behind the parent, its front part in front); of the same rank, the later attached in front; a node with a `z` of its own is drawn at its own |
+| `attach <node> <parent> [dx dy] [<rank>] [inherit pos angle scale opacity colour]` | the node hangs from its parent: it goes where the parent puts it, at dx dy from its position in its turned and scaled frame (without dx dy: where it is), its pivot kept; it takes from it what `inherit` says (without: everything); a parent's parent counts too; neither the caption nor an emitter; a body carried or on a back is let go; the two are drawn as one at the parent's feet, by its rank: the node `behind` it, `inside` it (between its back and its front part), in `front` (by default), `over` it and what is in front, or `around` it (its own back behind the parent, its front part in front); of the same rank, the later attached in front; a node with a `z` of its own is drawn at its own |
 | `detach <node>` | it no longer hangs from anything and stays where it is |
 | `track <node> <property> [loop\|pingpong] [relative] [exact] / <t> <value> <curve> / …` | a track: the property goes through its keys (any animatable property of the registry). `<t>`: so many frames after the start (`120`), `music:720` (when the music has played so much), `mark:<name>+30` (so much after `set _mark_<name> clock`); a key already passed: at once. The first key after 0: the track starts from what the property is. `<value>` as for `prop`; `+30`: added to the key before; `relative`: each key added to what it was at the start. `<curve>`: how it comes to this key (`linear`, `smooth`, `in_quad`, `out_back`, `inout_sine`, `steps(4)`, `bezier(0.4,0,0.2,1)`; the list in `film/FILMS.md`). An angle takes the shortest way, unless `exact` or a relative key. `loop`: it starts again; `pingpong`: it comes back, and sets off again. A new track of the same property of the same node takes the other's place. The node's time counts (`slowmo`), and `tempo` |
 | `trackpath <node> <frames> <lines\|catmull\|bezier> <curve> [loop\|pingpong] [orient] [relative] / x y / x y …` | the node follows these points at an even speed (by the length of the path), in so many frames, by this curve: in straight lines, in a Catmull-Rom curve through all the points, or in one Bézier curve whose controls they are; `orient`: turned the way it goes (a body: it looks that way); `relative`: the points from where it is |
@@ -587,7 +587,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `approach` | `approach who:code other:code frames:duration` |
 | `arrives` | `arrives who:code walk_or_run:word pace:word x:coordinate y:coordinate [rest...]` |
 | `ask` | `ask [text...]` |
-| `attach` | `attach node:word parent:word [dx:number dy:number] [behind\|inside\|front\|over\|around] [inherit pos angle:number scale:number opacity colour:word]` |
+| `attach` | `attach node:word parent:word [dx:number dy:number] [rank:word] [inherit pos angle:number scale:number opacity colour:word]` |
 | `attr` | `attr who:code bits:word` |
 | `audience` | `audience rest...` · `audience off` |
 | `autoface` | `autoface [rest...]` |
@@ -681,7 +681,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `hud` | `hud [rest...]` · `hud [place:word] off` |
 | `if` | `if condition...` |
 | `image` | `image name:word file:word x:coordinate y:coordinate` · `image name:word off` |
-| `infront` | `infront who:code other_or_off:word` |
+| `infront` | `infront who:code other_or_off:word [rank:word]` |
 | `iris` | `iris out [frames:duration] [who:code]` · `iris in rest...` |
 | `jingle` | `jingle n:number` |
 | `jump` | `jump who:code [height:number] [frames:duration]` |

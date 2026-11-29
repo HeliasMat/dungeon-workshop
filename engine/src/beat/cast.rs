@@ -97,7 +97,7 @@ impl Beat {
                 | MotionBeat::OrbitAround { who, other, .. },
             )
             | Beat::Data(DataBeat::Measure { a: who, b: other, .. }) => vec![(Acts, who), (Acts, other)],
-            Beat::Body(BodyBeat::Move { who, target: other, .. } | BodyBeat::InFront { who, of: other })
+            Beat::Body(BodyBeat::Move { who, target: other, .. } | BodyBeat::InFront { who, of: other, .. })
             | Beat::Motion(MotionBeat::Follow { who, leader: other, .. } | MotionBeat::Mirror { who, model: other }) => {
                 std::iter::once((Acts, who)).chain(other.as_mut().map(|other| (Acts, other))).collect()
             }

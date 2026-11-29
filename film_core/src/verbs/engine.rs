@@ -37,7 +37,7 @@ pub const WORDS: &[Word] = &[
     ),
     Word::new("stop", &["who:pokemon"], "stop"),
     Word::new("resume", &["who:pokemon"], "resume"),
-    Word::new("infront", &["who:pokemon other:word"], "infront"),
+    Word::new("infront", &["who:pokemon other:word [behind|inside|front|over|around]"], "infront"),
     Word::new("fidget", &["who:pokemon [on|off]"], "fidget"),
     Word::new("keepspeaker", &["[on|off]"], "keepspeaker"),
     Word::new("opacity", &["who:word value:number [d:duration]"], "opacity").lasts(),

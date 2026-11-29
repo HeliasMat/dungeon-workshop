@@ -126,7 +126,11 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         "the item (already placed by `put`) in their hands, in front of them, on the side they look, and it follows them everywhere / dropped where it is",
     ),
     Form::new("hop", &["who:code x:coordinate y:coordinate height:number frames:duration", ""], "a jump in an arc to there"),
-    Form::new("infront", &["who:code other_or_off:word"], "drawn in front of the other, wherever they are"),
+    Form::new(
+        "infront",
+        &["who:code other_or_off:word [rank:word]"],
+        "drawn in front of the other, wherever they are; with a rank (behind, inside, front, over, around), drawn with the other at its feet, by that rank, as one attached is (`inside`: a thing put in a chest, between its back and its front part)",
+    ),
     Form::new(
         "jump",
         &["who:code [height:number] [frames:duration]"],
@@ -357,7 +361,14 @@ pub(in crate::beat) fn read(fields: &Fields) -> Option<BodyBeat> {
         // (`still <who>`; of the whole stage, see `ScreenBeat::Still`.)
         "still" if fields.has(1) && fields.word(1).and_then(on_off).is_none() => BodyBeat::Freeze { who: fields.who(1)?, on: true },
         "unfreeze" => BodyBeat::Freeze { who: fields.who(1)?, on: false },
-        "infront" => BodyBeat::InFront { who: fields.who(1)?, of: (!fields.is(2, "off")).then(|| fields.who(2)).flatten() },
+        "infront" => BodyBeat::InFront {
+            who: fields.who(1)?,
+            of: (!fields.is(2, "off")).then(|| fields.who(2)).flatten(),
+            rank: match fields.word(3) {
+                Some(word) => Some(crate::base::Rank::named(word)?),
+                None => None,
+            },
+        },
         // (How high it stands, at once or in so many frames.)
         "height" => BodyBeat::Rise { who: fields.who(1)?, height: fields.real(2)?, frames: Frames(fields.real(3).unwrap_or(1.0)) },
         "pose" => BodyBeat::Pose {
