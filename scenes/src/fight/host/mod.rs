@@ -133,6 +133,17 @@ impl Fighting {
         staging.kept_hud = asked.kept;
         staging.in_tournament = asked.sort == Sort::Tournament;
         staging.great_bars = asked.great_bars;
+        // (Who a blow fells to stay lying: its targets, or who steps in.)
+        staging.lying = asked
+            .direction
+            .acts
+            .iter()
+            .filter_map(|stated| match stated {
+                Stated::Act(act) if act.stays => Some(act.taken_by.map_or(act.targets.clone(), |taker| vec![taker])),
+                _ => None,
+            })
+            .flatten()
+            .collect();
         let species = asked.sides.iter().flatten().map(|who| (*who, asked.species_of(*who, other))).collect();
         let fought = match asked.sort {
             Sort::Crowd => {

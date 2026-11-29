@@ -201,6 +201,8 @@ pub struct Staging {
     shows: Option<Own>,
     /// Who stepped in, and where it comes from.
     stepped: HashMap<Who, Vec2>,
+    /// Who, once fallen, stays lying on the field (a blow's `ko stays`).
+    pub lying: Vec<Who>,
 }
 
 impl Staging {

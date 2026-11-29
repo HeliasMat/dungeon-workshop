@@ -97,7 +97,8 @@ impl Staging {
     /// It falls, the view still (its own fall, if its sprite has one: else
     /// asleep; a frame later: a pose asked at the same moment would hide
     /// it), then blinks and fades away, its bar with it, whether its team
-    /// has more or not: no one lies there for the rest of the film.
+    /// has more or not: no one lies there for the rest of the film, but who
+    /// a blow felled to stay (`ko stays`): it lies where it fell.
     pub(crate) fn falls(&mut self, who: Who, more: bool) {
         self.flown.push(who);
         if let Some(ailment) = self.ailing.get(&who).copied() {
@@ -120,8 +121,13 @@ impl Staging {
         add!(self, "after", 8, "quake", 1, 10);
         let text = format!("{} fainted!", self.named(who));
         self.told(text);
-        // (Who fell is carried off the field: a blink, then gone.)
         add!(self, "t", 30);
+        if self.lying.contains(&who) {
+            add!(self, "t", if more { 24 } else { 12 });
+            self.bars.remove(&who);
+            return;
+        }
+        // (Who fell is carried off the field: a blink, then gone.)
         add!(self, "blink", who, "on");
         add!(self, "t", 16);
         add!(self, "blink", who, "off");

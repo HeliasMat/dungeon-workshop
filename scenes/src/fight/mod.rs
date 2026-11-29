@@ -236,6 +236,8 @@ pub struct Act {
     /// A move of the film's own: the passage shown in place of the move's
     /// animation, and its name in the log (it hits as `power` does).
     pub own: Option<Own>,
+    /// Who it fells stays lying on the field (`ko stays`), not carried off.
+    pub stays: bool,
 }
 
 /// A move of the film's own: a passage (a recipe played) and its name.
@@ -247,7 +249,19 @@ pub struct Own {
 
 impl Act {
     pub fn of(who: Who, power: u16) -> Self {
-        Act { who, power, targets: Vec::new(), all: false, told: Told::Real, critical: false, slow: false, slowed_hit: None, taken_by: None, own: None }
+        Act {
+            who,
+            power,
+            targets: Vec::new(),
+            all: false,
+            told: Told::Real,
+            critical: false,
+            slow: false,
+            slowed_hit: None,
+            taken_by: None,
+            own: None,
+            stays: false,
+        }
     }
 }
 

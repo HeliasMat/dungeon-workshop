@@ -29,6 +29,11 @@ fn options_read(words: &[String]) -> (Vec<String>, Vec<String>, Vec<String>) {
         if way.is_some() || number_lost {
             told.insert(0, way.map_or(words[words.len() - 1].clone(), str::to_string));
             words.pop();
+        } else if last == "stays" && before == "ko" {
+            // (`ko stays`: who falls lies there, not carried off.)
+            told.insert(0, "ko".to_string());
+            more.push("stays".to_string());
+            words.truncate(words.len() - 2);
         } else if last == "slow" {
             more.push("slow".to_string());
             words.pop();

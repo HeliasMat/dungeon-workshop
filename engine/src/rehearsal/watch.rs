@@ -279,7 +279,11 @@ impl Watch {
             speaker.filter(|who| stage.cast.get(who).is_some_and(|actor| actor.attributes & attribute::HIDDEN != 0 || actor.shown_opacity() <= 0.1))
         {
             let words: String = without_tags(&text).chars().filter(|letter| *letter != '\n').take(30).collect();
-            let text = told!("{} speaks while K.O. or hidden (“{}”) → bring them back before, or give the line to another", who, words.trim());
+            let text = told!(
+                "{} speaks while K.O. or hidden (“{}”) → bring them back before (felled in a directed fight: `ko stays` on the blow leaves them lying), or give the line to another",
+                who,
+                words.trim()
+            );
             self.tell(line, SeenKind::Absent, format!("absent {line}"), text);
         }
         self.things_spoken_of(stage, centre, &text, line);

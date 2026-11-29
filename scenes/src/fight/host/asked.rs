@@ -116,8 +116,8 @@ pub(super) const KEYS: &[&str] = &[
 ];
 
 /// An act of a line: `act <who> <move> [<targets> | all] [misses | critical | ko
-/// | protect | -30] [slow] [slowmo <frames>] [intercepts <who>] [own <label>
-/// name:<name>]`.
+/// | protect | -30] [stays] [slow] [slowmo <frames>] [intercepts <who>] [own
+/// <label> name:<name>]`.
 pub(super) fn act_read(rest: &[String]) -> Option<Act> {
     let mut act = Act::of(Who::parse(rest.first()?)?, rest.get(1)?.parse().ok()?);
     let mut fields = rest[2..].iter();
@@ -127,6 +127,7 @@ pub(super) fn act_read(rest: &[String]) -> Option<Act> {
             "misses" => act.told = Told::Misses,
             "critical" => act.critical = true,
             "ko" => act.told = Told::Falls,
+            "stays" => act.stays = true,
             "protect" => act.told = Told::Shielded,
             "slow" => act.slow = true,
             "slowmo" => act.slowed_hit = Some(fields.next()?.parse().ok()?),
