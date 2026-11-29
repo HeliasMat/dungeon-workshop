@@ -424,6 +424,18 @@ scene: beach pikachu piplup
 calc ready 1 + 0
 waituntil ready == 1
 
+== holds
+> 1 if an event's condition holds now, else 0; a film writes if a near b 30px or not guard could_see agent for you.
+scene: beach pikachu piplup
+holds close near pikachu piplup 80
+pikachu: Close? {close}
+
+== watch
+> An event watched from now on, each frame; a film writes when, whenever and until for you.
+scene: beach pikachu piplup
+watch 2 near pikachu piplup 40
+piplup walk to pikachu
+
 == wall
 > A wall of the place: they cannot go into it and slide along it; wall off.
 scene: beach pikachu piplup
