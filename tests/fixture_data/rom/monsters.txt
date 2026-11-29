@@ -106,3 +106,5 @@
 487	Garchomp
 528	Regigigas
 527	Heatran
+198	Murkrow
+429	Prinplup

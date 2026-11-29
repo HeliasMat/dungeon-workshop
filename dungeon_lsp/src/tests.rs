@@ -159,6 +159,7 @@ fn lines_that_made_the_services_fall_over_are_answered() {
 /// The v3's tools: a recipe's signature as it is called, the time a line
 /// takes at its end, what a play found told as the film is opened.
 #[test]
+#[ignore = "needs the extracted data/ (run with --ignored)"]
 fn signatures_hints_and_what_a_play_finds() {
     let text =
         "define meet a:pokemon b:pokemon -> number\n  return 1\nend\nscene: beach pikachu piplup\nwhen pikachu near piplup 2px\n  pikachu jump\nend\nwait 1s\n";

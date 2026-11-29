@@ -41,7 +41,7 @@ loudred morning_call pikachu piplup
 == dinner
 > Each goes to a seat, eats at their own pace, then is happy.
 uses guild
-scene: guild_mess_hall pikachu piplup
+scene: mess_hall pikachu piplup
 dinner pikachu piplup
 
 == rank

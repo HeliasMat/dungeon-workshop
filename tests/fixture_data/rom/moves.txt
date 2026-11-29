@@ -8,6 +8,7 @@
 29	Rock Smash
 30	Rock Slide
 32	Whirlpool
+44	Octazooka
 48	Return
 49	Grudge
 50	Strength
@@ -26,6 +27,7 @@
 155	Explosion
 156	Dive
 158	Waterfall
+166	Egg Bomb
 174	Peck
 186	Iron Defense
 188	ThunderShock
@@ -45,6 +47,7 @@
 282	Transform
 295	Spikes
 301	Protect
+330	Metronome
 334	Snatch
 352	Struggle
 369	Warp
@@ -57,3 +60,4 @@
 480	Stealth Rock
 496	Toxic Spikes
 497	Last Resort
+501	Mud Bomb
