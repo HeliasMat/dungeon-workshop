@@ -24,6 +24,16 @@ impl Director {
             Beat::Body(BodyBeat::Pose { who, pose: Pose::Idle }) => stage.turned_by_a_line(*who, false),
             _ => {}
         }
+        // (Turned by a line, they keep that way while others speak, until
+        // they move again: a hop in place keeps it.)
+        let hop = matches!(beat, Beat::Body(BodyBeat::Jump { .. }));
+        for (who, channel) in crate::script::claims(&beat) {
+            match channel {
+                crate::script::Channel::Gaze => _ = self.manner.written_gaze.insert(who),
+                crate::script::Channel::Movement if !hop => _ = self.manner.written_gaze.remove(&who),
+                _ => {}
+            }
+        }
         // (The channels it orders, taken by the one playing it.)
         self.claim(&beat);
         let Some(beat) = stage.direct(beat, focus) else {

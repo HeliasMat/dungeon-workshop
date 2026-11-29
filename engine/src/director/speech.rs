@@ -52,10 +52,10 @@ impl Director {
         if self.manner.auto_face
             && let Some(other) = self.manner.last_speaker.filter(|other| *other != who && stage.cast.contains_key(other))
         {
-            if !self.manner.held_gaze.contains(&who) && stage.painted_ways(who).is_none() {
+            if self.turns_to_speakers(stage, who) {
                 stage.direct(Beat::Body(BodyBeat::Face { who, other }), focus);
             }
-            if !self.manner.held_gaze.contains(&other) && stage.painted_ways(other).is_none() {
+            if self.turns_to_speakers(stage, other) {
                 stage.direct(Beat::Body(BodyBeat::Face { who: other, other: who }), focus);
             }
         }
@@ -82,14 +82,24 @@ impl Director {
         self.manner.last_speaker = Some(who);
     }
 
+    /// Whether a line said turns someone towards its speaker: not one held
+    /// (`holdgaze`), nor one a line of the film turned and who has not moved
+    /// since, nor one painted some ways only, nor one carried or riding
+    /// (they face the way their mount goes).
+    fn turns_to_speakers(&self, stage: &Stage, who: Who) -> bool {
+        !self.manner.held_gaze.contains(&who)
+            && !self.manner.written_gaze.contains(&who)
+            && stage.painted_ways(who).is_none()
+            && stage.cast.get(&who).is_none_or(|actor| actor.habits.carried_by.is_none())
+    }
+
     /// Those listening look at who speaks; with `SpeechBeat::React`, one in two
     /// answers its face, not the same ones from one line to the next.
     pub(super) fn listen(&mut self, stage: &mut Stage, who: Who, face: Option<u16>, focus: Vec2) {
         self.manner.lines_heard += 1;
         let listening: Vec<Who> = self.manner.audience.iter().copied().filter(|one| *one != who && stage.cast.contains_key(one)).collect();
-        let held = self.manner.held_gaze.clone();
         for (place, one) in listening.into_iter().enumerate() {
-            if !held.contains(&one) && stage.painted_ways(one).is_none() {
+            if self.turns_to_speakers(stage, one) {
                 stage.direct(Beat::Body(BodyBeat::Face { who: one, other: who }), focus);
             }
             if !self.manner.react || (place + self.manner.lines_heard) % 2 == 1 {

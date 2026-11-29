@@ -270,6 +270,9 @@ pub(crate) struct Manner {
     react: bool,
     /// Whom a line does not turn.
     pub(crate) held_gaze: HashSet<Who>,
+    /// Whom a line of the film turned (`face`, `turn`, `look`...): no
+    /// line said turns them until they move again; what is written wins.
+    pub(crate) written_gaze: HashSet<Who>,
     lines_heard: usize,
 }
 

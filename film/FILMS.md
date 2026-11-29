@@ -126,8 +126,8 @@ A film does many things without you writing them. Here they all are, with what t
 | What happens on its own | When | To turn it off |
 |---|---|---|
 | Acting from whoever speaks: a hop, an emotion bubble and a sound when their face changes (`joyous`, `surprised`, `angry`, `worried`...), a little hop on "?!", a shake of the head on "No..." | always | write the face you want: `pikachu: No.` acts nothing |
-| The speaker and whoever spoke before turn towards each other | always | `autoface off`; for just one: `pikachu holdgaze` |
-| Everyone in the scene looks at whoever speaks | always | `audience off`; for just one: `pikachu holdgaze` |
+| The speaker and whoever spoke before turn towards each other | except one a line turned (`face`, `turn`, `look`, a recipe's aim) who has not moved since, and one riding or carried | `autoface off`; for just one: `pikachu holdgaze` |
+| Everyone in the scene looks at whoever speaks | except one a line turned who has not moved since (a hop keeps it), and one riding or carried | `audience off`; for just one: `pikachu holdgaze` |
 | The camera glides to whoever speaks if they are off screen, and stops there | in a moment (or a scene without moments) that frames nothing itself: a `frame`, `shot`, `camera`, `view` or `glide` written in a moment (or opening the scene) holds the view the whole moment, and `check` remarks who speaks out of it (`R-PLAY-VIEW`) | `keepspeaker off` |
 | The speaker is on screen but under the box: the box moves to the top for their line, the camera does not move; it comes back down on the next line | always (except after `box top`, which keeps it at the top) | `box bottom` puts it back at the bottom for good |
 | The reading time of each line | always | `pikachu (fast): ...`, `(slow)` |
