@@ -96,6 +96,18 @@ fn the_aim_locks_on_the_body_as_it_is() {
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
+/// A shot with no aim before it: the recipe's `gone crosshair` takes
+/// nothing away and plays on; a film's own `gone` of what is not there is
+/// a remark, nothing wrong.
+#[test]
+fn a_gone_of_what_is_not_there_takes_nothing_away() {
+    let played = crate::tests::played("scene: beach pikachu meowth\npikachu shoulder bazooka\npikachu fire at meowth\nwait 1s\n");
+    assert!(!played.0.problems.iter().any(|problem| problem.message.contains("crosshair")), "{:?}", played.0.problems);
+    crate::tests::told("scene: beach pikachu\nwait 1s\ngone crosshair\n", "not on the stage, nothing to take away");
+    let written = crate::tests::compile("scene: beach pikachu\nwait 1s\ngone crosshair\n");
+    assert!(written.problems.iter().all(|problem| problem.is_remark()), "{:?}", written.problems);
+}
+
 /// A name given someone anywhere, in a scene or in a recipe, is taken by
 /// the words and the recipes that ask for someone.
 #[test]

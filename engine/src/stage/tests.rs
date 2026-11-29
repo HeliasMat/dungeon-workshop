@@ -1039,6 +1039,27 @@ fn a_jump_on_the_way_keeps_the_walk() {
     assert_eq!((actor.position, actor.air.height, actor.air.arc), (Vec2::new(40.0, 0.0), 0.0, None));
 }
 
+/// One sitting up there (a seat, `height 9`) who jumps, or takes a blow,
+/// comes back to that height, not down to the ground; a jump in the
+/// middle of another lands there too.
+#[test]
+fn a_jump_from_up_there_lands_back_there() {
+    let mut stage = Stage::default();
+    let who = Who::Character(1);
+    stage.put(who, Vec2::new(0.0, 0.0), 1);
+    stage.direct(Beat::Body(BodyBeat::Rise { who, height: 9.0, frames: Frames(1.0) }), Vec2::ZERO);
+    run(&mut stage, 2);
+    stage.direct(Beat::Body(BodyBeat::Jump { who, height: 3.0, frames: Frames(8.0) }), Vec2::ZERO);
+    run(&mut stage, 4);
+    assert!(stage.cast[&who].air.height > 9.0);
+    stage.direct(Beat::Body(BodyBeat::Jump { who, height: 3.0, frames: Frames(8.0) }), Vec2::ZERO);
+    run(&mut stage, 20);
+    assert_eq!((stage.cast[&who].air.height, stage.cast[&who].air.arc), (9.0, None));
+    stage.direct(Beat::Body(BodyBeat::Recoil { who, from: who, distance: 6.0 }), Vec2::ZERO);
+    run(&mut stage, 30);
+    assert_eq!(stage.cast[&who].air.height, 9.0);
+}
+
 /// Out by each of the four sides: through the place's edge there, and gone.
 #[test]
 fn who_goes_out_by_any_side_goes_that_way() {

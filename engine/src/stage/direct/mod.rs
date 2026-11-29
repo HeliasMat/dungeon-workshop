@@ -82,10 +82,9 @@ impl Stage {
                 actor.air.lift = actor.air.height;
                 actor.air.arc = Some(Arc::new(height, frames.0));
             }),
-            // (A jump: its arc alone, on its own clock; a walk goes on under it.)
-            BodyBeat::Jump { who, height, frames } => self.with(who, |actor| {
-                actor.air.arc = Some(Arc::new(height, frames.0));
-            }),
+            // (A jump: its arc alone, on its own clock; a walk goes on under
+            // it; from where it stands, a seat or the ground, and back there.)
+            BodyBeat::Jump { who, height, frames } => self.with(who, |actor| actor.hop_on_the_spot(height, frames.0)),
             BodyBeat::Spin { who, turns, frames, rotate } => self.with(who, |actor| actor.air.spin = Some(Spin::new(turns, frames.0, rotate))),
             BodyBeat::Opacity { who, to, frames } => self.with(who, |actor| match frames > Frames(0.0) {
                 true => actor.looks.fading = Some(Tween::new(to.clamp(0.0, 1.0), frames.0)),
@@ -178,7 +177,8 @@ impl Stage {
             BodyBeat::Recoil { who, from, distance } if who == from => self.with(who, |actor| {
                 let away = -step_of(actor.direction).normalize_or(Vec2::X);
                 actor.go(actor.position + away * distance, 10.0, true);
-                (actor.air.arc, actor.air.tremble) = (Some(Arc::new(4.0, 10.0)), 14.0);
+                actor.hop_on_the_spot(4.0, 10.0);
+                actor.air.tremble = 14.0;
                 actor.hits += 1;
                 actor.cue(Cue::Hurt);
             }),
@@ -188,7 +188,8 @@ impl Stage {
                         let away = (actor.position - there).try_normalize().unwrap_or(Vec2::X);
                         actor.direction = towards(actor.position, there).unwrap_or(actor.direction);
                         actor.go(actor.position + away * distance, 10.0, true);
-                        (actor.air.arc, actor.air.tremble) = (Some(Arc::new(4.0, 10.0)), 14.0);
+                        actor.hop_on_the_spot(4.0, 10.0);
+                        actor.air.tremble = 14.0;
                         actor.hits += 1;
                         actor.cue(Cue::Hurt);
                     });

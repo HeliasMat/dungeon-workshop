@@ -157,7 +157,7 @@ Movements do not wait: the scene goes on. `waitfor <who>` waits until they have 
 ## 6. Body and animations
 | Command | Effect |
 |---|---|
-| `jump <who> [height] [frames]` | a jump on the spot (10 pixels, 12 frames) |
+| `jump <who> [height] [frames]` | a jump on the spot (10 pixels, 12 frames), back to the height it jumped from (the ground, a seat, `height`) |
 | `bounce <who> [height] [frames]` | hops without stopping (4 pixels, 16 frames; `0`: stops); does not count for `waitall` |
 | `float <who> [height] [frames]` | floats up and down (4 pixels, 60 frames; `0`: stops); does not count for `waitall` |
 | `rise <who> <height> <frames>` | rises (or comes back down) above the ground |

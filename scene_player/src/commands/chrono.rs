@@ -30,6 +30,8 @@ pub struct Asked {
     pub why: Option<i32>,
     /// `--no-play`: the plan, without playing.
     pub unplayed: bool,
+    /// `--all`: each line a recipe called plays, not the call alone.
+    pub every: bool,
 }
 
 /// A line of the film as it played (or as the plan places it): its
@@ -265,12 +267,38 @@ fn length_value(plan: &Plan, at: usize, names: &[(String, String)]) -> Value {
     }
 }
 
+/// The pieces of one line that follow one another, each starting before
+/// the last ended or as it ends (the lines of a recipe it calls, its
+/// threads beside it): one, from the first's start to the last end, told
+/// as the first. (`--all`: each piece.)
+fn calls_as_one(played: Vec<Played>) -> Vec<Played> {
+    let mut one: Vec<Played> = Vec::new();
+    let mut ends = 0;
+    for piece in played {
+        match one.last_mut() {
+            Some(last) if last.line == piece.line && piece.start <= ends => {
+                ends = ends.max(piece.end);
+                last.end = ends;
+                last.at_least |= piece.at_least;
+            }
+            _ => {
+                ends = piece.end;
+                one.push(piece);
+            }
+        }
+    }
+    one
+}
+
 /// `timing <film>`: every line, when it starts and ends; `timing <film> 40s`:
 /// what plays then; `timing <film> 30s 40s`: what plays between; `chrono
 /// <film> number 12`: that line, each time, and why.
 fn chrono_run(piece: &Piece, moments: &[String], as_json: bool, asked: Asked) -> Result<Option<Value>, String> {
     let written = piece.written.as_ref().ok_or("timing: a film (.film)")?;
-    let times = Times::of(piece, &written.plan, &written.names, asked.unplayed)?;
+    let mut times = Times::of(piece, &written.plan, &written.names, asked.unplayed)?;
+    if !asked.every && !as_json && asked.why.is_none() {
+        times.played = calls_as_one(std::mem::take(&mut times.played));
+    }
     if let Some(line) = asked.why {
         return why(piece, times.plan, &times.played, line, as_json, &|one| times.told(one));
     }
@@ -553,6 +581,17 @@ mod tests {
         assert_eq!(cause_said(&plan, &plan.cause(2)), "2 s after the end of line 4");
         assert_eq!(caused_by(&plan.cause(2)), Some(1));
         assert_eq!(place_value(&plan, 1), json!({"kind": "after", "to": 3}));
+    }
+
+    /// A recipe called, its lines and threads beside: one line, from its
+    /// start to its last end; the next line, and the same line again later
+    /// (a loop), on their own.
+    #[test]
+    fn a_recipe_called_is_one_line() {
+        let piece = |line: i32, start: usize, end: usize, thread: usize| Played { line, start, end, at_least: false, thread, plan: None };
+        let played = vec![piece(4, 0, 10, 0), piece(5, 10, 90, 0), piece(5, 12, 20, 1), piece(5, 20, 95, 1), piece(6, 95, 100, 0), piece(5, 120, 130, 0)];
+        let one: Vec<(i32, usize, usize, usize)> = calls_as_one(played).iter().map(|one| (one.line, one.start, one.end, one.thread)).collect();
+        assert_eq!(one, [(4, 0, 10, 0), (5, 10, 95, 0), (6, 95, 100, 0), (5, 120, 130, 0)]);
     }
 
     #[test]

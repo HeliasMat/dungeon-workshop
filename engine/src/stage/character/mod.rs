@@ -298,6 +298,14 @@ impl Actor {
         self.air.turning = None;
     }
 
+    /// A jump on the spot, so high, over so many frames: from the height it
+    /// stands at (the ground, a seat, `height 9`; where a jump going on
+    /// lands), back there at the end.
+    pub(crate) fn hop_on_the_spot(&mut self, peak: f32, frames: f32) {
+        let base = self.air.arc.map_or(self.air.height, |arc| arc.land);
+        (self.air.lift, self.air.arc) = (base, Some(parts::Arc::from(peak, frames, base)));
+    }
+
     /// One frame's worth (or more) of its walk, rise, jump and spin.
     pub(in crate::stage) fn advance(&mut self, frames: f32) {
         if self.looks.frozen {
@@ -320,7 +328,7 @@ impl Actor {
             let done = arc.gone / arc.whole;
             self.air.height = self.air.lift + 4.0 * arc.peak * done * (1.0 - done);
             if done >= 1.0 {
-                (self.air.height, self.air.arc, self.air.lift) = (0.0, None, 0.0);
+                (self.air.height, self.air.arc, self.air.lift) = (arc.land, None, 0.0);
             }
         }
         match self.air.spin {

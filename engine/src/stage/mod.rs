@@ -217,8 +217,8 @@ impl Stage {
             if let Some(Tween { to, .. }) = actor.air.rise.take() {
                 actor.air.height = to;
             }
-            if actor.air.arc.take().is_some() {
-                actor.air.height = 0.0;
+            if let Some(arc) = actor.air.arc.take() {
+                (actor.air.height, actor.air.lift) = (arc.land, 0.0);
             }
             actor.end_spin();
             (actor.habits.orbit, actor.air.tremble) = (None, 0.0);

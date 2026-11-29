@@ -172,7 +172,7 @@ scene_player format library/films/my_film.film",
         )
     },
     Command {
-        flags: &["--json", "--no-play"],
+        flags: &["--all", "--json", "--no-play"],
         values: &["--why"],
         ..command(
             "timing",
@@ -181,6 +181,7 @@ scene_player format library/films/my_film.film",
             "the film's time: when each line starts and ends, why, what plays beside it, who moves",
             "No moment: each line, from its start to its end as the engine played it, and why it starts there (\"beside\": a thread beside the film; \"&\": the film does not wait for it).
 One moment: what plays then, on the film and beside it, who moves and until when, and the next line. line N: that line, each time it plays.
+A recipe called is one line, from its start to its end, its named tasks listed after; --all: each of its lines too.
 Two moments: everything that plays between them. --json: for a program.
 --why N: the chain that places line N (after which line, which clock, which event), back to the start.
 --no-play: the plan without playing the film (\"≥\": after an event, at least).

@@ -194,18 +194,26 @@ pub(crate) struct Habits {
     pub(crate) fidgets: bool,
 }
 
-/// A jump: its height at the top, the frames of the whole jump, those gone.
+/// A jump: its height at the top, the frames of the whole jump, those gone,
+/// the height it lands at (the ground; or where it jumped from: one on a
+/// seat, a mount, `height 9` comes back there, not down to the ground).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Arc {
     pub(crate) peak: f32,
     pub(crate) whole: f32,
     pub(crate) gone: f32,
+    pub(crate) land: f32,
 }
 
 impl Arc {
-    /// A jump so high, over so many frames (one at least).
+    /// A jump so high, over so many frames (one at least), down to the ground.
     pub(crate) fn new(peak: f32, frames: f32) -> Arc {
-        Arc { peak, whole: frames.max(1.0), gone: 0.0 }
+        Arc { peak, whole: frames.max(1.0), gone: 0.0, land: 0.0 }
+    }
+
+    /// A jump on the spot from that height, back at it at the end.
+    pub(crate) fn from(peak: f32, frames: f32, land: f32) -> Arc {
+        Arc { land, ..Arc::new(peak, frames) }
     }
 }
 

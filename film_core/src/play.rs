@@ -107,7 +107,7 @@ fn command_here(film: &mut Film, item: &Instr) {
             format!("“{}”: a command of the engine the language does not know (its form in film_core/src/verbs/engine.rs, or `>` to debug)", line.text),
         );
     } else {
-        engine_plays(film, &line, &first, &fitting);
+        engine_plays(film, &line, &first, &fitting, item.from.0.is_some());
     }
 }
 
@@ -253,7 +253,7 @@ fn played_by_a_group(film: &mut Film, line: &mut Line, fitting: &Fitting, fittin
 /// The engine's own command: its beat, and how long the film waits for it,
 /// as the registry says of the word (its `d`, or until its `who` gets
 /// there), unless `&`.
-fn engine_plays(film: &mut Film, line: &Line, first: &str, fitting: &Fitting) {
+fn engine_plays(film: &mut Film, line: &Line, first: &str, fitting: &Fitting, in_recipe: bool) {
     let (time, bound) = engine_time(film.lexicon, &line.verb, fitting).unwrap_or((crate::time::WordTime::Instant, Default::default()));
     // (A time without its unit: frames, as written before.)
     let said_time = bound.values.iter().filter(|value| value.kind == crate::grammar::Kind::Time).filter_map(|value| value.words.first());
@@ -267,6 +267,12 @@ fn engine_plays(film: &mut Film, line: &Line, first: &str, fitting: &Fitting) {
         film.plan.handle(crate::time::Length::Known(frames));
     }
     let walker = (time == crate::time::WordTime::Until).then(|| bound.word("who").or(line.rest.first().map(String::as_str)).map(plain)).flatten();
+    // (`gone` of what is not on the stage takes nothing away: a recipe
+    // clears what may be there, `gone crosshair` after a shot with no aim;
+    // a film's own line is told it, a remark.)
+    if line.verb == "gone" && !gone_of_something(film, line, in_recipe) {
+        return;
+    }
     // (Its words typed by what its form read them as, made into its beat.)
     film.engine_command(first, &line.rest, Some(&bound));
     if line.verb == "gone" {
@@ -280,6 +286,28 @@ fn engine_plays(film: &mut Film, line: &Line, first: &str, fitting: &Fitting) {
     if let Some(who) = walker {
         film.wait_for(&who, line.wait);
     }
+}
+
+/// `gone a b`: false when none of them is on the stage (a thing put or
+/// held, still there; someone of the scene; a node), the line then taking
+/// nothing away; in a film's own line, a remark. A value (`{…}`) is left
+/// to the engine.
+fn gone_of_something(film: &mut Film, line: &Line, in_recipe: bool) -> bool {
+    let there = |film: &mut Film, word: &str| {
+        let key = plain(word);
+        if film.thing_words.contains(&key) || film.things.stuff.iter().any(|stuff| stuff.key == key) {
+            return film.things.stuff.iter().any(|stuff| stuff.word == key || stuff.key == key);
+        }
+        word.contains('{') || film.groups.contains_key(&key) || film.staging.nodes.contains_key(&key) || film.actor(word).is_some()
+    };
+    let rest = line.rest.clone();
+    if rest.iter().any(|word| there(film, word)) {
+        return true;
+    }
+    if !in_recipe {
+        film.remark(line.number, format!("“{}”: not on the stage, nothing to take away", line.text));
+    }
+    false
 }
 
 /// How near a point said in numbers must be to a place's named spot to be

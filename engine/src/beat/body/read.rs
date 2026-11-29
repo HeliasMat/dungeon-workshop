@@ -126,7 +126,7 @@ pub(in crate::beat) const FORMS: &[Form] = &[
     ),
     Form::new("hop", &["who:code x:coordinate y:coordinate height:number frames:duration", ""], "a jump in an arc to there"),
     Form::new("infront", &["who:code other_or_off:word"], "drawn in front of the other, wherever they are"),
-    Form::new("jump", &["who:code [height:number] [frames:duration]"], "a jump on the spot (10 pixels, 12 frames)"),
+    Form::new("jump", &["who:code [height:number] [frames:duration]"], "a jump on the spot (10 pixels, 12 frames), back to the height it jumped from (the ground, a seat, `height`)"),
     Form::new("large", &["item:word", "off"], "the item large, crisp, above the scene"),
     Form::new("layer", &["who:code rest..."], "drawn over everyone, under, or among the others"),
     Form::new("lookat", &["who:code x:coordinate y:coordinate"], "turns towards a point (`lookat eevee @fountain`)"),

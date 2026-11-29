@@ -217,7 +217,7 @@ pub fn run(word: &str, rest: &[String], context: &Arc<Context>, debug: &preview:
         "state" => looking::state(&Piece::find(context, asked.first())?, &owned(&asked.words[1..]), asked.has("--json")),
         "timing" => {
             let why = asked.value("--why").map(|line| line.parse().map_err(|_| format!("--why: a line number, not “{line}”"))).transpose()?;
-            let told = chrono::Asked { why, unplayed: asked.has("--no-play") };
+            let told = chrono::Asked { why, unplayed: asked.has("--no-play"), every: asked.has("--all") };
             chrono::chrono(&Piece::find(context, asked.first())?, &owned(&asked.words[1..]), asked.has("--json"), told)
         }
         "properties" => agents::properties(asked.words.first().map(|word| word.as_str()), asked.has("--json")),
