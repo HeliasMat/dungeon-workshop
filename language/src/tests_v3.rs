@@ -135,3 +135,17 @@ fn what_was_read_before_reads_the_same() {
     assert!(matches!(opening(&body[2]), Opening::When(Event::Arrives(_))));
     assert!(matches!(opening(&body[3]), Opening::When(Event::Becomes(_))));
 }
+
+#[test]
+fn a_block_is_named_at_its_end_as_at_its_opening() {
+    // (`do … end as one`: a race's branch named at its end.)
+    let parsed = parse("scene: beach a\nrace\n  do\n    wait 1s\n  end as one\n  wait 2s\nend\n");
+    assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
+    let Kind::Block(race) = &parsed.file.scenes[0].body[0].kind else { panic!("not a block") };
+    let Kind::Block(branch) = &race.body[0].kind else { panic!("not a block") };
+    assert_eq!(branch.named.as_ref().map(|name| name.text.as_str()), Some("one"));
+    // (Written back at its opening; a block that takes no name, told.)
+    assert!(formatted("scene: beach a\ndo\n  wait 1s\nend as one\n").contains("do as one"));
+    let wrong = parse("scene: beach a\nif 1 = 1\n  wait 1s\nend as one\n");
+    assert!(wrong.diagnostics.iter().any(|one| one.message.contains("names a “do” or a “race”")), "{:?}", wrong.diagnostics);
+}

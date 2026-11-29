@@ -36,6 +36,9 @@ pub enum Read {
     Option(PartKind),
     /// `end`, or `end &` (`end & as name`): the block played beside the film.
     End(Option<Beside>),
+    /// `end as name`: the block closed named there, as `do as name` names
+    /// it (a race's branch, `do … end as caught`).
+    EndAs(Name),
 }
 
 /// A line read: what it is, its span (without its comment), its comment.
@@ -164,6 +167,9 @@ fn statement(text: &str, start: usize, before_scenes: bool, diagnostics: &mut Ve
     }
     let read = match word {
         "end" if rest.is_empty() => Read::End(None),
+        "end" if rest.starts_with("as ") && rest.split_whitespace().count() == 2 && named_end(rest, rest_start).1.is_some() => {
+            Read::EndAs(named_end(rest, rest_start).1?)
+        }
         // (`do` … `end &`: the block beside the film.)
         "end" if rest == "&" || rest.split_whitespace().collect::<Vec<_>>().starts_with(&["&", "as"]) => {
             let mut found = args(rest, rest_start, diagnostics);

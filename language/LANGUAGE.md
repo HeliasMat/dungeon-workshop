@@ -137,7 +137,7 @@ Each block opens with its word and closes with `end`.
 | `choice` / `option text` … / `end` | the player chooses; one branch per `option`; `option "text" [if test] [once]`: offered only when the test holds, only until taken |
 | `fight directed a b against c d [level n] [winner a]` … `end` | a fight; its lines are turns (§7) |
 | `define form [-> type]` … `end` | a recipe (§5) |
-| `do` … `end` | lines that count as one, a branch; `end &` (`end & as name`): alongside |
+| `do` … `end` | lines that count as one, a branch; `do as name` or `end as name`: named (a race's branch); `end &` (`end & as name`): alongside |
 | `track who` … `end` | alongside, its lines said or done by who, his name left out (`run to 420 228`, `(happy): Faster!`) |
 | `race` … `end` | its lines at once; the first over wins, the others are stopped (step 3, not played yet) |
 | `whenever event` … `end` | alongside, each time the event happens (step 5, not played yet) |

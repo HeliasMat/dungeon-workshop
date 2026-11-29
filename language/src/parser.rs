@@ -156,6 +156,21 @@ pub fn parse_with(text: &str, holds: &dyn Fn(&crate::ast::Call) -> bool) -> Pars
             Read::Else => builder.part(PartKind::Else, span, comment),
             Read::Option(kind) => builder.part(kind, span, comment),
             Read::End(beside) => builder.close(span, comment, beside),
+            Read::EndAs(name) => {
+                // (`do … end as caught`: named at its end as at its opening.)
+                match builder.open.last_mut() {
+                    Some(open) if matches!(open.block.opening, Opening::Do | Opening::Race) && open.block.named.is_none() => {
+                        open.block.named = Some(name);
+                    }
+                    Some(open) => {
+                        let word = open.block.opening.word();
+                        let said = if open.block.named.is_some() { format!("“{word}” is named already") } else { format!("“end as name” names a “do” or a “race”, not a “{word}”") };
+                        builder.diagnostics.push(Diagnostic::error(codes::EXTRA, span, said).note("a block is named at its opening (do as name) or at its end (end as name)"));
+                    }
+                    None => {}
+                }
+                builder.close(span, comment, None);
+            }
         }
         start += raw.len();
     }

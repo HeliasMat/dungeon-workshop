@@ -65,6 +65,23 @@ fn a_move_goes_to_a_point_known_as_the_film_plays() {
 }
 
 #[test]
+fn a_look_goes_to_a_point_as_a_move_does() {
+    // (`face who (x) (y)`, a point kept, two numbers: as `run to` takes them.)
+    let film = "scene: beach pikachu piplup\nlet p = pikachu.front(20px)\npiplup face (pikachu.x) (pikachu.y)\npiplup face p\npiplup face 300 200 slow\npiplup face pikachu\n";
+    let (lines, problems) = engine_lines(film);
+    assert!(problems.is_empty(), "{problems:?}");
+    let looks = lines.iter().filter(|fields| fields[0] == "lookat").count();
+    assert_eq!(looks, 3, "{lines:?}");
+}
+
+#[test]
+fn a_race_s_branch_is_named_at_its_end() {
+    let film = "scene: beach pikachu\nrace\n  do\n    pikachu walk to 300 200\n  end as away\n  wait 2s\nend\nif away.done\n  pikachu jump\nend\n";
+    let (_, problems) = engine_lines(film);
+    assert!(problems.is_empty(), "{problems:?}");
+}
+
+#[test]
 fn a_run_close_goes_right_up_to_someone() {
     let (lines, problems) = engine_lines("scene: beach pikachu piplup\npikachu run to piplup close\npikachu walk to piplup\n");
     assert!(problems.is_empty(), "{problems:?}");

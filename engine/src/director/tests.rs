@@ -1165,6 +1165,14 @@ fn a_task_cut_at_its_scene_s_end_while_it_moves_someone_is_told() {
 }
 
 #[test]
+fn a_task_cut_at_the_film_s_end_while_it_moves_someone_is_told() {
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t20\t20\tdown\ntask\tgo\tendless\nwait\t5\nend\n\
+                label\tgo\nfilmline\t9\nwalk\t0\t300\t20\nwaitfor\t0\nreturn\n";
+    let (director, _) = played(text, 30);
+    assert_eq!(director.cut_tasks(), [9]);
+}
+
+#[test]
 fn the_tree_of_the_tasks_tells_each_its_parent_and_its_state() {
     let text = "event\t0\tE\nscene\t1\ta\nput\t0\t20\t20\tdown\ntask\tgo\tas\tstroll\ntask\tshort\tas\tnod\nwait\t30\nend\n\
                 label\tgo\nfilmline\t9\ntask\tinner\tas\tlook\nwait\t200\nreturn\n\

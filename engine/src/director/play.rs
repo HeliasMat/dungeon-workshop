@@ -25,7 +25,7 @@ impl Director {
         let Some(at) = self.at else {
             return calls;
         };
-        if self.past_scenes(at, &mut calls) {
+        if self.past_scenes(at, stage, &mut calls) {
             return calls;
         }
         if !self.opened {
@@ -49,7 +49,7 @@ impl Director {
     }
 
     /// Past an event's last scene, on to the next: whether it was.
-    fn past_scenes(&mut self, at: Mark, calls: &mut Vec<Call>) -> bool {
+    fn past_scenes(&mut self, at: Mark, stage: &Stage, calls: &mut Vec<Call>) -> bool {
         // Past an event's last scene: the next event, if any; past an event
         // played now, where the story was (see `interlude`).
         if self.events.get(at.event).and_then(|event| event.scenes.get(at.scene)).is_none()
@@ -58,6 +58,7 @@ impl Director {
             (self.interlude, self.at, self.opened) = (None, back, false);
             // (Played after the story's end: over again, as it was.)
             if back.is_none() {
+                self.note_cut_tasks(stage);
                 self.lines_end(|_| true);
                 calls.push(Call::Over);
             }
@@ -71,6 +72,8 @@ impl Director {
                 self.author.skip_to = None;
             }
             if next.is_none() {
+                // (The film's end cuts what still plays, as a scene's does.)
+                self.note_cut_tasks(stage);
                 self.watches_end();
                 self.lines_end(|_| true);
                 calls.push(Call::Over);

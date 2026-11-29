@@ -58,8 +58,8 @@ pub const WORDS: &[Word] = &[
     // Turning.
     Word::new(
         "face",
-        &["who:pokemon away [fast|slow]", "who:pokemon to:word [fast|slow]"],
-        "turns that way, to someone, or round (away); fast: at once; slow: through each way in between, a step every few frames (turnslow)",
+        &["who:pokemon away [fast|slow]", "who:pokemon to:word [fast|slow]", "who:pokemon where:place [fast|slow]"],
+        "turns that way, to someone, to a point (face a 300 200, face a (b.x) (b.y), face a p), or round (away); fast: at once; slow: through each way in between, a step every few frames (turnslow)",
     ).family("Turning").ds_direct("Turn2DirectionLives<actor>(4, 10, OTHER) / Turn2Direction(4, 10, DIR_…)")
     .maybe(turned),
     Word::new("look", &["who:pokemon around"], "the game's look around: a glance one way, the other, back").family("Turning").ds_direct("ExecuteCommon(CORO_LOOK_AROUND[_LEFT|_RIGHT|_DOWN]_FUNC_SERIES), Sky's own; up: Turn2Direction").maybe(read_looked_around),
@@ -498,14 +498,18 @@ fn fled(film: &mut Film, line: &Line) {
     film.wait_for(&who, line.wait);
 }
 
-/// `pikachu face right`, `pikachu face piplup slow`, `pikachu face away`.
+/// `pikachu face right`, `pikachu face piplup slow`, `pikachu face away`;
+/// to a point as `run to` takes one: `face piplup 300 200`, `face piplup
+/// (pikachu.x) (pikachu.y)`, `face piplup p` (a point kept), a spot.
 fn turned(film: &mut Film, line: &Line) -> bool {
     if !line.args.has("who") {
         return false;
     }
     let who = film_core::verbs::who_said(line);
     let to = plain(line.args.word("to").unwrap_or("away"));
-    if !line.args.has("away") && !WAYS.contains(&to.as_str()) && film.actor(&to).is_none() {
+    let spot = film_core::verbs::spot_named(film, &to).is_some() || film_core::words::SPOTS.iter().any(|(name, _)| *name == to);
+    let point = line.args.has("where");
+    if !point && !line.args.has("away") && !WAYS.contains(&to.as_str()) && film.actor(&to).is_none() && !spot {
         return false;
     }
     // (Slow: through each way in between, a step every few frames, as the
@@ -515,6 +519,10 @@ fn turned(film: &mut Film, line: &Line) -> bool {
     }
     if line.args.has("away") {
         film.on(&who, |one| Beat::Body(BodyBeat::TurnAround(one)));
+    } else if point {
+        let spot = film_core::spots::somewhere(film, line.args.words("where"), line.number);
+        let at = found(film, "-", spot, &["exact"]);
+        film.on_at(&who, at, emit::look_at_point);
     } else {
         film_core::spots::faced(film, &who, &to);
     }
