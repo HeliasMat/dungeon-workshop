@@ -490,6 +490,14 @@ pikachu turnby 2
 pikachu: Hmm?
 pikachu turnby -2
 
+== vehicle
+> A vehicle of ours (drawn pointing right) under someone, on the ground, so many pixels ahead of them, following them: turned over when they face left, on its side when they face us or away; in: drawn in front of them, as a tank's turret. off: left where it is. The film's word is ride (pikachu ride moto).
+scene: beach pikachu meowth
+put object moto 200 200
+vehicle moto pikachu 4
+pikachu height 10
+pikachu face left
+
 == wield
 > A long thing of ours (drawn pointing right) on someone's far shoulder, following them: pointing the way they face, turned over to the left, across the shoulders facing us, over the back looking away. off: put down where it is.
 scene: beach pikachu meowth

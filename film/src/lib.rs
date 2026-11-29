@@ -105,7 +105,7 @@ pub fn shown_form(word: &str, form: &str) -> String {
 
 /// The groups of the language's words, the narrower first: a line goes to
 /// the first whose form of its word fits.
-const GROUPS: [film_core::verbs::Group; 26] = [
+const GROUPS: [film_core::verbs::Group; 27] = [
     film_core::groups::story::GROUP,
     film_acting::GROUP,
     film_core::groups::game::GROUP,
@@ -122,6 +122,7 @@ const GROUPS: [film_core::verbs::Group; 26] = [
     film_moving::swimming::GROUP,
     film_moving::flying::GROUP,
     film_moving::riding::GROUP,
+    film_moving::vehicles::GROUP,
     film_moving::contact::GROUP,
     film_moving::hiding::GROUP,
     film_moving::GROUP,
@@ -136,13 +137,15 @@ const GROUPS: [film_core::verbs::Group; 26] = [
 
 /// The library's recipes, a file a theme: what the groups' words lean on
 /// (`film/recipes/`), each by the name a film gives it.
-const LIBRARY: [(&str, &str); 6] = [
+const LIBRARY: [(&str, &str); 8] = [
     ("gestures", include_str!("../recipes/gestures.film")),
     ("contact", include_str!("../recipes/contact.film")),
     ("fights", include_str!("../recipes/fights.film")),
     ("fishing/line", include_str!("../recipes/fishing/line.film")),
     ("bazooka", include_str!("../recipes/bazooka.film")),
     ("grenade", include_str!("../recipes/grenade.film")),
+    ("vehicles", include_str!("../recipes/vehicles.film")),
+    ("guns", include_str!("../recipes/guns.film")),
 ];
 
 /// The language: every group of its words, in their order, and the library's recipes.

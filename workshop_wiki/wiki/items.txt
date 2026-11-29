@@ -112,3 +112,38 @@ fight directed piplup against geodude level 15
   piplup Grenade geodude -10
 end
 geodude: ...Was that a move?
+
+== cannon
+> From the tank someone rides: the tank rocks back, a puff of crisp black smoke at the muzzle, the shell flies from the cannon's end and blows up on the target as the bazooka's rocket; the target is knocked back, sooty. At a point (x y): the shell blows up where it lands.
+scene: beach pikachu meowth
+pikachu put 280 210
+meowth put 480 215
+put object tank 320 210
+pikachu ride tank
+pikachu cannon at meowth
+meowth (dizzy): Ow...
+
+== draw
+> Someone draws a gun of ours (a pistol, drawn pointing right): in their hands by their side, pointing the way they face; a click, a little start.
+scene: beach pikachu meowth
+pikachu put left
+meowth put right
+pikachu draw pistol
+meowth (worried): Easy now.
+
+== shoot
+> Someone shoots at a target: the crack, a crisp flash at the muzzle, a bullet streaks to it and it flinches. miss: it hops aside as the bullet streaks past. A number: a burst of so many shots.
+scene: beach pikachu meowth
+pikachu put left
+meowth put right
+pikachu draw pistol
+pikachu shoot meowth 3
+meowth (surprised): Hey!
+
+== snipe
+> Someone with the rifle on the shoulder aims through its scope: the reticle drifts onto the target and settles, a held breath, one sharp crack, a white flash, the bullet across the whole way, and the target faints.
+scene: beach pikachu meowth
+pikachu put left
+meowth put right
+pikachu shoulder sniper
+pikachu snipe meowth

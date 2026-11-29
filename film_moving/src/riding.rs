@@ -19,8 +19,9 @@ pub const WORDS: &[Word] = &[
         &[
             "who:pokemon on mount:pokemon [back|head] [high h:number] [behind b:number]",
             "who:pokemon mount:pokemon [h:number] [b:number]",
+            "who:pokemon vehicle:thing [in] [seat s:number] [ahead a:number]",
         ],
-        "face, throw onto it, ride: on its back (as high as its middle, by the game's points) or its head; he follows his mount, turns with it as it goes, rises and sinks with it (its back or head on each frame, by the game's points); high, behind: so many pixels up, behind its middle; a heavy rider sinks his mount 1 to 3 pixels (the game's weights), one much heavier is remarked",
+        "face, throw onto it, ride: on its back (as high as its middle, by the game's points) or its head; he follows his mount, turns with it as it goes, rises and sinks with it (its back or head on each frame, by the game's points); high, behind: so many pixels up, behind its middle; a heavy rider sinks his mount 1 to 3 pixels (the game's weights), one much heavier is remarked; a thing (a picture of ours drawn pointing right, `moto`, `tank`): his vehicle (`vehicles`), he sits on its seat (in it, a tank's turret: `in`), as high as its picture and his body say; seat, ahead: by hand",
     ).family("Movement").ds_close("a leap onto the mount (MoveHeight up, SlidePositionMark across), MoveHeight to its back, drawn in front of it; given each of its moves (the same path and pace, SlidePositionMark), turned as it goes", "the leap in straight legs; he sits over its middle, not its back's point, and doesn't rise and sink with it; the mount doesn't sink under a heavy one")
     .maybe(rode),
     Word::new(
@@ -83,6 +84,14 @@ fn seat(film: &mut Film, mount: &str, head: bool) -> (f32, f32) {
 /// `a ride on b [back|head] [high 12] [behind 6]`, `ride a b`: he hops onto
 /// it and stays there. Else (`ride a 20 0.5s`) the engine's.
 fn rode(film: &mut Film, line: &Line) -> bool {
+    // (A thing of the scene, though named as someone is: a vehicle.)
+    let thing = |film: &Film, word: &str| film.thing_words.contains(&plain(word)) || film.things.stuff.iter().any(|stuff| stuff.key == plain(word));
+    let vehicle = line.args.words("vehicle").to_vec();
+    let vehicle = if vehicle.is_empty() { line.args.words("mount").iter().filter(|word| thing(film, word)).cloned().collect() } else { vehicle };
+    if !vehicle.is_empty() {
+        super::vehicles::board(film, line, &film_core::verbs::who_said(line), &vehicle);
+        return true;
+    }
     let Some(mount) = line.args.word("mount").map(plain) else {
         return false;
     };
@@ -163,8 +172,10 @@ fn gets_on(film: &mut Film, who: &str, mount: &str, high: f32, behind: f32, numb
 
 /// Off whom he rides, he hops to that place: the one the line tells, or
 /// beside (`beside`: before him who carried him).
-fn hops_down(film: &mut Film, line: &Line, who: &str, beside: Option<String>) {
-    film.on(who, |who| emit::ride(who, None, 0.0, 0.0));
+pub(crate) fn hops_down(film: &mut Film, line: &Line, who: &str, beside: Option<String>, off_a_back: bool) {
+    if off_a_back {
+        film.on(who, |who| emit::ride(who, None, 0.0, 0.0));
+    }
     let args = &line.args;
     if let (Some(x), Some(y)) = (args.number("x"), args.number("y")) {
         film.on(who, |who| emit::hop(who, x, y, HOP_HEIGHT, HOP_FRAMES));
@@ -189,6 +200,9 @@ fn hops_down(film: &mut Film, line: &Line, who: &str, beside: Option<String>) {
 /// `a get_off [to x y]`: off his mount's back, he hops there (beside it).
 fn got_off(film: &mut Film, line: &Line) {
     let who = film_core::verbs::who_said(line);
+    if super::vehicles::alights(film, line, &who) {
+        return;
+    }
     let mount = film.staging.mounts.remove(&who);
     if let Some(mount) = &mount {
         eased(film, &who, mount);
@@ -196,7 +210,7 @@ fn got_off(film: &mut Film, line: &Line) {
     if mount.is_none() {
         film.remark(line.number, format!("{who} get_off: he is on nobody's back ({who} ride on <who>)"));
     }
-    hops_down(film, line, &who, mount);
+    hops_down(film, line, &who, mount, true);
     film.wait_frames(10, line.wait);
 }
 
@@ -222,6 +236,6 @@ fn put_down(film: &mut Film, line: &Line) {
     if film.staging.mounts.remove(&what).is_some() {
         eased(film, &what, &who);
     }
-    hops_down(film, line, &what, Some(who));
+    hops_down(film, line, &what, Some(who), true);
     film.wait_frames(10, line.wait);
 }

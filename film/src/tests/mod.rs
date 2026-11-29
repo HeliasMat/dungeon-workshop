@@ -282,6 +282,7 @@ mod scenes;
 mod stage;
 mod things;
 mod time;
+mod vehicles;
 mod vocabulary;
 mod words;
 

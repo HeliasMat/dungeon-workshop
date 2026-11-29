@@ -1,6 +1,6 @@
 //! A body's beats read from a line.
 
-use super::super::declare::{Free, IfAbsent, Keeps, OnOff, Opt, OrOff, Rotates, Sand, declare};
+use super::super::declare::{Free, IfAbsent, Inside, Keeps, OnOff, Opt, OrOff, Rotates, Sand, declare};
 use super::super::parse::Fields;
 use super::super::*;
 use super::{BodyBeat, Play, SheetAnim, Stacked};
@@ -32,6 +32,7 @@ declare! {
     "stop" => Stop(who: Who),
     "ride" => Ride { who: Who, on: OrOff<Who>, high: f32 = 16.0, beside: f32 = 0.0 },
     "wield" => Wield { what: Who, by: OrOff<Who> },
+    "vehicle" => Vehicle { what: Who, by: OrOff<Who>, ahead: f32 = 0.0, inside: Inside },
     "give" => Give { what: Who, from: Who, to: Who, frames: Frames = Frames(30.0), keeps: Keeps },
     "disguise" => Disguise { who: Who, like: OrOff<Who> },
     "mimic" => Mimic { who: Who, like: OrOff<Who> },
@@ -126,7 +127,11 @@ pub(in crate::beat) const FORMS: &[Form] = &[
     ),
     Form::new("hop", &["who:code x:coordinate y:coordinate height:number frames:duration", ""], "a jump in an arc to there"),
     Form::new("infront", &["who:code other_or_off:word"], "drawn in front of the other, wherever they are"),
-    Form::new("jump", &["who:code [height:number] [frames:duration]"], "a jump on the spot (10 pixels, 12 frames), back to the height it jumped from (the ground, a seat, `height`)"),
+    Form::new(
+        "jump",
+        &["who:code [height:number] [frames:duration]"],
+        "a jump on the spot (10 pixels, 12 frames), back to the height it jumped from (the ground, a seat, `height`)",
+    ),
     Form::new("large", &["item:word", "off"], "the item large, crisp, above the scene"),
     Form::new("layer", &["who:code rest..."], "drawn over everyone, under, or among the others"),
     Form::new("lookat", &["who:code x:coordinate y:coordinate"], "turns towards a point (`lookat eevee @fountain`)"),
@@ -212,6 +217,11 @@ pub(in crate::beat) const FORMS: &[Form] = &[
         "views",
         &["who:code rest...", "who:code off"],
         "the only directions they are drawn in (a variant, `views down` in its table): when stopped, they go back to it on their own; lines do not turn them; a `turn`, `face`, `lookat` in the film turns them until their next walk or `pose <who> idle`; `film/` writes it on its own",
+    ),
+    Form::new(
+        "vehicle",
+        &["item:word who:code [ahead:number] [in]", "item:word off"],
+        "a vehicle (a picture of ours drawn pointing right: a motorbike, a tank) under them, on the ground, so many pixels ahead of them, wherever they go: turned over when they face left, kept on its side when they face us or away; `in`: drawn in front of them (a tank's turret) / left where it is",
     ),
     Form::new(
         "wield",

@@ -230,6 +230,20 @@ impl Stage {
                     // way it faces, turned over to the left: drawn behind it, its
                     // face seen; facing us, across its shoulders behind its head;
                     // looking away, over its back.)
+                    // (Under him on the ground, so far ahead of him, turned
+                    // over when he faces left; facing us or away, on the side
+                    // it was: drawn just behind him, or in front (`in`).)
+                    _ if let Some((ahead, inside)) = actor.habits.vehicle => {
+                        let side = if facing.x > 0.3 {
+                            1.0
+                        } else if facing.x < -0.3 || actor.flipped {
+                            -1.0
+                        } else {
+                            1.0
+                        };
+                        actor.flipped = side < 0.0;
+                        (at + Vec2::new(side * ahead, if inside { 1.0 } else { -1.0 }), -lift)
+                    }
                     _ if actor.habits.wielded => {
                         let side = if facing.x > 0.3 {
                             1.0

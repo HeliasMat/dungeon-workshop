@@ -132,8 +132,21 @@ pub struct Staging {
     /// sunk under its riders (by weight).
     pub mounts: BTreeMap<String, String>,
     pub sunk: BTreeMap<String, f32>,
+    /// Who rides a vehicle of the scene (`ride moto`): what it is.
+    pub vehicles: BTreeMap<String, Vehicle>,
     /// Who shows an aura of his type (`aura on`): the game's type.
     pub auras: BTreeMap<String, u8>,
+}
+
+/// A vehicle someone rides (`pikachu ride moto`): its word on the stage,
+/// how high its rider sits, whether he is in it (a tank's turret), its
+/// picture's size as drawn.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Vehicle {
+    pub word: String,
+    pub seat: f32,
+    pub inside: bool,
+    pub size: (f32, f32),
 }
 
 pub struct Film {

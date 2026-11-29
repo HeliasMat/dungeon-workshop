@@ -223,6 +223,24 @@ fn named_if_looped(how: &mut How, name: &[String]) {
 fn sound_said(film: &mut Film, line: &Line) -> bool {
     let args = &line.args;
     let number = line.number;
+    // (`sound vroom or jolt`: the first that is a sound, ours or the
+    // game's; a file of ours another may not have, the game's in its place.)
+    if args.words("name").iter().any(|word| word == "or") {
+        let words = args.words("name");
+        let mut groups: Vec<&[String]> = words.split(|word| word == "or").collect();
+        let last = groups.pop().unwrap_or_default();
+        let (tail, _) = name_and_how(film, last);
+        let how = &last[tail.len()..];
+        let tables = film.tables.clone();
+        let heard = groups.into_iter().chain([tail.as_slice()]).find(|name| !name.is_empty() && found(film, name, &tables.own_sounds) != Found::None);
+        let Some(heard) = heard else {
+            film.wrong(number, format!("“{}”: none of them is a sound", line.text));
+            return true;
+        };
+        let said: Vec<&str> = heard.iter().chain(how).map(String::as_str).collect();
+        film.call(number, "sound", &said);
+        return true;
+    }
     // (`sound rain off`: the sound looped by that name stops.)
     if args.has("off") && args.words("name").len() == 1 {
         film.beat(fade(&name_said(line), 0.0, 0.0, true));

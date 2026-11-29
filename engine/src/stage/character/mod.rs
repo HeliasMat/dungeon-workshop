@@ -111,6 +111,8 @@ impl Actor {
                 rides: None,
                 mount_faced: None,
                 wielded: false,
+                vehicle: None,
+                drives: false,
                 vanishes: false,
                 wander: None,
                 orbit: None,
@@ -294,7 +296,7 @@ impl Actor {
 
     /// Sends it somewhere in that many frames.
     pub fn go(&mut self, to: Vec2, frames: f32, slide: bool) {
-        (self.way.to, self.way.left, self.way.slide) = (to, frames.max(1.0), slide);
+        (self.way.to, self.way.left, self.way.slide) = (to, frames.max(1.0), slide || self.habits.drives);
         self.air.turning = None;
     }
 
@@ -322,11 +324,12 @@ impl Actor {
             }
         }
         Tween::run(&mut self.air.rise, &mut self.air.height, frames);
-        // (A jump: up and down again along the way.)
+        // (A jump: up and down again along the way, from the height it left
+        // to the one it lands at: off a seat, down to the ground.)
         if let Some(arc) = &mut self.air.arc {
             arc.gone = (arc.gone + frames).min(arc.whole);
             let done = arc.gone / arc.whole;
-            self.air.height = self.air.lift + 4.0 * arc.peak * done * (1.0 - done);
+            self.air.height = self.air.lift + (arc.land - self.air.lift) * done + 4.0 * arc.peak * done * (1.0 - done);
             if done >= 1.0 {
                 (self.air.height, self.air.arc, self.air.lift) = (arc.land, None, 0.0);
             }

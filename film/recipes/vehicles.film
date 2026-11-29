@@ -1,0 +1,116 @@
+# The recipes of the vehicles: a picture of ours someone rides
+# (`pikachu ride moto`, `film_moving/src/vehicles.rs`: the engine's
+# `vehicle` keeps it under him, on the ground, turned the way he faces, and
+# whoever rides one slides wherever he goes, no steps), drives (`pikachu
+# drive to 400 170`, `to meowth`, `off right`: the word moves him as a walk
+# or a run, these recipes give the roar, the shaking and the dust), rears
+# on its back wheel (`pikachu wheelie`), and a tank's cannon (`pikachu
+# cannon at meowth`). The words give these recipes his vehicle (`what`),
+# what its picture and his seat say. Crisp pixels: the dust is the
+# engine's crisp puffs, the shell's smoke and blast the bazooka's
+# (Egg Bomb, Mud Bomb), its puff at the muzzle the engine's black smoke.
+
+# The engine starts: its roar (ours, else the game's jolt), a shake of a pixel, crisp dust puffing out behind him as he goes.
+define _rev who:pokemon
+  sound vroom or jolt
+  who tremble 1 3600f
+  emit dust who 20 grey
+end
+
+# Stopped: no more shaking, no more dust.
+define _parked who:pokemon
+  who tremble 1 1f
+  emit off who
+end
+
+# He drives up to someone: he stops before him, the way he faces, so far off his feet (`gap`), at that pace (0 slow, 1 as he goes, 2 fast).
+define _drive_up who:pokemon other:pokemon gap:number pace:number
+  let there = other.front(gap)
+  if pace < 1
+    who walk to (there.x) (there.y)
+  else if pace > 1
+    who run to (there.x) (there.y) fast
+  else
+    who run to (there.x) (there.y)
+  end
+end
+
+# His vehicle rears on its back wheel, the way he faces: tilted 25°, turned about that wheel (its pivot `to_right` facing right, `to_left` facing left); he leans back 15° and sits a little higher.
+define _wheelie who:pokemon what:thing to_right:word to_left:word seat:number
+  sound vroom or jolt
+  if who.front(10).x < who.x
+    prop what pivot to_left
+    prop what angle 25
+    prop who angle 15
+  else
+    prop what pivot to_right
+    prop what angle -25
+    prop who angle -15
+  end
+  who rise seat 6f
+  wait 6f
+end
+
+# Back on both wheels: a little bump, a puff of dust.
+define _level who:pokemon what:thing seat:number
+  prop what angle 0
+  prop who angle 0
+  who rise seat 4f
+  particles dust @ (who.x) (who.y) 4 grey
+  sound click
+  wait 6f
+end
+
+# He fires his tank's cannon at the target: the tank rocks back, a puff of black smoke at the muzzle (crisp puffs), the shell flies from the cannon's end straight to the target and blows up on it, as the bazooka's rocket. The target is knocked back, sooty.
+define _cannon who:pokemon what:thing target:pokemon reach:number high:number
+  who face target
+  _shell who what _side(who, target.x) reach high
+  rocket go (target.x) (target.y) 14f 1 &
+  rocket rise 10 14f &
+  wait 5f
+  _trail
+  wait 9f
+  _blast target
+  gone rocket
+  target recoil who 14
+  target colour 120 120 120 0
+  wait 30f
+  target uncolour 90f
+  wait 20f
+end
+
+# He fires his tank's cannon at a point of the place: the shell flies there and blows up where it lands.
+define _cannon_at who:pokemon what:thing x:number y:number reach:number high:number
+  if x < who.x
+    who face left
+  else
+    who face right
+  end
+  _shell who what _side(who, x) reach high
+  rocket go x y 12f 1 &
+  rocket rise 0 12f &
+  wait 4f
+  _trail
+  wait 8f
+  effect Egg Bomb at x y &
+  _bang
+  gone rocket
+  wait 10f
+  effect Mud Bomb at x y &
+end
+
+# The shell out of the cannon's end, that way (side: 1 to the right, -1 to the left): the tank rocks back, the muzzle's black puff, a jolt, a soft shake.
+define _shell who:pokemon what:thing side:number reach:number high:number
+  who _rocket_out
+  if side < 0
+    prop rocket flip_x on
+  end
+  rocket go (what.x + side * reach) (what.y) 1f 1
+  prop rocket height high
+  sound jolt
+  particles smoke @ (what.x + side * (reach + 3)) (what.y - high + 10) 14 black
+  shake soft 0.3s
+  who go (who.x - 5 * side) (who.y) 4f 1
+  wait 2f
+  who go (who.x + 5 * side) (who.y) 10f 1 &
+end

@@ -206,3 +206,24 @@ pikachu put 260 330
 pidgey fly
 pidgey land at 320 350
 pikachu: Nice landing.
+
+== drive
+> Someone on a vehicle of ours (pikachu ride moto) drives there: the engine's roar, a shake of a pixel, crisp dust behind, sliding with no steps; to someone: stopping before them; fast, slow, in 2s; wheelie: on the back wheel all the way. off left or right: out of the picture by that side, and gone with the vehicle.
+scene: beach pikachu meowth
+pikachu put 280 210
+meowth put 480 215
+put object moto 320 210
+pikachu ride moto
+pikachu drive to meowth
+pikachu (happy): Vroom!
+
+== wheelie
+> Someone's vehicle rears on its back wheel, 25°, the way they face, and they lean back 15°; off: down on both wheels with a puff of dust.
+scene: beach pikachu meowth
+pikachu put 280 210
+meowth put 480 215
+put object moto 320 210
+pikachu ride moto
+pikachu wheelie
+wait 1s
+pikachu wheelie off

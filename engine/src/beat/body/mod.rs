@@ -188,6 +188,16 @@ pub enum BodyBeat {
         what: Who,
         by: Option<Who>,
     },
+    /// A vehicle under someone, on the ground, so far ahead of them,
+    /// wherever they go: turned over when they face left, on its side when
+    /// they face us or away; `inside`: drawn in front of them (none: left
+    /// where it is).
+    Vehicle {
+        what: Who,
+        by: Option<Who>,
+        ahead: f32,
+        inside: bool,
+    },
     /// Someone on another's back, wherever it goes, up and down with it:
     /// that high over its feet, that far to its side (none: left where it is).
     Ride {

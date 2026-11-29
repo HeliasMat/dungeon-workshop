@@ -185,6 +185,11 @@ pub(crate) struct Habits {
     pub(crate) mount_faced: Option<u16>,
     /// It is on the shoulder of who carries it (see `BodyBeat::Wield`).
     pub(crate) wielded: bool,
+    /// It is the vehicle of who carries it: so far ahead of them, in front
+    /// of them or not (see `BodyBeat::Vehicle`).
+    pub(crate) vehicle: Option<(f32, bool)>,
+    /// It rides a vehicle: wherever it goes, it slides there, no steps.
+    pub(crate) drives: bool,
     /// It leaves the stage once it gets where it goes (a thing given).
     pub(crate) vanishes: bool,
     /// It wanders about a point, never further from it than that.

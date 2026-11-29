@@ -19,6 +19,7 @@ pub mod flying;
 pub mod hiding;
 pub mod riding;
 pub mod swimming;
+pub mod vehicles;
 
 pub const WORDS: &[Word] = &[
     Word::new(

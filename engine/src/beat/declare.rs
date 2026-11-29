@@ -428,6 +428,10 @@ word_flag!(
     /// `rotate`: turning round.
     Rotates: "rotate"
 );
+word_flag!(
+    /// `in`: inside it, drawn in front of who is in it.
+    Inside: "in"
+);
 
 /// A field of a regular command, read at its place (see `declare!`).
 macro_rules! field {

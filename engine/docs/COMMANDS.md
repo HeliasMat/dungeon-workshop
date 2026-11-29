@@ -84,6 +84,7 @@ Names hold for the whole file; the words of lines are never touched (except `{na
 | `carry <item> <who>` / `carry <item> off` | the item (or someone) is carried above their head and follows them everywhere / put down where it is |
 | `ride <who> <mount> [height] [offset]` / `ride <who> off` | sitting on the mount's back, so many pixels above its feet (16), so many to the side: they follow it everywhere, go up and down with it / left where they are |
 | `hold <item> <who>` / `hold <item> off` | the item (already placed by `put`) in their hands, in front of them, on the side they look, and it follows them everywhere / dropped where it is |
+| `vehicle <item> <who> [ahead] [in]` / `vehicle <item> off` | a vehicle (a picture of ours drawn pointing right: a motorbike, a tank) under them, on the ground, so many pixels ahead of them, wherever they go: turned over when they face left, kept on its side when they face us or away; `in`: drawn in front of them (a tank's turret) / left where it is |
 | `wield <item> <who>` / `wield <item> off` | a long thing (a picture of ours drawn pointing right: a bazooka) on their far shoulder, its grips by their hands, and it follows them everywhere: pointing the way they face, turned over when they face left, across their shoulders behind the head when they face us, over their back when they look away / put down where it is |
 | `thing <item> name:<name>` | the name of an item of the scene, for `state` and `do` |
 | `drawing <item> <file> [frames] [rhythm]` | a picture of ours for `d<n>`, taken from `data/hand/` or `library/images/`, to give before its `put`; `frames` side by side: the first at rest, the next its animation; `rhythm` (`40,2,3`): the sixtieths of a second of each frame, and the animation plays them all, the first included |
@@ -805,6 +806,7 @@ Each command's forms as the engine declares them (`engine/src/beat/`, each kind'
 | `untrack` | `untrack node:word [property:word]` |
 | `unwatch` | `unwatch n:number` |
 | `vanish` | `vanish who:code [frames:duration]` |
+| `vehicle` | `vehicle item:word who:code [ahead:number] [in]` · `vehicle item:word off` |
 | `views` | `views who:code rest...` · `views who:code off` |
 | `voice` | `voice who:code sound:word` · `voice who:code -` · `voice who:code name_or_n:word` |
 | `volume` | `volume v:word to rest...` |

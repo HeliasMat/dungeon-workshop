@@ -129,17 +129,41 @@ impl Stage {
             }
             BodyBeat::Carry { what, by, hands } => {
                 self.with(what, |actor| {
-                    (actor.habits.carried_by, actor.habits.held, actor.habits.wielded) = (by, hands && by.is_some(), false);
+                    (actor.habits.carried_by, actor.habits.held, actor.habits.wielded, actor.habits.vehicle) = (by, hands && by.is_some(), false, None);
                     if by.is_none() {
                         actor.air.height = 0.0;
                     }
                 });
                 self.handing.retain(|handing| handing.what != what);
             }
+            BodyBeat::Vehicle { what, by, ahead, inside } => {
+                // (Who got off walks again.)
+                if let Some(was) = self.cast.get(&what).and_then(|vehicle| vehicle.habits.carried_by).filter(|_| by.is_none()) {
+                    self.with(was, |actor| actor.habits.drives = false);
+                }
+                // (Who gets on is put on its seat, turned the way it points:
+                // the vehicle stays where it stands.)
+                if let Some(rider) = by
+                    && let Some((at, flipped)) = self.cast.get(&what).map(|vehicle| (vehicle.position, vehicle.flipped))
+                {
+                    let side = if flipped { -1.0 } else { 1.0 };
+                    let seat = at - Vec2::new(side * ahead, if inside { 1.0 } else { -1.0 });
+                    self.with(rider, |actor| {
+                        (actor.position, actor.way.to, actor.way.left, actor.habits.drives) = (seat, seat, 0.0, true);
+                        actor.direction = if flipped { Direction::Left as u16 } else { Direction::Right as u16 };
+                    });
+                }
+                self.with(what, |actor| {
+                    (actor.habits.carried_by, actor.habits.held, actor.habits.wielded) = (by, false, false);
+                    (actor.habits.rides, actor.habits.vehicle) = (None, by.map(|_| (ahead, inside)));
+                    actor.air.height = 0.0;
+                });
+                self.handing.retain(|handing| handing.what != what);
+            }
             BodyBeat::Wield { what, by } => {
                 self.with(what, |actor| {
                     (actor.habits.carried_by, actor.habits.held, actor.habits.wielded) = (by, false, by.is_some());
-                    actor.habits.rides = None;
+                    (actor.habits.rides, actor.habits.vehicle) = (None, None);
                     if by.is_none() {
                         actor.air.height = 0.0;
                     }
@@ -147,7 +171,7 @@ impl Stage {
                 self.handing.retain(|handing| handing.what != what);
             }
             BodyBeat::Ride { who, on, high, beside } => self.with(who, |actor| {
-                (actor.habits.carried_by, actor.habits.held, actor.habits.wielded) = (on, false, false);
+                (actor.habits.carried_by, actor.habits.held, actor.habits.wielded, actor.habits.vehicle) = (on, false, false, None);
                 actor.habits.rides = on.map(|_| (high, beside));
                 actor.habits.mount_faced = None;
                 if on.is_none() {

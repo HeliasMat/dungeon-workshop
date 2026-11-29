@@ -1,0 +1,113 @@
+# The recipes of the guns: a pistol drawn (`pikachu draw pistol`), a shot
+# at someone (`pikachu shoot meowth`, `miss`, a burst: `pikachu shoot meowth
+# 3`), the sniper's rifle on the shoulder (`pikachu shoulder sniper`, the
+# bazooka's word) and its one shot (`pikachu snipe meowth`). The pistol is
+# `pistol`, the rifle `sniper`, the scope's reticle `crosshair` (pictures of
+# `library/images/`, drawn pointing right). Their sounds are ours if the
+# project has them (`pistol_shot`, `sniper_shot`), else the game's jolt.
+# Crisp pixels: the muzzle's flash and the bullet's streak are the
+# engine's sparks and zaps, the bullet a brass one (`shell_casing`), no glow; what is hit flinches or falls.
+
+# He draws a gun of ours (a picture drawn pointing right): in his hands, pointing the way he faces; a click, a little start.
+define draw who:pokemon what:thing
+  who hold what
+  sound click
+  who jump 2 6f &
+  wait 12f
+end
+
+# He shoots at the target: the muzzle's flash, a bullet's streak, the target flinches.
+define shoot who:pokemon target:pokemon
+  who _shot target 0
+  wait 14f
+end
+
+# He shoots and misses: the target hops aside as the bullet streaks past.
+define shoot who:pokemon target:pokemon miss
+  who _shot target 1
+  wait 14f
+end
+
+# A burst of so many shots, a few frames apart, the target flinching at each.
+define shoot who:pokemon target:pokemon shots:number
+  repeat shots
+    who _shot target 0
+    wait 6f
+  end
+  wait 10f
+end
+
+# One shot of his pistol (drawn now if it is not yet): turned to the target, the gun's crack, a crisp flash at the muzzle, the bullet flies to the target, a streak of sparks behind it; it flinches (or, missed, hops aside).
+define _shot who:pokemon target:pokemon missed:number
+  who hold pistol
+  who face target
+  let side = _side(who, target.x)
+  let mx = pistol.x + side * 10
+  let my = pistol.y - pistol.height - 3
+  sound pistol_shot or jolt
+  _flash mx my
+  if missed > 0
+    target jump 8 8f &
+    target go (target.x) (target.y + 14) 8f 1 &
+  end
+  who _bullet mx my (target.x) (target.y - 12) 6f
+  if missed > 0
+    target emote shock
+  else
+    target recoil who 4
+  end
+end
+
+# A bullet (a brass one, ours) out of his gun's muzzle to that point of the screen in so many frames, a streak of white sparks behind it, gone there.
+define _bullet who:pokemon fx:number fy:number tx:number ty:number frames:duration
+  who hold shell_casing
+  wield shell_casing off
+  shell_casing shadow off
+  shell_casing go (fx) (fy) 1f 1
+  let dx = (tx - fx) / 3
+  let dy = (ty - fy) / 3
+  particles sparks @ (fx + dx) (fy + dy) 3 white
+  particles sparks @ (fx + 2 * dx) (fy + 2 * dy) 3 white
+  shell_casing go tx ty frames 1
+  gone shell_casing
+end
+
+# The muzzle's flash: a burst of crisp yellow sparks and white zaps.
+define _flash x:number y:number
+  particles sparks @ x y 12 yellow
+  particles zap @ x y 8 white
+end
+
+# He aims through the rifle's scope (on his shoulder now if it is not yet) and fires once: the long reticle drifts onto the target and settles on its middle, a held breath, one sharp crack, a streak across the whole way, and the target falls.
+define snipe who:pokemon target:pokemon
+  who hold sniper
+  wield sniper who
+  who face target
+  let side = _side(who, target.x)
+  who hold crosshair
+  wield crosshair off
+  crosshair shadow off
+  prop crosshair z 40
+  let middle = target.centre - target.feet + (0, 4)
+  crosshair attach target (middle.x - 22) (middle.y - 12)
+  wait 16f
+  crosshair attach target (middle.x + 12) (middle.y + 7)
+  wait 16f
+  crosshair attach target (middle.x - 5) (middle.y - 3)
+  wait 14f
+  crosshair attach target (middle.x + 1) (middle.y)
+  wait 10f
+  crosshair attach target (middle.x) (middle.y)
+  sound click
+  wait 40f
+  let mx = sniper.x + side * 21
+  let my = sniper.y - sniper.height - 2
+  sound sniper_shot or jolt
+  flash white 2f
+  _flash mx my
+  who go (who.x - 3 * side) (who.y) 3f 1
+  who _bullet mx my (target.x) (target.y - 12) 9f
+  gone crosshair
+  target faint
+  wait 30f
+end

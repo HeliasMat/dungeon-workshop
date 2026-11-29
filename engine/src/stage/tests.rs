@@ -1060,6 +1060,35 @@ fn a_jump_from_up_there_lands_back_there() {
     assert_eq!(stage.cast[&who].air.height, 9.0);
 }
 
+/// A vehicle under its rider: he is put on its seat, it stays on the
+/// ground so far ahead of him wherever he goes, turned over when he faces
+/// left; he slides (no steps); left, it stays and he walks again.
+#[test]
+fn a_vehicle_goes_under_its_rider() {
+    let mut stage = Stage::default();
+    let (rider, moto) = (Who::Character(1), Who::Monster(900));
+    stage.put(rider, Vec2::new(0.0, 0.0), 1);
+    stage.put(moto, Vec2::new(40.0, 10.0), 1);
+    stage.direct(Beat::Body(BodyBeat::Vehicle { what: moto, by: Some(rider), ahead: 4.0, inside: false }), Vec2::ZERO);
+    stage.direct(Beat::Body(BodyBeat::Rise { who: rider, height: 9.0, frames: Frames(1.0) }), Vec2::ZERO);
+    run(&mut stage, 2);
+    assert_eq!(stage.cast[&rider].position, Vec2::new(36.0, 11.0));
+    assert_eq!((stage.cast[&moto].position, stage.cast[&moto].air.height), (Vec2::new(40.0, 10.0), 0.0));
+    stage.direct(Beat::Motion(MotionBeat::Walk { who: rider, at: Vec2::new(-40.0, 11.0).into(), run: false }), Vec2::ZERO);
+    stage.direct(Beat::Body(BodyBeat::Turn { who: rider, direction: Direction::Left }), Vec2::ZERO);
+    run(&mut stage, 3);
+    assert!(!stage.cast[&rider].walks(), "a rider slides");
+    run(&mut stage, 200);
+    let (vehicle, him) = (&stage.cast[&moto], &stage.cast[&rider]);
+    assert_eq!((vehicle.position, vehicle.flipped, vehicle.air.height), (Vec2::new(-44.0, 10.0), true, 0.0));
+    assert_eq!(him.air.height, 9.0);
+    stage.direct(Beat::Body(BodyBeat::Vehicle { what: moto, by: None, ahead: 0.0, inside: false }), Vec2::ZERO);
+    stage.direct(Beat::Motion(MotionBeat::Walk { who: rider, at: Vec2::new(0.0, 11.0).into(), run: false }), Vec2::ZERO);
+    run(&mut stage, 3);
+    assert!(stage.cast[&rider].walks());
+    assert_eq!(stage.cast[&moto].position, Vec2::new(-44.0, 10.0));
+}
+
 /// Out by each of the four sides: through the place's edge there, and gone.
 #[test]
 fn who_goes_out_by_any_side_goes_that_way() {
