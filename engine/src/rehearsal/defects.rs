@@ -39,9 +39,12 @@ impl Watch {
 
     /// Someone sliding far up the screen with its feet on the ground (not
     /// carried, not flying): it rises for the eye, but is sorted, shadowed
-    /// and covered by the place as one standing further back.
+    /// and covered by the place as one standing further back. Not a fighter
+    /// while the fight is on: a blow's step back and its coming back to its
+    /// place are the fight's.
     fn climbs(&mut self, stage: &Stage, line: i32) {
-        for (who, actor) in &stage.cast {
+        let fighters = std::mem::take(&mut self.fighters);
+        for (who, actor) in stage.cast.iter().filter(|(who, _)| !fighters.contains(who)) {
             let up = actor.position.y - actor.way.to.y;
             let sliding = actor.way.slide && actor.way.left > 0.0 && actor.air.height <= 0.0 && stage.drawn_with(*who).is_none();
             if sliding && up > CLIMB && up > 2.0 * (actor.way.to.x - actor.position.x).abs() {
@@ -61,6 +64,7 @@ impl Watch {
                 self.tell(line, SeenKind::Climbs, format!("climbs {who} {line} {}", self.scene), text);
             }
         }
+        self.fighters = fighters;
     }
 
     /// Someone seen in the picture who walked out of it and stays there, at
