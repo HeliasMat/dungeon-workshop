@@ -103,6 +103,14 @@ impl Play {
     /// scene stays in its place, else those read beforehand (those read for
     /// scenes the film went past are left behind), else read now.
     fn place(&mut self, art: &Art) {
+        /// The place's upper layer as pieces sorted among the cast (a crown
+        /// hides who stands behind its trunk): `DUNGEON_DECOR_PIECES=on`;
+        /// `off`, the old way: the whole layer under everyone, painted
+        /// again over who stands behind a solid tile of it.
+        fn pieces_sorted() -> bool {
+            const BY_DEFAULT: bool = false;
+            std::env::var("DUNGEON_DECOR_PIECES").map_or(BY_DEFAULT, |said| said != "off")
+        }
         let Some(level) = self.sim.place else {
             self.ground = None;
             self.sim.stage.place.upper = None;
@@ -114,11 +122,21 @@ impl Play {
         let waiting = self.coming.iter().flat_map(|coming| coming.try_iter());
         let found = waiting.into_iter().find(|(read, _)| *read == level).map(|(_, ground)| ground).or_else(|| art.ground(level));
         self.ground = found.map(|ground| (level, ground));
-        // (Where its upper layer covers who stands behind: what `sees` reads.)
-        self.sim.stage.place.upper = self
-            .ground()
-            .filter(|ground| !ground.upper.is_empty())
-            .map(|ground| engine::UpperLayer { tiles_wide: ground.cover.tiles_wide, ground_line: std::sync::Arc::new(ground.cover.ground_line.clone()) });
+        // (Where its upper layer covers who stands behind: what `sees` reads;
+        // its pieces sorted among the cast, or the layer drawn under all and
+        // again over who stands behind it.)
+        let sorted = pieces_sorted();
+        self.sim.stage.place.upper = self.ground().filter(|ground| !ground.upper.is_empty()).map(|ground| engine::UpperLayer {
+            tiles_wide: ground.cover.tiles_wide,
+            ground_line: std::sync::Arc::new(if sorted { ground.cover.piece_line.clone() } else { ground.cover.ground_line.clone() }),
+            pieces: std::sync::Arc::new(ground.cover.pieces.iter().map(|piece| f32::from(piece.feet)).collect()),
+            sorted,
+        });
+    }
+
+    /// Whether the place's pieces are drawn sorted among the cast.
+    pub(super) fn pieces_sorted(&self) -> bool {
+        self.sim.stage.place.upper.as_ref().is_some_and(|upper| upper.sorted)
     }
 
     /// The place shown, read.

@@ -308,10 +308,130 @@ pub struct Ground {
 pub struct Cover {
     pub tiles_wide: usize,
     pub ground_line: Vec<u16>,
+    /// The same layer as pieces (a crown, a roof, a rock), each drawn
+    /// among those of the stage at its own feet (see [`Piece`]); and for
+    /// each tile, the feet of the piece it is of (0: none).
+    pub pieces: Vec<Piece>,
+    pub piece_line: Vec<u16>,
 }
+
+/// A piece of a place's upper layer: its tiles, where it meets the ground
+/// (the bottom of what of it is solid, a trunk under a crown, else its own
+/// bottom), the box of its tiles (left, top, right, bottom, in tiles).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Piece {
+    pub feet: u16,
+    pub tiles: Vec<u32>,
+    pub tile_box: (u16, u16, u16, u16),
+}
+
+/// How far down a trunk under a crown is followed, in tiles.
+const TRUNK: usize = 8;
+/// A piece no higher than this, in tiles, on nothing solid, lies on the
+/// ground (a doormat, a path).
+const LOW: usize = 2;
+/// A piece wider than this, in tiles, is not one thing (a wood's edge, a
+/// long roof): each of its columns meets the ground where it does.
+const ONE_THING: usize = 10;
 
 impl Cover {
     pub const TILE: usize = 8;
+
+    /// The pieces of the layer: its tiles with something drawn, column by
+    /// column in runs, each run's feet the bottom of the solid tiles it
+    /// stands on (a trunk), else its own; the runs that touch, one piece,
+    /// its feet the lowest of theirs if it is not too wide for one thing.
+    fn pieces(shown: &dyn Fn(usize, usize) -> bool, solid_at: &dyn Fn(usize, usize) -> bool, tiles_wide: usize, tiles_high: usize) -> (Vec<Piece>, Vec<u16>) {
+        // (Each run: its column, its first row, its end, its feet.)
+        let mut runs: Vec<(usize, usize, usize, usize)> = Vec::new();
+        for column in 0..tiles_wide {
+            let mut row = 0;
+            while row < tiles_high {
+                if !shown(column, row) {
+                    row += 1;
+                    continue;
+                }
+                let start = row;
+                while row < tiles_high && shown(column, row) {
+                    row += 1;
+                }
+                let mut feet = row;
+                while feet < tiles_high && feet < row + TRUNK && solid_at(column, feet) {
+                    feet += 1;
+                }
+                // (Solid in the run itself: its bottom is where it stands.
+                // Touching nothing solid: 0, it may lie on the ground.)
+                let low_solid = (start..row).rev().find(|at| solid_at(column, *at)).map(|at| at + 1);
+                let standing = feet > row || low_solid.is_some();
+                runs.push((column, start, row, if standing { feet.max(low_solid.unwrap_or(0)) } else { 0 }));
+            }
+        }
+        // (The runs that touch side by side: one piece.)
+        let mut of: Vec<usize> = (0..runs.len()).collect();
+        fn root(of: &mut [usize], mut at: usize) -> usize {
+            while of[at] != at {
+                of[at] = of[of[at]];
+                at = of[at];
+            }
+            at
+        }
+        for a in 0..runs.len() {
+            for b in a + 1..runs.len() {
+                let ((ca, sa, ea, _), (cb, sb, eb, _)) = (runs[a], runs[b]);
+                if cb > ca + 1 {
+                    break;
+                }
+                if cb == ca + 1 && sa < eb && sb < ea {
+                    let (ra, rb) = (root(&mut of, a), root(&mut of, b));
+                    of[ra] = rb;
+                }
+            }
+        }
+        let mut groups: std::collections::BTreeMap<usize, Vec<usize>> = std::collections::BTreeMap::new();
+        for at in 0..runs.len() {
+            let top = root(&mut of, at);
+            groups.entry(top).or_default().push(at);
+        }
+        let mut pieces = Vec::new();
+        let mut line = vec![0u16; tiles_wide * tiles_high];
+        for members in groups.values() {
+            let left = members.iter().map(|at| runs[*at].0).min().unwrap_or(0);
+            let right = members.iter().map(|at| runs[*at].0).max().unwrap_or(0) + 1;
+            let one_thing = right - left <= ONE_THING;
+            // (Too wide for one thing: a piece a run.)
+            let parts: Vec<Vec<usize>> = if one_thing { vec![members.clone()] } else { members.iter().map(|at| vec![*at]).collect() };
+            for part in parts {
+                // (Standing on something solid, or tall: where it stands, or
+                // its bottom; low and on nothing solid (a doormat, a path),
+                // it lies on the ground, under everyone.)
+                let standing = part.iter().any(|at| runs[*at].3 > 0);
+                let (top, bottom) = (part.iter().map(|at| runs[*at].1).min().unwrap_or(0), part.iter().map(|at| runs[*at].2).max().unwrap_or(0));
+                let feet = match (standing, bottom - top > LOW) {
+                    (true, _) => part.iter().map(|at| runs[*at].3.max(runs[*at].2)).max().unwrap_or(0),
+                    (false, true) => bottom,
+                    (false, false) => 0,
+                };
+                let mut tiles = Vec::new();
+                for at in &part {
+                    let (column, start, end, _) = runs[*at];
+                    for row in start..end {
+                        tiles.push((row * tiles_wide + column) as u32);
+                        line[row * tiles_wide + column] = (feet * Self::TILE) as u16;
+                    }
+                }
+                let mut tile_box = (u16::MAX, u16::MAX, 0, 0);
+                for at in &part {
+                    let (column, start, end, _) = runs[*at];
+                    tile_box.0 = tile_box.0.min(column as u16);
+                    tile_box.1 = tile_box.1.min(start as u16);
+                    tile_box.2 = tile_box.2.max(column as u16 + 1);
+                    tile_box.3 = tile_box.3.max(end as u16);
+                }
+                pieces.push(Piece { feet: (feet * Self::TILE) as u16, tiles, tile_box });
+            }
+        }
+        (pieces, line)
+    }
 
     pub fn of(solid: &[Vec<bool>], upper: Option<&Vec<u8>>, wide: usize, high: usize) -> Cover {
         let Some(upper) = upper else {
@@ -332,7 +452,8 @@ impl Cover {
             }
         };
         let ground_line = (0..tiles_high).flat_map(|row| (0..tiles_wide).map(move |column| (column, row))).map(|(column, row)| line(column, row)).collect();
-        Cover { tiles_wide, ground_line }
+        let (pieces, piece_line) = Self::pieces(&shown, &solid_at, tiles_wide, tiles_high);
+        Cover { tiles_wide, ground_line, pieces, piece_line }
     }
 }
 
@@ -429,6 +550,21 @@ pub fn effect_of(folder: &str, effect: &assets::tables::EffectRow) -> Option<Eff
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_upper_layer_s_pieces_stand_where_they_meet_the_ground() {
+        // (A crown of 3x2 tiles over a trunk two tiles solid; a doormat of
+        // one tile on nothing solid; a tall sign on nothing solid.)
+        let (wide, high) = (12, 10);
+        let shown = |column: usize, row: usize| matches!((column, row), (1..=3, 1..=2) | (8, 8) | (10, 2..=6));
+        let solid = |column: usize, row: usize| column == 2 && (3..=4).contains(&row);
+        let (pieces, line) = super::Cover::pieces(&shown, &solid, wide, high);
+        let feet: Vec<u16> = pieces.iter().map(|piece| piece.feet).collect();
+        assert_eq!(feet, [5 * 8, 0, 7 * 8], "{pieces:?}");
+        assert_eq!(pieces[0].tiles.len(), 6);
+        assert_eq!(pieces[0].tile_box, (1, 1, 4, 3));
+        assert_eq!((line[wide + 1], line[8 * wide + 8]), (40, 0));
+    }
+
     use super::*;
 
     #[test]

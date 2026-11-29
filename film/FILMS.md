@@ -54,6 +54,8 @@ In the window: `P` pauses, then `.` steps one frame; `Page Up` and `Page Down` g
 | `F9` | `floors` | in a dungeon, the next floor a moment after each arrival, up to the last (the boss stays); inside a dungeon, `F9` goes down at once |
 | `Ctrl` + digit | `scene=3` | goes to the start of that scene (a new game, without the title screen) |
 
+`DUNGEON_DECOR_PIECES=on` draws a place's upper layer (tree crowns, roofs, a cliff's top) as pieces, each sorted among the cast at the line where it meets the ground (the bottom of the solid tiles under it, a trunk; else its own bottom; a low one on nothing solid, a doormat, lies under everyone), instead of the whole layer under everyone painted again over who stands behind a solid tile of it; `off` (the default for now): the old way.
+
 `DUNGEON_FILM_DEBUG` takes these words separated by commas (`all`: the first four) and also holds without a window: `DUNGEON_FILM_DEBUG=view scene_player image <film> 12s` gives the picture with the debug view (`try` and `view` too); `no_fade` makes the film shorter, its moments change.
 
 **Errors at their line**: `check` (and `try`, `view`, `image`) tells each problem as a compiler does, `path:line:column: message`, the column that of the word in question, that word after it in “ ” when the message does not quote it; the remarks seen while playing, `path:line:column (12.5 s): …`. What goes wrong while playing with no known line (the engine stopping, a scene without an end) takes the film's line playing then (`_line`), and says after where the scene was. The JSON also gives `word`.

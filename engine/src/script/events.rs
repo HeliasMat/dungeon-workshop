@@ -371,7 +371,7 @@ mod tests {
                 lines[row * wide + column] = 96;
             }
         }
-        stage.place.upper = Some(crate::stage::UpperLayer { tiles_wide: wide, ground_line: std::sync::Arc::new(lines) });
+        stage.place.upper = Some(crate::stage::UpperLayer { tiles_wide: wide, ground_line: std::sync::Arc::new(lines), ..Default::default() });
         assert!(stage.under_upper(agent));
         assert!(!sees.test(&stage, &named, &nobody, 0.0).holds);
         let could = Leaf::Sees { a: guard.to_string(), b: agent.to_string(), within: SIGHT, could: true };

@@ -101,7 +101,7 @@ pub(crate) fn draw_one_over(drawn: Drawn, over: &mut Over) {
         Drawn::Picture(at) => draw_picture(over.canvas, stage, at, close, seconds, &on_screen),
         Drawn::Halo(at) => draw_halo(over.canvas, stage, at, below, close, &on_screen),
         Drawn::Sheet(sheet) => draw_over(sheet, over),
-        Drawn::Body(_) | Drawn::Back(_) | Drawn::Front(..) => {}
+        Drawn::Body(_) | Drawn::Back(_) | Drawn::Front(..) | Drawn::Decor(_) => {}
     }
 }
 

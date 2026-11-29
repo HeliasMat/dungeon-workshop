@@ -459,6 +459,57 @@ impl Screen {
         }
     }
 
+    /// The tiles of a piece of the upper layer `rgba`, laid as `layer` lays
+    /// the whole of it (`Laid::SeeThrough`), in the light of the place.
+    pub fn lay_tiles(
+        &mut self,
+        rgba: &[u8],
+        (wide, high): (usize, usize),
+        tiles_wide: usize,
+        piece: &crate::images::Piece,
+        centre: Vec2,
+        close: f32,
+        shade: Shade,
+    ) {
+        let tile = Cover::TILE as f32;
+        let on_screen = |at: f32, middle: f32, size: usize| ((at - middle) * close + size as f32 / 2.0).floor() as i32;
+        let (left, top, right, bottom) = piece.tile_box;
+        let (x0, x1) =
+            (on_screen(f32::from(left) * tile, centre.x, self.wide).max(0), on_screen(f32::from(right) * tile, centre.x, self.wide).min(self.wide as i32));
+        let (y0, y1) =
+            (on_screen(f32::from(top) * tile, centre.y, self.high).max(0), on_screen(f32::from(bottom) * tile, centre.y, self.high).min(self.high as i32));
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let mine: std::collections::HashSet<u32> = piece.tiles.iter().copied().collect();
+        let place = |pixel: i32, middle: f32, size: usize| middle + (pixel as f32 - size as f32 / 2.0) / close;
+        for y in y0..y1 {
+            let from_y = place(y, centre.y, self.high);
+            if from_y < 0.0 || from_y >= high as f32 {
+                continue;
+            }
+            for x in x0..x1 {
+                let along = place(x, centre.x, self.wide);
+                if along < 0.0 || along >= wide as f32 {
+                    continue;
+                }
+                let at = (from_y as usize / Cover::TILE) * tiles_wide + along as usize / Cover::TILE;
+                if !mine.contains(&(at as u32)) {
+                    continue;
+                }
+                let source = (from_y as usize * wide + along as usize) * 4;
+                if let Some(&[r, g, b, alpha]) = rgba.get(source..source + 4).and_then(|pixel| <&[u8; 4]>::try_from(pixel).ok())
+                    && alpha > 0
+                {
+                    let pixel: &mut [u8; 4] = (&mut self.rgba[(y as usize * self.wide + x as usize) * 4..][..4]).try_into().expect("four parts");
+                    blended(&mut *pixel, [r, g, b], alpha as u32);
+                    let [red, green, blue] = shade.of([pixel[0], pixel[1], pixel[2]]);
+                    (pixel[0], pixel[1], pixel[2]) = (red, green, blue);
+                }
+            }
+        }
+    }
+
     /// The lower screen of a canvas over it: its words, its light.
     pub fn over(&mut self, rgba: &[u8]) {
         self.enlarged(&rgba[SCREEN_WIDTH * SCREEN_HEIGHT * 4..]);

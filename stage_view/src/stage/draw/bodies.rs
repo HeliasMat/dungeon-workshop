@@ -54,8 +54,10 @@ impl Play {
     pub(super) fn draw_bodies(&self, world: &mut Screen, brush: &Brush) {
         let flat = |who: Who| self.sim.shown.get(&who).is_some_and(|shown| shown.flat);
         for drawn in self.sim.stage.bodies_in_order(flat) {
-            if let engine::Drawn::Body(who) | engine::Drawn::Back(who) | engine::Drawn::Front(who, _) = drawn {
-                self.draw_body(world, brush, who, drawn);
+            match drawn {
+                engine::Drawn::Body(who) | engine::Drawn::Back(who) | engine::Drawn::Front(who, _) => self.draw_body(world, brush, who, drawn),
+                engine::Drawn::Decor(piece) => self.draw_piece(world, brush, piece),
+                _ => {}
             }
         }
     }
@@ -184,12 +186,28 @@ impl Play {
             }
             // (Behind a roof, it is what is seen, as its group stands; but
             // for one told over it, who peeks out of the foliage.)
-            if let Some(ground) = self.ground().filter(|ground| !ground.upper.is_empty() && !self.sim.stage.over_place_upper(who)) {
+            let sorted = self.pieces_sorted();
+            if let Some(ground) = self.ground().filter(|ground| !sorted && !ground.upper.is_empty() && !self.sim.stage.over_place_upper(who)) {
                 let shown = (seconds / ground.frame_seconds.max(0.01)) as usize % ground.upper.len();
                 let feet = self.sim.stage.sorted_feet(who);
                 world.cover(&ground.upper[shown], (ground.wide, ground.high), &ground.cover, view.centre, close, feet, around, light);
             }
         }
+    }
+
+    /// A piece of the place's upper layer (a crown, a roof), at the frame
+    /// its animation is on, in the place's light: among the cast, at its
+    /// feet.
+    pub(super) fn draw_piece(&self, world: &mut Screen, brush: &Brush, piece: usize) {
+        let Some(ground) = self.ground().filter(|ground| !ground.upper.is_empty()) else {
+            return;
+        };
+        let Some(piece) = ground.cover.pieces.get(piece) else {
+            return;
+        };
+        let shown = (brush.seconds / ground.frame_seconds.max(0.01)) as usize % ground.upper.len();
+        let view = &brush.large;
+        world.lay_tiles(&ground.upper[shown], (ground.wide, ground.high), ground.cover.tiles_wide, piece, view.centre, view.close, brush.on_place);
     }
 
     /// The fishing lines: from the rod's tip to what they hold, sagging, of

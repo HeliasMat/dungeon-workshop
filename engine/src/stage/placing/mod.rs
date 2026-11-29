@@ -42,11 +42,15 @@ pub struct Note {
 
 /// The place's upper layer as something to stand behind: for each 8-pixel
 /// tile of it, the line where what it belongs to meets the ground (0: it
-/// covers no one there). Who stands above that line is behind it.
+/// covers no one there). Who stands above that line is behind it. Its
+/// pieces (a crown, a roof), each where it meets the ground: drawn among
+/// those of the stage, sorted with them (`Drawn::Decor`), if `sorted`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UpperLayer {
     pub tiles_wide: usize,
     pub ground_line: std::sync::Arc<Vec<u16>>,
+    pub pieces: std::sync::Arc<Vec<f32>>,
+    pub sorted: bool,
 }
 
 impl UpperLayer {

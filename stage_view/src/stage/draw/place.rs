@@ -15,6 +15,10 @@ impl Play {
         let Some(ground) = self.ground() else {
             return;
         };
+        // (Its pieces drawn among the cast instead.)
+        if upper && self.pieces_sorted() {
+            return;
+        }
         let (frames, laid) = if upper { (&ground.upper, Laid::SeeThrough) } else { (&ground.frames, Laid::Whole) };
         if frames.is_empty() {
             return;

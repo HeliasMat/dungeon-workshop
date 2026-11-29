@@ -130,7 +130,7 @@ impl Play {
         for (_, drawn) in self.sim.stage.drawing_order(flat) {
             let in_game_pixels = match drawn {
                 Drawn::Sheet(sheet) => sheet.in_game_pixels(),
-                Drawn::Body(_) | Drawn::Back(_) | Drawn::Front(..) => false,
+                Drawn::Body(_) | Drawn::Back(_) | Drawn::Front(..) | Drawn::Decor(_) => false,
                 Drawn::Picture(_) | Drawn::Halo(_) => true,
             };
             // (What was drawn in the game's pixels goes over the screen
@@ -144,6 +144,7 @@ impl Play {
                 Drawn::Sheet(Sheet::Box) => the_box(canvas),
                 Drawn::Sheet(sheet) => self.draw_sheet(sheet, &brush, canvas, world, art, ui),
                 Drawn::Body(who) | Drawn::Back(who) | Drawn::Front(who, _) => self.draw_body(world, &brush, who, drawn),
+                Drawn::Decor(piece) => self.draw_piece(world, &brush, piece),
                 one => self.with_over(&brush, canvas, art, ui, |over| crate::overlay::draw_one_over(one, over)),
             }
         }

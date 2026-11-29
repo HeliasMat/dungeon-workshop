@@ -211,6 +211,9 @@ pub enum Drawn {
     /// Its front part again, over what is inside it; `or_whole`: one
     /// around another, whole if its picture has no front part.
     Front(Who, bool),
+    /// A piece of the place's upper layer (a crown, a roof), among those
+    /// of the stage at its feet, when they are sorted with them.
+    Decor(usize),
     Picture(usize),
     Halo(usize),
 }
@@ -353,10 +356,26 @@ impl Stage {
         for kids in children.values_mut() {
             kids.sort();
         }
+        // (The place's pieces among them by their feet: a piece before one
+        // standing at its feet or lower, after one standing higher, before
+        // all of those over everyone.)
+        let mut pieces: Vec<(f32, usize)> = match self.place.upper.as_ref().filter(|upper| upper.sorted) {
+            Some(upper) => upper.pieces.iter().enumerate().map(|(at, feet)| (*feet, at)).collect(),
+            None => Vec::new(),
+        };
+        pieces.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let mut pieces = pieces.into_iter().peekable();
         let mut order = Vec::new();
         for root in roots {
+            if let Some(actor) = self.cast.get(&root) {
+                let (layer, feet) = (Layer::of(actor.attributes, flat(root)), actor.drawn_at());
+                while let Some((_, piece)) = pieces.next_if(|(at, _)| layer == Layer::Over || (layer == Layer::Among && *at <= feet)) {
+                    order.push(Drawn::Decor(piece));
+                }
+            }
             self.group_in_order(root, &children, &showing, &mut order, 0);
         }
+        order.extend(pieces.map(|(_, piece)| Drawn::Decor(piece)));
         order
     }
 
@@ -420,7 +439,10 @@ impl Stage {
                     // (Those drawn with someone at its rank, but for one
                     // told its own.)
                     for one in self.bodies_in_order(&flat) {
-                        let (Drawn::Body(who) | Drawn::Back(who) | Drawn::Front(who, _)) = one else { continue };
+                        let (Drawn::Body(who) | Drawn::Back(who) | Drawn::Front(who, _)) = one else {
+                            drawn.push((Layer::Among.z(), one));
+                            continue;
+                        };
                         let root = self.drawn_root(who);
                         let layer = self.cast.get(&root).map_or(Layer::Among, |actor| Layer::of(actor.attributes, flat(root)));
                         let z = self.told_z(&NodeRef::Who(who)).or_else(|| self.told_z(&NodeRef::Who(root))).unwrap_or(layer.z());
@@ -599,6 +621,22 @@ mod tests {
         // (Of the same rank, the later hung in front.)
         stage.attach(&NodeRef::Who(snorlax), &NodeRef::Who(pikachu), None, Inherit::default(), Rank::Front);
         assert_eq!(order(&stage)[3..], [gun, snorlax, hat]);
+    }
+
+    #[test]
+    fn the_place_s_pieces_are_sorted_among_the_cast_by_their_feet() {
+        let mut stage = Stage::default();
+        let (behind, at_feet, before, flying) = (Who::Character(1), Who::Character(2), Who::Character(3), Who::Character(4));
+        for (who, y) in [(behind, 40.0), (at_feet, 60.0), (before, 80.0), (flying, 10.0)] {
+            stage.put(who, Vec2::new(0.0, y), 1);
+        }
+        stage.cast.get_mut(&flying).expect("put").attributes = attribute::OVER;
+        let pieces = std::sync::Arc::new(vec![60.0, 0.0]);
+        stage.place.upper = Some(crate::stage::UpperLayer { pieces: pieces.clone(), sorted: true, ..Default::default() });
+        let drawn = stage.bodies_in_order(|_| false);
+        assert_eq!(drawn, [Drawn::Decor(1), Drawn::Body(behind), Drawn::Decor(0), Drawn::Body(at_feet), Drawn::Body(before), Drawn::Body(flying)]);
+        stage.place.upper = Some(crate::stage::UpperLayer { pieces, sorted: false, ..Default::default() });
+        assert!(!stage.bodies_in_order(|_| false).iter().any(|drawn| matches!(drawn, Drawn::Decor(_))));
     }
 
     #[test]
