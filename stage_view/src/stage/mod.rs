@@ -104,11 +104,11 @@ impl Play {
     /// scenes the film went past are left behind), else read now.
     fn place(&mut self, art: &Art) {
         /// The place's upper layer as pieces sorted among the cast (a crown
-        /// hides who stands behind its trunk): `DUNGEON_DECOR_PIECES=on`;
-        /// `off`, the old way: the whole layer under everyone, painted
-        /// again over who stands behind a solid tile of it.
+        /// hides who stands behind its trunk), by default;
+        /// `DUNGEON_DECOR_PIECES=off`, the old way: the whole layer under
+        /// everyone, painted again over who stands behind a solid tile of it.
         fn pieces_sorted() -> bool {
-            const BY_DEFAULT: bool = false;
+            const BY_DEFAULT: bool = true;
             std::env::var("DUNGEON_DECOR_PIECES").map_or(BY_DEFAULT, |said| said != "off")
         }
         let Some(level) = self.sim.place else {

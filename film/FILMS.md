@@ -54,7 +54,7 @@ In the window: `P` pauses, then `.` steps one frame; `Page Up` and `Page Down` g
 | `F9` | `floors` | in a dungeon, the next floor a moment after each arrival, up to the last (the boss stays); inside a dungeon, `F9` goes down at once |
 | `Ctrl` + digit | `scene=3` | goes to the start of that scene (a new game, without the title screen) |
 
-`DUNGEON_DECOR_PIECES=on` draws a place's upper layer (tree crowns, roofs, a cliff's top) as pieces, each sorted among the cast at the line where it meets the ground (the bottom of the solid tiles under it, a trunk; else its own bottom; a low one on nothing solid, a doormat, lies under everyone), instead of the whole layer under everyone painted again over who stands behind a solid tile of it; `off` (the default for now): the old way.
+A place's upper layer is drawn (tree crowns, roofs, a cliff's top) as pieces, each sorted among the cast at the line where it meets the ground (the bottom of the solid tiles under it, a trunk; else its own bottom; a low one on nothing solid, a doormat, lies under everyone), instead of the whole layer under everyone painted again over who stands behind a solid tile of it; `DUNGEON_DECOR_PIECES=off`: the old way. A crown the data paints in the place's lower layer is not one of these pieces: drawn under everyone, as the game's data has it.
 
 `DUNGEON_FILM_DEBUG` takes these words separated by commas (`all`: the first four) and also holds without a window: `DUNGEON_FILM_DEBUG=view scene_player image <film> 12s` gives the picture with the debug view (`try` and `view` too); `no_fade` makes the film shorter, its moments change.
 
