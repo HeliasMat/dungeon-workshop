@@ -25,6 +25,10 @@ pub struct Particle {
     pub swirl: f32,
     pub angle: f32,
     pub spin: f32,
+    /// Where it is sorted among the cast, if it is drawn among them (smoke,
+    /// dust, strands, rings: where its source stands); none, over everyone
+    /// (sparks, fireworks, leaves...).
+    pub feet: Option<f32>,
 }
 
 /// What gives off particles (see `ScreenBeat::Emitter`): what, off whom, the
@@ -60,6 +64,7 @@ impl Stage {
             puff: true,
             ring: 0.0,
             swirl: 0.0,
+            feet: matches!(kind, ParticleKind::Smoke | ParticleKind::Dust | ParticleKind::Strands | ParticleKind::Rings).then_some(at.y),
             angle: 0.0,
             spin: 0.0,
         };

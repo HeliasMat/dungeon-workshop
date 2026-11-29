@@ -221,7 +221,8 @@ impl Stage {
             while self.light.emitters[at].wait <= 0.0 {
                 self.light.emitters[at].wait += between;
                 let particle = self.particle(kind, there, self.girth(who), colour);
-                self.light.particles.push(Particle { puff: false, ..particle });
+                let feet = particle.feet.map(|_| self.sorted_feet(who));
+                self.light.particles.push(Particle { puff: false, feet, ..particle });
             }
         }
         let cast = &self.cast;

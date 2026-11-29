@@ -9,6 +9,8 @@ pub(super) const LOOK_EVERY: u32 = 10;
 pub(super) const AT_REST: u32 = 30;
 pub(super) const ON_TOP: f32 = 12.0;
 pub(super) const MOST_TOLD: usize = 400;
+/// More of who speaks than this hidden is told (see `sight::hidden_share`).
+pub(super) const MOST_HIDDEN_SPEAKING: f32 = 0.5;
 /// The remarks of a kind that count, in a scene: the others are details
 /// (but for the kinds `check --strict` fails on: each counts, see
 /// `SeenKind::strict`). Which kinds are remarks: `SeenKind::counts`.
@@ -258,6 +260,20 @@ impl Watch {
         let unseen = without_tags(&text).starts_with("???");
         if let Some(why) = speaker.filter(|_| !unseen).and_then(|who| out_of_sight(stage, Some(centre), who, &text)) {
             self.tell(line, SeenKind::View, format!("view {line}"), why);
+        } else if let Some(who) = speaker.filter(|_| !unseen)
+            && stage.cast.get(&who).is_some_and(|actor| actor.attributes & attribute::HIDDEN == 0 && actor.shown_opacity() > 0.1)
+        {
+            let share = super::sight::hidden_share(stage, who);
+            if share > MOST_HIDDEN_SPEAKING {
+                let words: String = without_tags(&text).chars().filter(|letter| *letter != '\n').take(30).collect();
+                let text = told!(
+                    "{} speaks {} % hidden, by the decor's top or by what stands in front of them (“{}”) → move them, or what is in front",
+                    who,
+                    (share * 100.0).round().to_string(),
+                    words.trim()
+                );
+                self.tell(line, SeenKind::Hidden, format!("hidden {line}"), text);
+            }
         }
         if let Some(who) =
             speaker.filter(|who| stage.cast.get(who).is_some_and(|actor| actor.attributes & attribute::HIDDEN != 0 || actor.shown_opacity() <= 0.1))

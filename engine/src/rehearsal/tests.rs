@@ -254,6 +254,7 @@ fn who_is_there_or_gone_at_once_is_told() {
         watch.look(&director, &stage, Vec2::new(100.0, 100.0), None);
     }
     stage.light.particles.push(crate::stage::Particle {
+        feet: None,
         at: Vec2::new(120.0, 100.0),
         speed: Vec2::ZERO,
         fall: 0.0,
@@ -370,4 +371,20 @@ fn an_animation_its_sprite_lacks_is_told() {
         watched(&mut watch, &mut stage, 60, centre);
         assert_eq!(remarked(&watch, "unanimated"), lacks, "{lacks}: {:?}", watch.remarks);
     }
+}
+
+/// Who stands behind a bigger one is hidden as much as their pictures
+/// meet; in front, not at all.
+#[test]
+fn how_much_of_one_is_hidden_by_who_stands_in_front() {
+    let mut stage = Stage::default();
+    let (small, big) = (Who::Monster(25), Who::Monster(143));
+    stage.put(small, Vec2::new(100.0, 100.0), 1);
+    stage.put(big, Vec2::new(100.0, 110.0), 1);
+    stage.cast.get_mut(&small).expect("there").drawn_box = Some([-8.0, -20.0, 8.0, 0.0]);
+    stage.cast.get_mut(&big).expect("there").drawn_box = Some([-14.0, -30.0, 14.0, 0.0]);
+    let hidden = super::sight::hidden_share(&stage, small);
+    assert!(hidden > 0.9, "{hidden}");
+    stage.cast.get_mut(&big).expect("there").position = Vec2::new(100.0, 90.0);
+    assert_eq!(super::sight::hidden_share(&stage, small), 0.0);
 }

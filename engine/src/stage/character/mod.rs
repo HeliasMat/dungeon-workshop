@@ -52,6 +52,9 @@ pub struct Actor {
     /// size, as the one showing it says (none: not said): where what one
     /// holds goes, so as not to cover who holds it.
     pub drawn: Option<Vec2>,
+    /// Where those pixels are, from its feet on the ground, at its own size:
+    /// the left, top, right and bottom of them (none: not said).
+    pub drawn_box: Option<[f32; 4]>,
     /// An animation a line asked of it that its sprite does not have, or
     /// whose way shows no steps, as the one showing it says: its idle shows
     /// instead (a rehearsal tells it).
@@ -84,6 +87,7 @@ impl Actor {
             hits: 0,
             body: None,
             drawn: None,
+            drawn_box: None,
             lacks: None,
             staged: None,
             showing: None,

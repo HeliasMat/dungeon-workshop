@@ -51,12 +51,15 @@ pub enum SeenKind {
     /// Someone slid far up the screen on the ground, as if it rose: behind
     /// what stands lower, under the place's upper layer.
     Climbs,
+    /// Who speaks is hidden more than half, by the place's upper layer or
+    /// by someone or something drawn in front of them.
+    Hidden,
     Other,
 }
 
 impl SeenKind {
     /// Every kind but `Other`.
-    pub const ALL: [SeenKind; 26] = [
+    pub const ALL: [SeenKind; 27] = [
         SeenKind::View,
         SeenKind::Absent,
         SeenKind::Wall,
@@ -83,6 +86,7 @@ impl SeenKind {
         SeenKind::Never,
         SeenKind::CutTask,
         SeenKind::Climbs,
+        SeenKind::Hidden,
     ];
 
     /// Its word, its code, what it is.
@@ -123,6 +127,11 @@ impl SeenKind {
                 "climbs",
                 "R-PLAY-CLIMBS",
                 "someone slides far up the screen on the ground as if rising: drawn behind what stands lower, under the place's top (rise, shift … high, fly)",
+            ),
+            SeenKind::Hidden => (
+                "hidden",
+                "R-PLAY-HIDDEN",
+                "who speaks is hidden more than half, by the decor's top (a roof, a crown) or by someone or something in front of them",
             ),
             SeenKind::Other => ("other", "R-PLAY-OTHER", "what the game sees, of another kind"),
         }
@@ -166,6 +175,7 @@ impl SeenKind {
                 | SeenKind::Overtaken
                 | SeenKind::Never
                 | SeenKind::Climbs
+                | SeenKind::Hidden
         )
     }
 

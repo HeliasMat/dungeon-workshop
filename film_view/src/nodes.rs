@@ -115,6 +115,13 @@ fn set_said(film: &mut Film, line: &Line) {
             continue;
         };
         for (node, kind) in &nodes {
+            // (An emitter's particles have no rank of their own: among the
+            // cast at its feet, or over everyone, as their kind is.)
+            if *kind == Some(NodeKind::Emitter) && prop.id == props::PropId::Z {
+                let message = format!("{} has no z: its smoke and dust are drawn among the cast at its feet, sparks and the like over everyone", node.name());
+                film.wrong_coded(line.number, codes::PROP_KIND, message);
+                continue;
+            }
             if let Some(kind) = kind.filter(|kind| !prop.fits(*kind)) {
                 let own: Vec<&str> = props::of_kind(kind).map(|prop| prop.name).collect();
                 let message = format!("“{name}” is not a property of a {} node ({}): {}", kind.name(), node.name(), own.join(", "));

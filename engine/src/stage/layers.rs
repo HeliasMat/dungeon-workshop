@@ -177,7 +177,7 @@ impl Sheet {
             Sheet::Pictures => "pictures (node … picture)",
             Sheet::Bolts => "lightning bolts",
             Sheet::Ripples => "ripples",
-            Sheet::Particles => "particles",
+            Sheet::Particles => "particles over everyone (smoke, dust, strands, rings: among the bodies, at their source's feet)",
             Sheet::Bars => "health bars",
             Sheet::Popups => "words rising",
             Sheet::Bubbles => "bubbles",
@@ -214,6 +214,9 @@ pub enum Drawn {
     /// A piece of the place's upper layer (a crown, a roof), among those
     /// of the stage at its feet, when they are sorted with them.
     Decor(usize),
+    /// A particle among them, at its feet (smoke, dust, a strand behind or
+    /// before the one it winds round).
+    Particle(usize),
     Picture(usize),
     Halo(usize),
 }
@@ -359,23 +362,32 @@ impl Stage {
         // (The place's pieces among them by their feet: a piece before one
         // standing at its feet or lower, after one standing higher, before
         // all of those over everyone.)
-        let mut pieces: Vec<(f32, usize)> = match self.place.upper.as_ref().filter(|upper| upper.sorted) {
+        let pieces: Vec<(f32, usize)> = match self.place.upper.as_ref().filter(|upper| upper.sorted) {
             Some(upper) => upper.pieces.iter().enumerate().map(|(at, feet)| (*feet, at)).collect(),
             None => Vec::new(),
         };
-        pieces.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        // (The particles among them too, by their feet: a strand behind
+        // the one it winds round, or before him.)
+        let dust = self.light.particles.iter().enumerate().filter_map(|(at, particle)| {
+            let feet = particle.feet?;
+            let behind = Stage::swirled(particle).1;
+            Some((if behind { feet - 0.5 } else { feet + 0.5 }, at))
+        });
+        let mut pieces: Vec<(f32, Drawn)> =
+            pieces.into_iter().map(|(feet, at)| (feet, Drawn::Decor(at))).chain(dust.map(|(feet, at)| (feet, Drawn::Particle(at)))).collect();
+        pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut pieces = pieces.into_iter().peekable();
         let mut order = Vec::new();
         for root in roots {
             if let Some(actor) = self.cast.get(&root) {
                 let (layer, feet) = (Layer::of(actor.attributes, flat(root)), actor.drawn_at());
                 while let Some((_, piece)) = pieces.next_if(|(at, _)| layer == Layer::Over || (layer == Layer::Among && *at <= feet)) {
-                    order.push(Drawn::Decor(piece));
+                    order.push(piece);
                 }
             }
             self.group_in_order(root, &children, &showing, &mut order, 0);
         }
-        order.extend(pieces.map(|(_, piece)| Drawn::Decor(piece)));
+        order.extend(pieces.map(|(_, piece)| piece));
         order
     }
 

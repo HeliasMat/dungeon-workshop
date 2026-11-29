@@ -391,10 +391,14 @@ impl Sim {
             let Some(actor) = self.stage.cast.get_mut(who) else {
                 continue;
             };
-            actor.drawn = shown
-                .picture(way_of(actor.direction))
-                .and_then(super::draw::drawn_part)
-                .map(|[left, top, right, bottom]| Vec2::new((right - left) as f32, (bottom - top) as f32));
+            let frame = shown.picture(way_of(actor.direction));
+            let part = frame.and_then(super::draw::drawn_part);
+            actor.drawn = part.map(|[left, top, right, bottom]| Vec2::new((right - left) as f32, (bottom - top) as f32));
+            // (Its picture's middle is so far over its feet: see `draw_body`.)
+            actor.drawn_box = frame.zip(part).map(|(frame, [left, top, right, bottom])| {
+                let (corner_x, corner_y) = (-(frame.wide as f32) / 2.0, -(frame.lift() as f32) - frame.high as f32 / 2.0);
+                [corner_x + left as f32, corner_y + top as f32, corner_x + right as f32, corner_y + bottom as f32]
+            });
         }
         self.effects_pass(frames, facts);
     }

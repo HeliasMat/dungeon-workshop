@@ -131,7 +131,7 @@ impl Play {
             let in_game_pixels = match drawn {
                 Drawn::Sheet(sheet) => sheet.in_game_pixels(),
                 Drawn::Body(_) | Drawn::Back(_) | Drawn::Front(..) | Drawn::Decor(_) => false,
-                Drawn::Picture(_) | Drawn::Halo(_) => true,
+                Drawn::Picture(_) | Drawn::Halo(_) | Drawn::Particle(_) => true,
             };
             // (What was drawn in the game's pixels goes over the screen
             // before what is drawn in all of them.)

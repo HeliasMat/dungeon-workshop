@@ -101,6 +101,11 @@ pub(crate) fn draw_one_over(drawn: Drawn, over: &mut Over) {
         Drawn::Picture(at) => draw_picture(over.canvas, stage, at, close, seconds, &on_screen),
         Drawn::Halo(at) => draw_halo(over.canvas, stage, at, below, close, &on_screen),
         Drawn::Sheet(sheet) => draw_over(sheet, over),
+        Drawn::Particle(at) => {
+            if let Some(particle) = stage.light.particles.get(at) {
+                draw_particle(over.canvas, particle, close, &on_screen);
+            }
+        }
         Drawn::Body(_) | Drawn::Back(_) | Drawn::Front(..) | Drawn::Decor(_) => {}
     }
 }
@@ -125,8 +130,16 @@ fn draw_ripples(canvas: &mut Canvas, stage: &Stage, below: i32, seconds: f32) {
 /// of a few pixels round a lighter one (smoke, dust, sparks, fireworks, a
 /// healing light). Never a soft glow.
 fn draw_particles(canvas: &mut Canvas, stage: &Stage, close: f32, on_screen: &dyn Fn(Vec2) -> (i32, i32)) {
+    // (Those among the cast are drawn there, at their rank.)
+    for particle in stage.light.particles.iter().filter(|particle| particle.feet.is_none()) {
+        draw_particle(canvas, particle, close, on_screen);
+    }
+}
+
+/// One particle (see `draw_particles`).
+fn draw_particle(canvas: &mut Canvas, particle: &engine::Particle, close: f32, on_screen: &dyn Fn(Vec2) -> (i32, i32)) {
     let size = (1.5 * close).round().max(1.0) as usize;
-    for particle in &stage.light.particles {
+    {
         let (shown, behind) = engine::Stage::swirled(particle);
         let (x, y) = on_screen(shown);
         let mut alpha = (particle.left / particle.life).clamp(0.0, 1.0);
@@ -144,7 +157,7 @@ fn draw_particles(canvas: &mut Canvas, stage: &Stage, close: f32, on_screen: &dy
                 let (sin, cos) = (step as f32 / steps as f32 * std::f32::consts::TAU).sin_cos();
                 canvas.fill(x + (cos * wide).round() as i32, y + (sin * wide * 0.4).round() as i32, size, 1, colour);
             }
-            continue;
+            return;
         }
         if particle.puff {
             // (A cross of its colour, a step lighter at its heart: whole
@@ -155,7 +168,7 @@ fn draw_particles(canvas: &mut Canvas, stage: &Stage, close: f32, on_screen: &dy
             }
             let light = [red, green, blue].map(|part| part.saturating_add((255 - part) / 2));
             canvas.fill(x, y, size, size, [light[0], light[1], light[2], colour[3]]);
-            continue;
+            return;
         }
         canvas.fill(x, y, size, size, colour);
     }
