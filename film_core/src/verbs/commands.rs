@@ -92,7 +92,7 @@ mod tests {
             return Some(kind);
         }
         Some(match name {
-            "distance" | "laps" | "level" | "angle" | "offset" | "v" | "p" => "number",
+            "distance" | "ahead" | "laps" | "level" | "angle" | "offset" | "v" | "p" => "number",
             "side" | "place" | "property" | "rhythm" | "colour" | "entrance" | "number" | "words" => "word",
             _ => return None,
         })
