@@ -61,6 +61,7 @@ pub const WORDS: &[Word] = &[
         &["who:pokemon away [fast|slow]", "who:pokemon to:word [fast|slow]", "who:pokemon where:place [fast|slow]"],
         "turns that way, to someone, to a point (face a 300 200, face a (b.x) (b.y), face a p), or round (away); fast: at once; slow: through each way in between, a step every few frames (turnslow)",
     ).family("Turning").ds_direct("Turn2DirectionLives<actor>(4, 10, OTHER) / Turn2Direction(4, 10, DIR_…)")
+    .at_once_with("fast")
     .maybe(turned),
     Word::new("look", &["who:pokemon around"], "the game's look around: a glance one way, the other, back").family("Turning").ds_direct("ExecuteCommon(CORO_LOOK_AROUND[_LEFT|_RIGHT|_DOWN]_FUNC_SERIES), Sky's own; up: Turn2Direction").maybe(read_looked_around),
     Word::new("nod", &["who:pokemon [times n:number]"], "his Nod animation, so many times").family("Turning").ds_direct("SetAnimation (its nod, once), then 2").maybe(read_nodded),

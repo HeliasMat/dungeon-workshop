@@ -277,7 +277,7 @@ let n = long_cast(pikachu, (480, 108), 5)       # as a function
 - **`when` events**:
   - `when a arrives`: a has finished their path;
   - `when a leaves`: a starts moving;
-  - `when a is ko`: in a fight, no health left (like `when health(a) <= 0`);
+  - `when a is ko`: no health left (in a fight, like `when health(a) <= 0`), or fainted (`a faint`);
   - `when expr`: as soon as the calculation becomes true, once (`when health(kyogre) <= 50`).
   - the v3's events (read and checked, played with step 5): `a near b 40px`, `a touches b`,
     `a hits b`, `a sees b [within 120px]`, `a could_see b`, `a strikes`, `a goes_off`, `a lands`,

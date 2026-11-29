@@ -155,6 +155,8 @@ pub fn arg_text(arg: &Arg) -> String {
     match &arg.kind {
         // (`(…)`: a calculation written with no braces.)
         ArgKind::Value(value) if arg.text.starts_with('(') => format!("({})", expression(value)),
+        // (`halfway(a, b)`, a call in a line's place: as it is.)
+        ArgKind::Value(value) if !arg.text.starts_with('{') => expression(value),
         ArgKind::Value(value) => format!("{{{}}}", expression(value)),
         _ => arg.text.clone(),
     }

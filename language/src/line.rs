@@ -961,6 +961,21 @@ fn option(rest: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> PartKi
 }
 
 /// Where the `)` that closes the `(` starting this text is.
+/// The length of a call written in a line's place, `halfway(nix, gus)` (a
+/// name, then its parentheses at once, spaces within them or not; `.x`
+/// after it too): none if the word is not one (`target.front(20px)`, a
+/// path, is read as a word, as before).
+fn called_word(text: &str) -> Option<usize> {
+    let name = text.find(|letter: char| !crate::lexer::in_name(letter))?;
+    if name == 0 || !text[name..].starts_with('(') || !text.starts_with(|letter: char| letter.is_alphabetic() || letter == '_') {
+        return None;
+    }
+    let close = name + closing_paren(&text[name..])?;
+    let after = &text[close + 1..];
+    let tail = after.find(char::is_whitespace).unwrap_or(after.len());
+    Some(close + 1 + tail)
+}
+
 fn closing_paren(text: &str) -> Option<usize> {
     let (mut depth, mut quoted_now) = (0_i32, false);
     for (at, letter) in text.char_indices() {
@@ -1051,6 +1066,11 @@ pub fn args(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>) -> Vec<
                     (rest.len(), ArgKind::Word)
                 }
             }
+        } else if let Some(length) = called_word(rest) {
+            // (`halfway(nix, gus)`: a recipe called in a line's place, its
+            // value, as written between parentheses.)
+            let value = expr_or_note(&rest[..length], from, diagnostics);
+            (length, value.map_or(ArgKind::Word, ArgKind::Value))
         } else {
             let length = rest.find(char::is_whitespace).unwrap_or(rest.len());
             let kind = match number_word(&rest[..length]) {

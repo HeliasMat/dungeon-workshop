@@ -56,6 +56,9 @@ pub struct Word {
     /// Written word first though its form starts with who acts (`fight a vs
     /// b`, `wait pikachu`).
     pub word_first: bool,
+    /// A word of its forms that makes its line take no time (`face right
+    /// fast`): the film goes on at once.
+    pub at_once: Option<&'static str>,
 }
 
 /// Who a line of a word brings onto the stage, in the middle of a scene: they
@@ -147,7 +150,14 @@ impl Word {
             family: None,
             ds: None,
             word_first: false,
+            at_once: None,
         }
+    }
+
+    /// Said with that word of its forms, its line takes no time (`face
+    /// right fast`).
+    pub const fn at_once_with(self, flag: &'static str) -> Word {
+        Word { at_once: Some(flag), ..self }
     }
 
     /// Its line brings those given these names of its form, new unless

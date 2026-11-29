@@ -196,3 +196,12 @@ fn a_call_s_own_names_are_shown_as_written() {
     assert_eq!(shown_name("race_t3_2"), "a race's branch");
     assert_eq!(shown_names("wait stroll__12: no task, _call2_lookout."), "wait stroll: no task, lookout(…).");
 }
+
+#[test]
+fn a_recipe_s_value_named_as_a_way_is_told() {
+    // (`who face left`, its `left` the number given: told.)
+    let text = format!("define patrol who:pokemon left:number\n  log left\nend\n{SCENE}");
+    let read = read(&text);
+    assert!(read.diagnostics.iter().any(|(_, told)| told.code == Some(crate::codes::HIDES) && told.is_remark()), "{:?}", read.diagnostics);
+    assert!(!codes_of(&format!("define patrol who:pokemon x1:number\n  log x1\nend\n{SCENE}")).contains(&crate::codes::HIDES));
+}

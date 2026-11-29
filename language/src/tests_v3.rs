@@ -149,3 +149,15 @@ fn a_block_is_named_at_its_end_as_at_its_opening() {
     let wrong = parse("scene: beach a\nif 1 = 1\n  wait 1s\nend as one\n");
     assert!(wrong.diagnostics.iter().any(|one| one.message.contains("names a “do” or a “race”")), "{:?}", wrong.diagnostics);
 }
+
+#[test]
+fn a_call_in_a_line_s_place_is_its_value() {
+    // (`halfway(nix, gus)`: one value, its spaces within; written back as is.)
+    let parsed = parse("scene: beach a\na walk to halfway(a, b)\na walk to target.front(20px)\n");
+    assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
+    let Kind::Call(call) = &parsed.file.scenes[0].body[0].kind else { panic!("not a line") };
+    assert!(matches!(&call.args.last().map(|arg| &arg.kind), Some(ArgKind::Value(value)) if matches!(value.kind, ExprKind::Call(..))), "{:?}", call.args);
+    let Kind::Call(path) = &parsed.file.scenes[0].body[1].kind else { panic!("not a line") };
+    assert!(matches!(path.args.last().map(|arg| &arg.kind), Some(ArgKind::Word)));
+    assert!(formatted("scene: beach a\na walk to halfway(a, b)\n").contains("a walk to halfway(a, b)"));
+}

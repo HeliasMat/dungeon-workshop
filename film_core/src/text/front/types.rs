@@ -358,6 +358,18 @@ impl Checker {
             let Opening::Recipe(recipe) = &block.opening else { continue };
             let mut params = Vec::new();
             params_of(&recipe.form.elements, &mut params);
+            // (`define patrol who left:number right:number`: its `who face
+            // left` would turn to the number given.)
+            let mut named = Vec::new();
+            param_names(&recipe.form.elements, &mut named);
+            for name in named.into_iter().filter(|name| crate::words::WAYS.contains(&name.text.as_str())) {
+                let said = format!(
+                    "“{}” is a way (face {}, exit {}): a value of the recipe named so takes its place in each of its lines → name it otherwise (x1, x2)",
+                    name.text, name.text, name.text
+                );
+                let told = Diagnostic::error(codes::HIDES, name.span, said).as_remark();
+                self.wrong.push(told);
+            }
             let returns = recipe.returns.as_ref().map(|ty| Ty::parse(&language::format::type_text(ty)));
             self.recipes.insert(recipe.form.word.text.clone(), RecipeOf { params, returns, lasting: None });
         }
@@ -424,6 +436,10 @@ impl Checker {
         };
         if let Some(recipe) = self.recipes.get(word) {
             return recipe.lasting.is_some();
+        }
+        let said: Vec<&str> = call.args.iter().map(|arg| arg.text.as_str()).collect();
+        if self.lexicon.at_once(word, &said) {
+            return false;
         }
         match self.lexicon.time_of(word) {
             Some(WordTime::Instant) | None => false,
@@ -551,7 +567,14 @@ impl Checker {
                     self.give(&rank.text, rank.span, Ty::Number);
                 }
             }
-            Opening::When(event) | Opening::Whenever(event) => self.event(event),
+            Opening::When(event) | Opening::Whenever(event) => {
+                self.event(event);
+                // (Within its lines, `as blast` is the event that set it off:
+                // `blast.at`, `blast.who`, `blast.count`.)
+                if let Some(name) = &block.named {
+                    self.give(&name.text, name.span, Ty::Of(Owner::Event));
+                }
+            }
             Opening::Every(every) | Opening::After(every) => {
                 self.infer(every, false);
             }
@@ -970,6 +993,18 @@ fn beside_block(opening: &Opening) -> bool {
 }
 
 /// A form's names and their types, in order.
+/// The names of a recipe's values, where its first line writes them.
+fn param_names(elements: &[language::ast::Element], into: &mut Vec<language::ast::Name>) {
+    for element in elements {
+        match element {
+            language::ast::Element::Param { name, .. } => into.push(name.clone()),
+            language::ast::Element::Optional(inner) => param_names(inner, into),
+            language::ast::Element::OneOf(runs) => runs.iter().for_each(|run| param_names(run, into)),
+            language::ast::Element::Word(_) => {}
+        }
+    }
+}
+
 fn params_of(elements: &[language::ast::Element], into: &mut Vec<(String, Ty)>) {
     for element in elements {
         match element {

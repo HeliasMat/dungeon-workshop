@@ -210,7 +210,11 @@ impl Leaf {
             }
             Leaf::Ko(a) => {
                 let a = who(a);
-                found(a.and_then(|a| stage.cast.get(&a)?.bar).is_some_and(|life| life <= 0.0), a, None)
+                // (No life left in his bar, or fainted with none: lying in
+                // his Faint animation, held.)
+                let actor = a.and_then(|a| stage.cast.get(&a));
+                let fainted = actor.is_some_and(|actor| actor.staged == Some(FAINT_GROUP));
+                found(actor.and_then(|actor| actor.bar).is_some_and(|life| life <= 0.0) || fainted, a, None)
             }
             Leaf::Arrives(a) | Leaf::Leaves(a) => {
                 let a = who(a);
@@ -233,6 +237,9 @@ impl Leaf {
         }
     }
 }
+
+/// The group of the Faint animation (`assets::tables`, "Faint").
+const FAINT_GROUP: usize = 33;
 
 /// The step that strikes, as a sprite marks it (`assets::tables::HIT_MARK`).
 const fn assets_hit_mark() -> u8 {
@@ -388,5 +395,15 @@ mod tests {
         stage.cast.get_mut(&agent).expect("put").position = Vec2::new(50.0, 80.0);
         assert!(hits.test(&stage, &named, &|_| false, 0.0).holds);
         assert_eq!(Leaf::read(&near.words()), Some(near));
+    }
+
+    #[test]
+    fn one_fainted_is_ko_with_no_fight() {
+        let (mut stage, _, agent) = stage_of(None);
+        let named = |word: &str| Who::parse(word);
+        let ko = Leaf::Ko(agent.to_string());
+        assert!(!ko.test(&stage, &named, &|_| false, 0.0).holds);
+        stage.cast.get_mut(&agent).expect("put").cue(crate::stage::Cue::Anim { group: FAINT_GROUP, play: crate::beat::Play::Hold(0) });
+        assert!(ko.test(&stage, &named, &|_| false, 0.0).holds);
     }
 }

@@ -16,7 +16,8 @@ impl Lower<'_> {
             Opening::Beside => self.wrapped(beside_opening(block), block, number, end, true),
             Opening::When(Event::Arrives(who)) => self.when_arrives(block, who, number, end),
             Opening::When(Event::Leaves(who)) => self.when_leaves(block, who, number),
-            Opening::When(Event::Knocked(who)) => self.when_knocked(stmt, block, who, number),
+            // (In a fight, a turn of the fight's; beside the film, an event watched.)
+            Opening::When(Event::Knocked(who)) if self.fighting > 0 => self.when_knocked(stmt, block, who, number),
             Opening::When(Event::Becomes(test)) => self.when_becomes(block, test, number),
             Opening::At { mark, clock: clock @ (Clock::Scene | Clock::Music | Clock::Here), .. } => self.at_clock(block, mark, *clock, number, end),
             Opening::At { mark, offset, .. } => self.at_mark(block, mark, offset.as_ref(), number, end),
@@ -25,7 +26,7 @@ impl Lower<'_> {
             Opening::Choice => self.choice(block, number, end),
             Opening::Fight(args) => self.fight(block, args, number),
             Opening::Word(call) => self.word_block(block, call, number, end),
-            Opening::Race | Opening::Do | Opening::Track(_) | Opening::Whenever(_) | Opening::OnStop | Opening::When(Event::Happens(_) | Event::Either(..)) => {
+            Opening::Race | Opening::Do | Opening::Track(_) | Opening::Whenever(_) | Opening::OnStop | Opening::When(Event::Happens(_) | Event::Either(..) | Event::Knocked(_)) => {
                 self.v3_block(stmt, block, number, end);
             }
             Opening::Recipe(recipe) => {

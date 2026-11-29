@@ -142,3 +142,41 @@ fn landing_speaking_and_any_of_a_kind_are_events() {
     let any = watches.iter().find(|fields| fields.ends_with(&["any".to_string()])).expect("any");
     assert!(drawn.iter().all(|fields| fields[1].split('.').next() == Some(any[any.len() - 2].as_str())), "{drawn:?} {any:?}");
 }
+
+#[test]
+fn an_event_named_reads_where_and_who_set_it_off() {
+    // (`blast.at` within its lines: the event, not only the task.)
+    let film = "uses grenade\nscene: beach piplup pikachu\nlet gang = [pikachu]\nwhenever any grenade goes_off as blast\n  for each v in gang where distance(it, blast.at) < 60px\n    v jump 6 8f &\n  end\nend\npiplup lob new grenade at 300 200\n";
+    let raw = super::compile(film);
+    let wrong: Vec<_> = raw.problems.iter().filter(|problem| !problem.is_remark()).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+    assert!(raw.lines.iter().any(|(_, fields)| fields.iter().any(|field| field.contains("_at_x"))), "{:?}", raw.lines);
+}
+
+#[test]
+fn ko_is_an_event_outside_a_fight_too() {
+    let film = "scene: beach pikachu piplup\nwhen piplup is ko\n  pikachu jump\nend\npiplup faint\n";
+    let raw = super::compile(film);
+    let wrong: Vec<_> = raw.problems.iter().filter(|problem| !problem.is_remark()).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+    assert!(raw.lines.iter().any(|(_, fields)| fields[0] == "watch" && fields.contains(&"ko".to_string())), "{:?}", raw.lines);
+}
+
+#[test]
+fn a_recipe_called_in_a_line_s_place_gives_its_value() {
+    let film = "define halfway a:pokemon b:pokemon -> point\n  return a.feet + (b.feet - a.feet) * 0.5\nend\nscene: beach pikachu piplup\npikachu walk to halfway(pikachu, piplup)\n";
+    let (_, problems) = engine_lines(film);
+    assert!(problems.is_empty(), "{problems:?}");
+}
+
+
+#[test]
+fn a_turn_at_once_tidies_up_in_on_stop() {
+    // (`face down fast` takes no time; `face down` does.)
+    let typed = |line: &str| {
+        let text = format!("scene: beach pikachu\ndo\n  on stop\n    {line}\n  end\n  pikachu wander\nend & as roam\nstop roam\n");
+        film_core::text::front::internal(&crate::LEXICON, &text, 0, film_core::tables::ENGLISH).diagnostics.iter().filter_map(|(_, told)| told.code).collect::<Vec<_>>()
+    };
+    assert!(!typed("pikachu face down fast").contains(&film_core::codes::STOP_TIME));
+    assert!(typed("pikachu face down").contains(&film_core::codes::STOP_TIME));
+}

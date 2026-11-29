@@ -160,6 +160,12 @@ impl Lexicon {
         self.all_groups().flat_map(|group| group.words.iter()).find(|known| known.word == word).map(Word::timing)
     }
 
+    /// Whether a line of that word, said with those words, takes no time
+    /// (`face right fast`: its word that makes it so, `Word::at_once_with`).
+    pub fn at_once(&'static self, word: &str, said: &[&str]) -> bool {
+        self.all_groups().flat_map(|group| group.words.iter()).filter(|known| known.word == word).any(|known| known.at_once.is_some_and(|flag| said.contains(&flag)))
+    }
+
     /// The engine's commands whose time is not instant: each its word and its time.
     pub fn engine_times(&'static self) -> impl Iterator<Item = (&'static str, crate::time::WordTime)> {
         ENGINE

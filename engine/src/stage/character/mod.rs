@@ -56,6 +56,9 @@ pub struct Actor {
     /// whose way shows no steps, as the one showing it says: its idle shows
     /// instead (a rehearsal tells it).
     pub lacks: Option<usize>,
+    /// The animation a line asked of it last (its group), kept until a
+    /// pose or another is asked: what it does, pictures or not (fainted).
+    pub staged: Option<usize>,
     /// What its sprite shows now (see [`Showing`]).
     pub showing: Option<Showing>,
     pub(crate) way: Way,
@@ -82,6 +85,7 @@ impl Actor {
             body: None,
             drawn: None,
             lacks: None,
+            staged: None,
             showing: None,
             way: Way { to: position, left: 0.0, slide: false, pace: WALK, route: VecDeque::new(), running: false, then_face: None, halted: None },
             air: Air {
@@ -252,6 +256,11 @@ impl Actor {
     /// Has it show something, unless something stronger is waiting.
     pub fn cue(&mut self, cue: Cue) {
         if self.cue.is_none_or(|waiting| waiting.rank() <= cue.rank()) {
+            match cue {
+                Cue::Anim { group, .. } => self.staged = Some(group),
+                Cue::Pose(_) => self.staged = None,
+                Cue::Hurt | Cue::Motion(_) => {}
+            }
             self.cue = Some(cue);
         }
     }
