@@ -104,6 +104,8 @@ impl Staging {
             self.looks_well(who, ailment);
         }
         add!(self, "status", who, "off");
+        // (Its empty bar goes as it starts to fall: none over one lying.)
+        add!(self, "bar", who, "off");
         add!(self, "t", 20);
         add!(self, "pose", who, "hurt");
         add!(self, "tremble", who, 20);
@@ -118,15 +120,13 @@ impl Staging {
         add!(self, "after", 8, "quake", 1, 10);
         let text = format!("{} fainted!", self.named(who));
         self.told(text);
-        // (Who fell is carried off the field: a blink, then gone; the bar
-        // after the last of its own late updates.)
+        // (Who fell is carried off the field: a blink, then gone.)
         add!(self, "t", 30);
         add!(self, "blink", who, "on");
         add!(self, "t", 16);
         add!(self, "blink", who, "off");
         add!(self, "vanish", who, 24);
         add!(self, "t", if more { 24 } else { 12 });
-        add!(self, "bar", who, "off");
         self.bars.remove(&who);
     }
 
