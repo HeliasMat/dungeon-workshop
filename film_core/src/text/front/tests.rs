@@ -193,5 +193,6 @@ fn a_call_s_own_names_are_shown_as_written() {
     assert_eq!(shown_name("stroll__3"), "stroll");
     assert_eq!(shown_name(&call_task(4, "pace_about")), "pace_about(…)");
     assert_eq!(shown_name("wave_1"), "wave_1");
+    assert_eq!(shown_name("race_t3_2"), "a race's branch");
     assert_eq!(shown_names("wait stroll__12: no task, _call2_lookout."), "wait stroll: no task, lookout(…).");
 }

@@ -259,6 +259,44 @@ fn mix(mut bits: u32) -> u32 {
     bits ^ (bits >> 16)
 }
 
+/// Where a task is, as the tree of the tasks shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskState {
+    Running,
+    /// It never ends by itself (an `every`, a `whenever`): stopped at its block's end.
+    Endless,
+    /// Its passage is over: it waits for those it started.
+    Ending,
+    Done,
+    Stopped,
+}
+
+impl TaskState {
+    pub fn word(self) -> &'static str {
+        match self {
+            TaskState::Running => "running",
+            TaskState::Endless => "endless",
+            TaskState::Ending => "ending",
+            TaskState::Done => "done",
+            TaskState::Stopped => "stopped",
+        }
+    }
+}
+
+/// A task as `state` and `timing` show it (see `Director::task_tree`): its
+/// name (or label), its parent's (none: the scene's course), its state,
+/// the film's line it plays (or played last), the frames it has gone on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TaskShown {
+    pub name: String,
+    pub parent: Option<String>,
+    pub state: TaskState,
+    pub line: i32,
+    pub elapsed: f32,
+    /// Named by the film (`& as name`), not a thread of its own.
+    pub named: bool,
+}
+
 /// The numbers a named task keeps up to date, for the film to read
 /// (`chase.done`): `_task_<name>_<what>`.
 pub fn task_var(name: &str, what: &str) -> String {

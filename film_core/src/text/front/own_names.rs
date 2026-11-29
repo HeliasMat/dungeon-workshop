@@ -47,6 +47,10 @@ pub fn shown_name(name: &str) -> String {
     {
         return format!("{recipe}(…)");
     }
+    // (A race's branch the film does not name, `race_t3`: as such.)
+    if name.strip_prefix("race_t").is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit() || byte == b'_')) {
+        return "a race's branch".to_string();
+    }
     match name.rsplit_once(OWN) {
         Some((own, id)) if !own.is_empty() && !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) => own.to_string(),
         _ => name.to_string(),

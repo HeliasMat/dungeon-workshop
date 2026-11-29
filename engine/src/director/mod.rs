@@ -159,7 +159,13 @@ struct Schedule {
     /// The film's lines of the tasks cut at their scene's end while they
     /// moved someone on the screen (`R-CUT-TASK`).
     cut: Vec<i32>,
+    /// The named tasks over, as they ended (for `state` and `timing`: the
+    /// tree of the tasks), the last `PAST_TASKS` at most.
+    past: Vec<crate::script::TaskShown>,
 }
+
+/// The named tasks over kept to be shown, at most.
+const PAST_TASKS: usize = 200;
 
 /// The time gone, in frames.
 #[derive(Clone, Debug, Default)]
@@ -538,6 +544,46 @@ impl Director {
     pub fn tasks_going(&self) -> Vec<(String, Option<String>)> {
         let named = |task: &crate::script::Task| task.name.clone().or_else(|| task.label.clone()).unwrap_or_else(|| format!("#{}", task.id));
         self.schedule.tasks.iter().map(|task| (named(task), task.parent.and_then(|parent| self.schedule.tasks.get(parent)).map(named))).collect()
+    }
+
+    /// The tree of the tasks: those going now (each one's name or label,
+    /// its parent's, its state, its line, how long it has gone on), then
+    /// the named ones over (done or stopped), in the order they ended.
+    pub fn task_tree(&self) -> Vec<crate::script::TaskShown> {
+        let going = self.schedule.tasks.iter().map(|task| {
+            let state = match (task.joining, task.endless) {
+                (true, _) => crate::script::TaskState::Ending,
+                (false, true) => crate::script::TaskState::Endless,
+                (false, false) => crate::script::TaskState::Running,
+            };
+            self.task_shown(task, state)
+        });
+        going.chain(self.schedule.past.iter().cloned()).collect()
+    }
+
+    /// A task as the tree shows it, in that state.
+    pub(super) fn task_shown(&self, task: &crate::script::Task, state: crate::script::TaskState) -> crate::script::TaskShown {
+        let named = |task: &crate::script::Task| task.name.clone().or_else(|| task.label.clone()).unwrap_or_else(|| format!("#{}", task.id));
+        crate::script::TaskShown {
+            name: named(task),
+            parent: task.parent.and_then(|parent| self.schedule.tasks.get(parent)).map(named),
+            state,
+            line: task.line,
+            elapsed: task.elapsed,
+            named: task.name.is_some(),
+        }
+    }
+
+    /// A named task over, kept for the tree.
+    pub(super) fn task_over(&mut self, task: &crate::script::Task, state: crate::script::TaskState) {
+        if task.name.is_none() {
+            return;
+        }
+        let shown = self.task_shown(task, state);
+        if self.schedule.past.len() >= PAST_TASKS {
+            self.schedule.past.remove(0);
+        }
+        self.schedule.past.push(shown);
     }
 
     /// The sounds waited for whose length was not known, in the order met.

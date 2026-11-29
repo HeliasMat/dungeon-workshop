@@ -59,7 +59,7 @@ pub use lint::Checker;
 pub use problem::{ParseError, SeenKind, codes};
 pub use rehearsal::{Rehearsal, Seen, Watch, rehearse};
 pub use script::query::NOBODY;
-pub use script::task_var;
+pub use script::{TaskShown, TaskState, task_var};
 pub use stage::framed;
 pub use stage::node;
 pub use stage::tracks;

@@ -23,6 +23,9 @@ pub use film_core::{
     Context, Film, Lexicon, OwnRecipe, ReadAs, Told, Written, check, codes, coloured, context, doc, emit, formatted, grammar, internal, ir, lines, locate,
     own_recipe_file_of, own_recipe_files, performer_first, plot, scene_line, screen, shared_path, tables, time, user_recipes, words,
 };
+/// A name as the film writes it, the marks a recipe's call adds taken off
+/// (`stroll__3`: `stroll`, `_call3_patrol`: `patrol(…)`).
+pub use film_core::text::front::{shown_name, shown_names};
 
 /// The vocabulary of the language's words (`film_core::vocabulary`), each
 /// in its family, as `LEXICON` declares them.

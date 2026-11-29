@@ -155,6 +155,7 @@ pub fn moment_json(piece: &Piece, film: &Film, frame: usize, timeline: &Timeline
             })
         }).collect::<Vec<Value>>(),
         "nodes": nodes,
+        "tasks": named_tasks(&play.sim.director.task_tree()).into_iter().map(task_json).collect::<Vec<Value>>(),
     })
 }
 
@@ -198,8 +199,38 @@ pub fn state(piece: &Piece, asked: &[String], as_json: bool) -> Result<(), Strin
         }
         moment.bodies.iter().for_each(|body| println!("{}", body.told()));
         moment.objects.iter().for_each(|object| println!("{}", object.told()));
+        let tree = film.play().sim.director.task_tree();
+        let named = named_tasks(&tree);
+        if !named.is_empty() {
+            println!("tasks:");
+            named.iter().for_each(|task| println!("  {}", task_told(task)));
+        }
     }
     Ok(())
+}
+
+/// The tasks the film names (`& as name`, a recipe's call), going or over.
+pub(super) fn named_tasks(tree: &[engine::TaskShown]) -> Vec<&engine::TaskShown> {
+    tree.iter().filter(|task| task.named).collect()
+}
+
+/// A task as the film names it: its name, its parent's (a recipe's call as
+/// that call, `patrol(…)`), its state, its line, how long it has gone on.
+pub(super) fn task_told(task: &engine::TaskShown) -> String {
+    let parent = task.parent.as_deref().map_or(String::new(), |parent| format!(" (in {})", ::film::shown_name(parent)));
+    let line = if task.line > 0 { format!(", line {}", task.line) } else { String::new() };
+    format!("{}{parent}: {}{line}, {} s", ::film::shown_name(&task.name), task.state.word(), seconds(task.elapsed.max(0.0) as usize))
+}
+
+/// The same, for a program.
+pub(super) fn task_json(task: &engine::TaskShown) -> Value {
+    json!({
+        "name": ::film::shown_name(&task.name),
+        "parent": task.parent.as_deref().map(::film::shown_name),
+        "state": task.state.word(),
+        "line": (task.line > 0).then_some(task.line),
+        "elapsed_s": json::seconds(task.elapsed.max(0.0) as usize),
+    })
 }
 
 /// Each frame timed: on average, and the slowest once it has started (what

@@ -183,6 +183,7 @@ impl Director {
     /// A task over by itself: what reads it told so.
     fn finish(&mut self, id: TaskId) {
         let Some(task) = self.schedule.tasks.remove(id) else { return };
+        self.task_over(&task, crate::script::TaskState::Done);
         if let Some(label) = &task.label {
             self.vars.insert(format!("{label}_done"), 1.0);
         }
@@ -263,6 +264,7 @@ impl Director {
             }
         }
         let Some(task) = self.schedule.tasks.remove(id) else { return };
+        self.task_over(&task, crate::script::TaskState::Stopped);
         if let Some(label) = &task.label {
             self.vars.insert(format!("{label}_done"), 1.0);
         }

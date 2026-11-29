@@ -53,6 +53,31 @@ struct Move {
     how: String,
 }
 
+/// A task the film names, from a frame to another (see `Director::task_tree`):
+/// its name and its parent's as the film writes them (a recipe's call as
+/// that call), how it ended (going still at the film's end: running), the
+/// film's line it played last.
+struct TaskSpan {
+    name: String,
+    parent: Option<String>,
+    start: usize,
+    end: usize,
+    state: &'static str,
+    line: i32,
+}
+
+impl TaskSpan {
+    fn told(&self) -> String {
+        let parent = self.parent.as_deref().map_or(String::new(), |parent| format!(" (in {parent})"));
+        let line = if self.line > 0 { format!(", line {}", self.line) } else { String::new() };
+        format!("  {:>6.1} → {:>6.1} s  {}{parent}: {}{line}", seconds(self.start), seconds(self.end), self.name, self.state)
+    }
+
+    fn json(&self) -> Value {
+        json!({"name": self.name, "parent": self.parent, "start_s": json::seconds(self.start), "end_s": json::seconds(self.end), "state": self.state, "line": (self.line > 0).then_some(self.line)})
+    }
+}
+
 /// `timing <film> [--json]`, told; see `chrono_run`.
 pub fn chrono(piece: &Piece, moments: &[String], as_json: bool, asked: Asked) -> Result<(), String> {
     if let Some(told) = chrono_run(piece, moments, as_json, asked)? {
@@ -66,9 +91,13 @@ pub fn chrono_value(piece: &Piece, moments: &[String]) -> Result<Value, String> 
     chrono_run(piece, moments, true, Asked::default())?.ok_or_else(|| "timing: nothing".to_string())
 }
 
-/// The film played through: its timeline joined to its plan, and who moved.
-fn played_through(piece: &Piece, plan: &Plan) -> Result<(Timeline, Vec<Move>), String> {
+/// The film played through: its timeline joined to its plan, who moved,
+/// the tasks it names.
+fn played_through(piece: &Piece, plan: &Plan) -> Result<(Timeline, Vec<Move>, Vec<TaskSpan>), String> {
     let mut pass = Pass::new(piece.film()?);
+    // (The named tasks going, by name and parent: since when, their line.)
+    let mut open: BTreeMap<(String, Option<String>), (usize, i32)> = BTreeMap::new();
+    let mut tasks: Vec<TaskSpan> = Vec::new();
     let mut last: BTreeMap<Who, (f32, f32, f32)> = BTreeMap::new();
     let mut moving: BTreeMap<Who, (usize, &'static str)> = BTreeMap::new();
     let mut moves: Vec<(Who, usize, usize, &'static str)> = Vec::new();
@@ -128,6 +157,24 @@ fn played_through(piece: &Piece, plan: &Plan) -> Result<(Timeline, Vec<Move>), S
                 tracked.push((key.0, start, frame, format!("anim {}", key.1)));
             }
         }
+        let tree = play.sim.director.task_tree();
+        let named = super::looking::named_tasks(&tree);
+        let over = |task: &&engine::TaskShown| matches!(task.state, engine::TaskState::Done | engine::TaskState::Stopped);
+        let going_now: Vec<(String, Option<String>)> = named.iter().filter(|task| !over(task)).map(|task| (task.name.clone(), task.parent.clone())).collect();
+        for task in named.iter().filter(|task| !over(task)) {
+            let entry = open.entry((task.name.clone(), task.parent.clone())).or_insert((frame, task.line));
+            if task.line > 0 {
+                entry.1 = task.line;
+            }
+        }
+        for (key, (start, line)) in open.clone() {
+            if !going_now.contains(&key) {
+                open.remove(&key);
+                let state = named.iter().rev().find(|task| task.name == key.0 && over(task)).map_or("over", |task| task.state.word());
+                let (name, parent) = (::film::shown_name(&key.0), key.1.as_deref().map(::film::shown_name));
+                tasks.push(TaskSpan { name, parent, start, end: frame, state, line });
+            }
+        }
         if !going {
             break;
         }
@@ -139,6 +186,10 @@ fn played_through(piece: &Piece, plan: &Plan) -> Result<(Timeline, Vec<Move>), S
     for (who, (start, how)) in std::mem::take(&mut moving) {
         moves.push((who, start, end, how));
     }
+    for ((name, parent), (start, line)) in open {
+        tasks.push(TaskSpan { name: ::film::shown_name(&name), parent: parent.as_deref().map(::film::shown_name), start, end, state: "running", line });
+    }
+    tasks.sort_by_key(|task| (task.start, task.end));
     let film = &pass.film;
     let mut moves: Vec<Move> =
         moves.into_iter().map(|(who, start, end, how)| Move { who: name_of(piece, film, who), start, end, how: how.to_string() }).collect();
@@ -146,7 +197,7 @@ fn played_through(piece: &Piece, plan: &Plan) -> Result<(Timeline, Vec<Move>), S
     moves.sort_by_key(|one| (one.start, one.end));
     let mut timeline = pass.timeline;
     timeline.join(plan);
-    Ok((timeline, moves))
+    Ok((timeline, moves, tasks))
 }
 
 /// Why a plan's line starts where it does, in words.
@@ -258,6 +309,8 @@ struct Times<'a> {
     names: &'a [(String, String)],
     played: Vec<Played>,
     moves: Vec<Move>,
+    /// The tasks the film names, as they played (none without playing).
+    tasks: Vec<TaskSpan>,
     timeline: Option<Timeline>,
     /// Its last frame.
     end: usize,
@@ -266,7 +319,7 @@ struct Times<'a> {
 
 impl<'a> Times<'a> {
     fn of(piece: &'a Piece, plan: &'a Plan, names: &'a [(String, String)], unplayed: bool) -> Result<Times<'a>, String> {
-        let (played, moves, timeline): (Vec<Played>, Vec<Move>, Option<Timeline>) = if unplayed {
+        let (played, moves, tasks, timeline): (Vec<Played>, Vec<Move>, Vec<TaskSpan>, Option<Timeline>) = if unplayed {
             let places = plan.resolve();
             let played = plan
                 .shown()
@@ -279,9 +332,9 @@ impl<'a> Times<'a> {
                     plan: Some(at),
                 })
                 .collect();
-            (played, Vec::new(), None)
+            (played, Vec::new(), Vec::new(), None)
         } else {
-            let (timeline, moves) = played_through(piece, plan)?;
+            let (timeline, moves, tasks) = played_through(piece, plan)?;
             // (The scene's own setting up, line 0, is not a line of the film.)
             let played = timeline
                 .spans
@@ -289,10 +342,10 @@ impl<'a> Times<'a> {
                 .filter(|span| span.number > 0)
                 .map(|span| Played { line: span.number, start: span.start, end: span.end, at_least: false, thread: span.thread, plan: span.plan })
                 .collect();
-            (played, moves, Some(timeline))
+            (played, moves, tasks, Some(timeline))
         };
         let end = timeline.as_ref().map_or_else(|| played.iter().map(|one| one.end).max().unwrap_or(0), |timeline| timeline.frames);
-        Ok(Times { piece, plan, names, played, moves, timeline, end, source: piece.text.lines().collect() })
+        Ok(Times { piece, plan, names, played, moves, tasks, timeline, end, source: piece.text.lines().collect() })
     }
 
     /// A line's words, as written.
@@ -369,6 +422,7 @@ impl<'a> Times<'a> {
             .filter(|one| frames.is_empty() || (one.start <= to && (one.end.max(one.start + 1) > from || one.start >= from)))
             .map(|one| self.line_json(one))
             .collect();
+        let tasks: Vec<Value> = self.tasks.iter().filter(|one| frames.is_empty() || (one.start <= to && one.end >= from)).map(TaskSpan::json).collect();
         let movers: Vec<Value> = self
             .moves
             .iter()
@@ -386,6 +440,7 @@ impl<'a> Times<'a> {
                 "at_s": (!frames.is_empty()).then(|| json::seconds(to)),
                 "lines": lines,
                 "moves": movers,
+                "tasks": tasks,
                 "then": next,
             }),
         )
@@ -401,6 +456,10 @@ impl<'a> Times<'a> {
             seconds(self.end)
         );
         self.played.iter().for_each(|one| println!("{}", self.told(one)));
+        if !self.tasks.is_empty() {
+            println!("tasks (named, from their start to their end):");
+            self.tasks.iter().for_each(|task| println!("{}", task.told()));
+        }
     }
 
     /// What plays at a moment: the film's line, those beside, who moves, what comes then.
@@ -501,5 +560,23 @@ mod tests {
         assert_eq!(shortened("pikachu: Hi."), "pikachu: Hi.");
         let long = "a".repeat(SHOWN + 5);
         assert_eq!(shortened(&long), format!("{}…", "a".repeat(SHOWN)));
+    }
+
+    /// A task named, its parent a recipe's call shown as that call, its
+    /// own name without the call's mark.
+    #[test]
+    fn the_tree_of_the_tasks_is_told_as_the_film_names_them() {
+        let shown = engine::TaskShown {
+            name: "stroll__3".to_string(),
+            parent: Some("_call3_pace_about".to_string()),
+            state: engine::TaskState::Running,
+            line: 2,
+            elapsed: 30.0,
+            named: true,
+        };
+        assert_eq!(super::super::looking::task_told(&shown), "stroll (in pace_about(…)): running, line 2, 0.5 s");
+        let span = TaskSpan { name: "stroll".to_string(), parent: Some("pace_about(…)".to_string()), start: 0, end: 60, state: "done", line: 2 };
+        assert_eq!(span.told().trim(), "0.0 →    1.0 s  stroll (in pace_about(…)): done, line 2");
+        assert_eq!(span.json()["state"], "done");
     }
 }

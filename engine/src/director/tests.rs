@@ -1163,3 +1163,17 @@ fn a_task_cut_at_its_scene_s_end_while_it_moves_someone_is_told() {
     let (director, _) = played(text, 20);
     assert_eq!(director.cut_tasks(), [9]);
 }
+
+#[test]
+fn the_tree_of_the_tasks_tells_each_its_parent_and_its_state() {
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t20\t20\tdown\ntask\tgo\tas\tstroll\ntask\tshort\tas\tnod\nwait\t30\nend\n\
+                label\tgo\nfilmline\t9\ntask\tinner\tas\tlook\nwait\t200\nreturn\n\
+                label\tinner\nwait\t200\nreturn\n\
+                label\tshort\nwait\t2\nreturn\n";
+    let (director, _) = played(text, 10);
+    let tree = director.task_tree();
+    let of = |name: &str| tree.iter().find(|task| task.name == name).unwrap_or_else(|| panic!("{name}: {tree:?}"));
+    assert_eq!((of("stroll").parent.clone(), of("stroll").state, of("stroll").line), (None, crate::script::TaskState::Running, 9));
+    assert_eq!(of("look").parent.as_deref(), Some("stroll"));
+    assert_eq!(of("nod").state, crate::script::TaskState::Done);
+}
