@@ -96,6 +96,18 @@ fn setting_lines(lines: &[Instr]) -> usize {
     }
 }
 
+/// The words that frame the view (`film_view`'s); `view free` and `frame
+/// free` let it go.
+const FRAMING_WORDS: [&str; 7] = ["camera", "view", "frame", "shot", "glide", "scroll", "dolly"];
+
+/// Whether these lines frame the view before the next moment.
+fn framed_ahead(lines: &[Instr]) -> bool {
+    lines
+        .iter()
+        .map_while(|item| (item.verb() != Some("moment")).then_some(item))
+        .any(|item| item.verb().is_some_and(|verb| FRAMING_WORDS.contains(&verb)) && !item.words().iter().any(|word| word == "free"))
+}
+
 /// The second word of the lines that start with that one.
 fn named_after(scene: &SceneOf, word: &str) -> HashSet<String> {
     scene.lines.iter().filter(|item| item.verb() == Some(word)).filter_map(|item| item.words().first()).map(|named| plain(named)).collect()
@@ -417,17 +429,27 @@ impl Film {
             }
         }
         crate::groups::story::scene_shows(self, at);
-        self.lines_of(number, &scene.lines[setting..]);
+        // (Its opening framing, a cut, holds as one written after.)
+        let opened_framed = framed_ahead(&scene.lines[..setting]) || scene.lines[..setting].iter().any(|item| item.verb() == Some("frame"));
+        self.lines_of(number, &scene.lines[setting..], opened_framed);
         self.scene_ends(scenes.get(at + 1), song);
     }
 
     /// The lines of a scene once it shows, in turn.
-    fn lines_of(&mut self, number: usize, lines: &[Instr]) {
+    fn lines_of(&mut self, number: usize, lines: &[Instr], opened_framed: bool) {
         // (Marks are of the scene's clock: none from the scene before.)
         self.timing.time_marks.clear();
         let mut last = number;
-        for item in lines {
+        // (A framing written holds: the view goes to who speaks only in a
+        // moment that frames nothing itself.)
+        if opened_framed || framed_ahead(lines) {
+            self.beat(emit::keep_speaker(false));
+        }
+        for (at, item) in lines.iter().enumerate() {
             last = item.number;
+            if item.verb() == Some("moment") {
+                self.beat(emit::keep_speaker(!framed_ahead(&lines[at + 1..])));
+            }
             self.play(item);
         }
         self.number = last;
