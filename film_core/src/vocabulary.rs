@@ -163,7 +163,7 @@ pub const OTHERS: &[Other] = &[
     recipe("Objects", "shoot", "who shoot target [miss|n]").ds_none("a bullet of ours in flight: Sky's scenes have no such object").ds_fix("“attack” with a move"),
     recipe("Objects", "snipe", "who snipe target").ds_none("a rifle's shot of ours: Sky's scenes have no such object").ds_fix("“attack” with a move, then “faint”"),
     recipe("Fishing", "reel", "who reel [catch what|snap|lose]").ds_none("Sky has no fishing"),
-    command(ADVANCED, "layer", "who layer front|behind").ds_work("Sky draws its actors by their height on the screen; an attribute to set"),
+    command(ADVANCED, "layer", "who layer over|under|normal").ds_direct("the older word for plane: over is SetOutputAttribute(8), over the map; under SetOutputAttribute(2); normal both reset"),
     recipe(ADVANCED, "ghost", "who ghost").ds_none("Sky's actors have no see-through").ds_fix("“appear … fade” or “vanish”"),
     command(ADVANCED, "tint", "tint colour").ds_work("screen_FlushOut in that colour"),
     command(ADVANCED, "float", "who float").ds_close("a routine of its own (def n for actor): forever { MoveHeight up; MoveHeight down }, until it lands (MoveHeight 0)", "the hover stops, landing, when it is told anything else"),

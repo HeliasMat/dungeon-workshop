@@ -252,7 +252,7 @@ wait 1s
 large off
 
 == layer
-> Someone drawn over everyone, under, or among the others.
+> The older word for plane: over is the sky, under the ground, normal the scene.
 scene: beach pikachu piplup
 layer pikachu over
 pikachu walk to piplup

@@ -22,7 +22,7 @@ impl Director {
     }
 
     /// Whether someone hides (`hide`: `_hiding_<his number>` is 1).
-    fn hiding(&self, who: Who) -> bool {
+    pub(crate) fn hiding(&self, who: Who) -> bool {
         self.vars.get(&format!("_hiding_{}", who.number())).is_some_and(|hiding| *hiding != 0.0)
     }
 

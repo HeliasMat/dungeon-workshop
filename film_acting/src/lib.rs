@@ -32,6 +32,14 @@ pub const WORDS: &[Word] = &[
     .maybe(read_box_auto),
     // Presence.
     Word::new("vanish", &["who:pokemon [smoke|fade|flash|vision]"], "gone in the game's smoke, a fade (by default), a flash or a vision").family("Presence").ds_close("fade, vision: SetBlink in three steps (2 shown 1 hidden, 1-1, 1-2), then SetOutputAttribute(128), as Sky fades its actors (m01a10a); smoke: SetEffect(99), hidden under it; gone as the scene opens: hidden from the start", "a blink, not a fade: Sky's actors have no see-through").maybe(read_vanished),
+    Word::new(
+        "plane",
+        &["who:word ground|scene|sky"],
+        "the plane he is drawn on: ground (lying under everyone), scene (among the others by his feet, as by default), sky (over everyone and over the decor's top)",
+    )
+    .family("Presence")
+    .ds_direct("ground: SetOutputAttribute(2), under all; sky: SetOutputAttribute(8), over the map; scene: both reset")
+    .does(planed),
     // Movement.
     Word::new(
         "shift",
@@ -382,6 +390,20 @@ fn vanished(film: &mut Film, line: &Line) {
     let how = if line.args.has("smoke") || line.args.has("flash") || line.args.has("vision") { manner(&line.args) } else { Manner::Fade };
     shows(film, &who, how, false);
     film.on(&who, emit::gone);
+}
+
+/// `pidgey plane sky`: over everyone and the decor's top; `ground`: under
+/// everyone; `scene`: among them by his feet again.
+fn planed(film: &mut Film, line: &Line) {
+    let who = line.args.word("who").unwrap_or_default().to_string();
+    let beat = if line.args.has("sky") {
+        emit::on_top
+    } else if line.args.has("ground") {
+        emit::below
+    } else {
+        emit::among
+    };
+    film.on(&who, beat);
 }
 
 /// `pikachu shift by 12 0`, `pikachu shift to rock`: slides there, still

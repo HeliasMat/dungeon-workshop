@@ -38,6 +38,13 @@ piplup vanish fade
 piplup appear center light
 pikachu (surprised): What a light!
 
+== plane
+> The plane someone is drawn on: ground (lying under everyone), scene (among the others by their feet, the default), sky (over everyone and over the decor's top: a bird high up).
+scene: beach pikachu piplup
+piplup plane sky
+piplup fly height 40
+pikachu (surprised): Up there!
+
 == vanish
 > Someone disappears where they stand: fading away (fade, the default), in the game's puff of smoke (smoke), a white flash (flash) or a vision (vision). They are gone from the scene after it.
 scene: beach pikachu piplup

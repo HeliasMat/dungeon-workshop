@@ -19,7 +19,7 @@ pikachu run to piplup
 piplup (surprised): Whoa, slow down!
 
 == shift
-> Someone slides a little without walking, still looking the same way: to a place, or by so many pixels (by 16 0), to make room or be pushed aside.
+> Someone slides a little without walking, still looking the same way: to a place, or by so many pixels (by 16 0), to make room or be pushed aside; high: rising to that height on the way (to rise, change the height, never the feet).
 scene: beach pikachu piplup
 pikachu: Move over a bit.
 piplup shift by 24 0

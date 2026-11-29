@@ -260,7 +260,7 @@ impl Watch {
         let unseen = without_tags(&text).starts_with("???");
         if let Some(why) = speaker.filter(|_| !unseen).and_then(|who| out_of_sight(stage, Some(centre), who, &text)) {
             self.tell(line, SeenKind::View, format!("view {line}"), why);
-        } else if let Some(who) = speaker.filter(|_| !unseen)
+        } else if let Some(who) = speaker.filter(|who| !unseen && !director.hiding(*who))
             && stage.cast.get(&who).is_some_and(|actor| actor.attributes & attribute::HIDDEN == 0 && actor.shown_opacity() > 0.1)
         {
             let share = super::sight::hidden_share(stage, who);

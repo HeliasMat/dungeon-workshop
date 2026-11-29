@@ -17,6 +17,9 @@ const BLINKING: f32 = 12.0;
 impl Writer<'_> {
     /// A body beat: put, turned, shown or hidden (the rest is `acting`'s).
     pub(super) fn body(&mut self, number: i32, word: Option<&str>, beat: &BodyBeat) {
+        /// Sky's output attributes: under every actor, over the map.
+        const UNDER: u16 = 2;
+        const OVER_MAP: u16 = 8;
         match beat {
             // Floating words (`Missed!`): Sky's scenes have none.
             BodyBeat::Popup { text, .. } => {
@@ -42,6 +45,20 @@ impl Writer<'_> {
                 }
             }
             BodyBeat::Put { who, at, direction: way } => self.put(number, who, at, way),
+            // A plane: sky over the map (OVER_MAP), ground under all (UNDER);
+            // ranks, front parts and the decor's pieces are lost (R-DS-LOSS).
+            BodyBeat::Layer { who, place } if !who.is_thing() => {
+                let Some(actor) = self.who(number, *who) else { return };
+                let (set, reset) = match place {
+                    engine::Stacked::Over => (Some(OVER_MAP), UNDER),
+                    engine::Stacked::Under => (Some(UNDER), OVER_MAP),
+                    engine::Stacked::Among => (None, OVER_MAP | UNDER),
+                };
+                self.line(&format!("ResetOutputAttribute<actor {actor}>({reset});"));
+                if let Some(set) = set {
+                    self.line(&format!("SetOutputAttribute<actor {actor}>({set});"));
+                }
+            }
             BodyBeat::PutNear { who, other, side } => self.put_near(number, *who, other, side),
             BodyBeat::Turn { who, direction: way } => self.turn(number, *who, *way),
             BodyBeat::TurnBy { who, eighths } => {
