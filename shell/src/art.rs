@@ -105,6 +105,46 @@ pub fn ours(folder: &str, project: &Project, file: &str) -> std::path::PathBuf {
     if hand.exists() { hand } else { project.find("images", file) }
 }
 
+/// The front part of a picture, drawn again over what is inside it (a
+/// chest's face, a cockpit's window): `<name>_front.png` beside a picture
+/// of ours (one of its pictures in size, only the front drawn in it), or a
+/// row of `library/tables/fronts.txt` (a prop of the game by its number, a
+/// picture of ours by its name: from that row of its picture down).
+#[derive(Clone)]
+pub enum Front {
+    Picture(Frame),
+    Rows(usize),
+}
+
+impl Front {
+    /// The front part of one of its pictures, where that one is.
+    pub fn of(&self, frame: &Frame) -> Frame {
+        match self {
+            Front::Picture(front) if front.wide == frame.wide && front.high == frame.high => Frame { rgba: front.rgba.clone(), ..frame.clone() },
+            // (Not of its size: nothing in front.)
+            Front::Picture(_) => Frame { rgba: vec![0; frame.rgba.len()], ..frame.clone() },
+            Front::Rows(from) => {
+                let mut rgba = frame.rgba.clone();
+                let cut = (*from).min(frame.high) * frame.wide * 4;
+                rgba[..cut].fill(0);
+                Frame { rgba, ..frame.clone() }
+            }
+        }
+    }
+}
+
+/// The rows from which pictures are their front (`library/tables/fronts.txt`:
+/// `<object or picture name> <row>`).
+fn fronts(project: &Project) -> HashMap<String, usize> {
+    let text = std::fs::read_to_string(project.root().join("library/tables/fronts.txt")).unwrap_or_default();
+    text.lines()
+        .filter_map(|line| {
+            let mut words = line.split('#').next()?.split_whitespace();
+            Some((words.next()?.to_string(), words.next()?.parse().ok()?))
+        })
+        .collect()
+}
+
 /// The game's folder. Nothing but its lists is read before it is asked for.
 pub struct Art {
     pub folder: String,
@@ -124,6 +164,7 @@ pub struct Art {
     digits: OnceCell<Option<Picture>>,
     tilesets: RefCell<HashMap<u8, Option<Rc<Tileset>>>>,
     weathers: RefCell<HashMap<Sky, Option<Rc<WeatherLayer>>>>,
+    fronts: OnceCell<HashMap<String, usize>>,
     /// The game's sounds' lengths, read when first asked (`sound_lengths`).
     sounds: Arc<crate::sound::SoundLengths>,
 }
@@ -147,6 +188,7 @@ impl Art {
             digits: OnceCell::new(),
             tilesets: RefCell::default(),
             weathers: RefCell::default(),
+            fronts: OnceCell::new(),
             sounds: Arc::new(crate::sound::SoundLengths::new(folder)),
         }
     }
@@ -172,6 +214,23 @@ impl Art {
     /// A thing of the scenes, by its object.
     pub fn thing(&self, object: u16) -> Option<Rc<Sprite>> {
         self.things.sprite(&self.folder, object)
+    }
+
+    /// The front part of a prop of the game, if it has one.
+    pub fn thing_front(&self, object: u16) -> Option<Front> {
+        self.fronts.get_or_init(|| fronts(&self.project)).get(&object.to_string()).map(|row| Front::Rows(*row))
+    }
+
+    /// The front part of a picture of ours (`moto.png`, `egg.3.png`): its
+    /// `_front.png`, else its row in the table.
+    pub fn drawn_front(&self, file: &str) -> Option<Front> {
+        let stem = file.split('.').next().unwrap_or(file);
+        let path = self.ours(&format!("{stem}_front.png"));
+        if let Ok(picture) = image::open(&path).map(|picture| picture.to_rgba8()) {
+            let (wide, high) = (picture.width() as usize, picture.height() as usize);
+            return Some(Front::Picture(Frame::still(wide, high, (wide as i32 / 2, high as i32 / 2), picture.into_raw())));
+        }
+        self.fronts.get_or_init(|| fronts(&self.project)).get(stem).map(|row| Front::Rows(*row))
     }
 
     /// A picture of a film's own, of the hand layer or of the scenes' images:

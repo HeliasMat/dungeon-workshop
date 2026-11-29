@@ -35,6 +35,8 @@ pub(super) struct Shown {
     /// Lying on the ground, under everyone.
     pub(super) flat: bool,
     pub(super) shadow: Option<u8>,
+    /// Its front part, drawn again over what is inside it.
+    pub(super) front: Option<Rc<shell::art::Front>>,
 }
 
 impl Shown {

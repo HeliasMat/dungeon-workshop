@@ -235,9 +235,10 @@ impl Sim {
         // (Each on its own step, once the animation is read: no crowd
         // breathes as one.)
         let frame = (who.number().unsigned_abs() as usize).wrapping_mul(7);
+        let front = self.cast.front(facts.art, looks);
         self.shown.insert(
             who,
-            Shown { sprite, animation: IDLE, frame, elapsed: 0.0, once: false, staged: false, looped: true, frozen: false, again: 0, flat, shadow },
+            Shown { sprite, animation: IDLE, frame, elapsed: 0.0, once: false, staged: false, looped: true, frozen: false, again: 0, flat, shadow, front },
         );
     }
 

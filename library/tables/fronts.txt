@@ -1,0 +1,7 @@
+# The front part of a picture, drawn again over what is put inside it
+# (`put object bazooka in chest`, `attach a b inside`, a tank's turret):
+#   <prop number or picture name> <row>
+# from that row of its picture down (counted from its top), it is its front.
+# A picture of ours may have its front drawn in <name>_front.png instead.
+
+186 20  # chest

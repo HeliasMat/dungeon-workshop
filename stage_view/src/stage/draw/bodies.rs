@@ -53,8 +53,10 @@ impl Play {
     /// once: `drawn` draws each at its own rank).
     pub(super) fn draw_bodies(&self, world: &mut Screen, brush: &Brush) {
         let flat = |who: Who| self.sim.shown.get(&who).is_some_and(|shown| shown.flat);
-        for (who, _) in self.sim.stage.in_drawing_order(flat) {
-            self.draw_body(world, brush, who);
+        for drawn in self.sim.stage.bodies_in_order(flat) {
+            if let engine::Drawn::Body(who) | engine::Drawn::Back(who) | engine::Drawn::Front(who, _) = drawn {
+                self.draw_body(world, brush, who, drawn);
+            }
         }
     }
 
@@ -62,7 +64,10 @@ impl Play {
     /// (turned, sized, slanted about its pivot, flipped, a colour added or
     /// filling it, mixed, smoothed; a spin that turns it), a glint if it
     /// shines, the place's upper layer over it if it stands behind it.
-    pub(super) fn draw_body(&self, world: &mut Screen, brush: &Brush, who: Who) {
+    /// As `drawn` says: whole, or before what it is around (whole if it has
+    /// a front part, else nothing), or its front part alone over what is
+    /// inside it (whole, or nothing, if it has none).
+    pub(super) fn draw_body(&self, world: &mut Screen, brush: &Brush, who: Who, drawn: engine::Drawn) {
         let (view, light, seconds) = (&brush.large, brush.on_place, brush.seconds);
         let close = view.close;
         let clock = self.sim.clock as usize;
@@ -73,6 +78,15 @@ impl Play {
             if actor.attributes & attribute::HIDDEN != 0 || (actor.attributes & attribute::BLINKING != 0 && clock % 16 >= 8) {
                 return;
             }
+            // (Its front part alone; or nothing.)
+            let (front, none) = match drawn {
+                engine::Drawn::Back(_) => (false, shown.front.is_none()),
+                engine::Drawn::Front(_, or_whole) => (shown.front.is_some(), shown.front.is_none() && !or_whole),
+                _ => (false, false),
+            };
+            if none {
+                return;
+            }
             let way = way_of(actor.direction);
             let at = actor.shown_at();
             // (A thing in the air has a shadow, whatever it is; one in someone's
@@ -80,7 +94,7 @@ impl Play {
             let thrown = (who.is_thing() && actor.shown_height() > 2.0).then_some(0);
             let with_someone = self.sim.stage.drawn_with(who).is_some();
             // (Sunk in the water: no shadow on it.)
-            if let (Some(size), false) = (shown.shadow.or(thrown).filter(|_| !actor.shadowless && !with_someone && actor.sunk <= 0.0), shown.flat) {
+            if let (Some(size), false) = (shown.shadow.or(thrown).filter(|_| !actor.shadowless && !with_someone && actor.sunk <= 0.0 && !front), shown.flat) {
                 let lies = shown.picture(way).map_or((0, 0), |frame| frame.shadow);
                 let (x, y) = at_pixel(view, at + Vec2::new(lies.0 as f32, lies.1 as f32 + 3.0));
                 // (A smaller shape the higher it goes.)
@@ -90,6 +104,14 @@ impl Play {
             }
             let Some(frame) = shown.picture(way) else {
                 return;
+            };
+            let in_front;
+            let frame = match (front, &shown.front) {
+                (true, Some(part)) => {
+                    in_front = part.of(frame);
+                    &in_front
+                }
+                _ => frame,
             };
             // (Seen through, or a ghost by nature going through a wall: half
             // there, as the game shows one in a wall.)
@@ -157,7 +179,7 @@ impl Play {
                 let (low, high) = shell::blit::bounds(&map, (picture.x, picture.y));
                 (low.x as i32 - 1, low.y as i32 - 1, high.x as i32 + 1, high.y as i32 + 1)
             };
-            if self.sim.stage.thing(who).is_some_and(|thing| thing.shines) {
+            if !front && self.sim.stage.thing(who).is_some_and(|thing| thing.shines) {
                 glint(world, centre, frame, close, clock);
             }
             // (Behind a roof, it is what is seen, as its group stands; but

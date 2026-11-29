@@ -192,10 +192,11 @@ fn put_inside(film: &mut Film, thing: &Thing, other: &str, line: &Line) {
     };
     let of = film.things.stuff[at].code.clone();
     let code = thing_out(film, thing);
-    let Some(spot) = film.spot_by(&of, 0.0, 0.0) else {
+    // (Its code as it is: a word's would lose its dot.)
+    let Some(within) = engine::Who::parse(&of) else {
         return;
     };
-    let to = found(film, &code, spot, &["exact"]);
+    let to = found(film, &code, Spot::By { of: within, dx: 0.0, dy: 0.0 }, &["exact"]);
     film.put_point_at(&code, to);
     match film.other(&of) {
         Some(of) => film.on(&code, |who| emit::drawn_with(who, of, engine::Rank::Inside)),

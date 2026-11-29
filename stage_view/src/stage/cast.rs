@@ -113,6 +113,17 @@ impl Cast {
         sprite
     }
 
+    /// The front part of a thing's picture, if it has one (see
+    /// `shell::art::Front`).
+    pub fn front(&self, art: &Art, looks: Who) -> Option<Rc<shell::art::Front>> {
+        match looks {
+            Who::Thing { object, .. } => art.thing_front(object),
+            Who::Drawn { picture, .. } => self.drawings.get(&picture).and_then(|(file, ..)| art.drawn_front(file)),
+            _ => None,
+        }
+        .map(Rc::new)
+    }
+
     /// The picture drawn for showing a thing large: `lettre_grand.png` for
     /// `lettre.png`.
     pub fn large(&self, art: &Art, who: Who) -> Option<Rc<Sprite>> {

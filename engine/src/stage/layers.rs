@@ -199,12 +199,18 @@ impl Sheet {
 }
 
 /// What is drawn at a rank: a sheet, or one of those of the stage drawn
-/// each at its own (a body or thing, a picture by its rank among them, a
-/// halo by its).
+/// each at its own (a body or thing, its parts; a picture by its rank
+/// among them, a halo by its).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Drawn {
     Sheet(Sheet),
     Body(Who),
+    /// One around another (a tank about its driver), before it: whole if
+    /// its picture has a front part, else nothing yet.
+    Back(Who),
+    /// Its front part again, over what is inside it; `or_whole`: one
+    /// around another, whole if its picture has no front part.
+    Front(Who, bool),
     Picture(usize),
     Halo(usize),
 }
@@ -304,6 +310,17 @@ impl Stage {
     /// at the same feet with `FRONT`); in it, each by its rank about its
     /// parent, those of the same rank as they were hung there.
     pub fn in_drawing_order(&self, flat: impl Fn(Who) -> bool) -> Vec<(Who, &Actor)> {
+        let bodies = self.bodies_in_order(flat).into_iter().filter_map(|drawn| match drawn {
+            Drawn::Body(who) | Drawn::Back(who) => Some(who),
+            _ => None,
+        });
+        bodies.filter_map(|who| Some((who, self.cast.get(&who)?))).collect()
+    }
+
+    /// The same, with the parts of those that have something inside them
+    /// (`Drawn::Body`, `Drawn::Back`, `Drawn::Front`): a chest's face over
+    /// what is in it, a tank's over its driver.
+    pub fn bodies_in_order(&self, flat: impl Fn(Who) -> bool) -> Vec<Drawn> {
         let showing = |who: Who| self.cast.get(&who).is_some_and(|actor| actor.attributes & attribute::HIDDEN == 0);
         // (Each one's parent, with its rank and when it was hung: a loop
         // left as it is, each alone.)
@@ -340,25 +357,35 @@ impl Stage {
         for root in roots {
             self.group_in_order(root, &children, &showing, &mut order, 0);
         }
-        order.into_iter().filter_map(|who| Some((who, self.cast.get(&who)?))).collect()
+        order
     }
 
-    /// One and those drawn with it, in their order: those behind it, it,
-    /// those inside it, in front of it, over it, around it.
-    fn group_in_order(&self, who: Who, children: &BTreeMap<Who, Vec<(Rank, u32, Who)>>, showing: &dyn Fn(Who) -> bool, order: &mut Vec<Who>, deep: usize) {
+    /// One and those drawn with it, in their order: those behind it, those
+    /// around it (their back), it, those inside it, its front part again,
+    /// those in front of it, over it, then the front of those around it.
+    fn group_in_order(&self, who: Who, children: &BTreeMap<Who, Vec<(Rank, u32, Who)>>, showing: &dyn Fn(Who) -> bool, order: &mut Vec<Drawn>, deep: usize) {
         if deep > DEEPEST {
             return;
         }
         let kids = children.get(&who).map_or(&[][..], Vec::as_slice);
-        for (_, _, kid) in kids.iter().filter(|(rank, ..)| *rank == Rank::Behind) {
-            self.group_in_order(*kid, children, showing, order, deep + 1);
+        let of = |rank: Rank| kids.iter().filter(move |(own, ..)| *own == rank).map(|(.., kid)| *kid);
+        for kid in of(Rank::Behind) {
+            self.group_in_order(kid, children, showing, order, deep + 1);
         }
+        order.extend(of(Rank::Around).filter(|kid| showing(*kid)).map(Drawn::Back));
         if showing(who) {
-            order.push(who);
+            order.push(Drawn::Body(who));
         }
-        for (_, _, kid) in kids.iter().filter(|(rank, ..)| *rank != Rank::Behind) {
-            self.group_in_order(*kid, children, showing, order, deep + 1);
+        for kid in of(Rank::Inside) {
+            self.group_in_order(kid, children, showing, order, deep + 1);
         }
+        if showing(who) && of(Rank::Inside).next().is_some() {
+            order.push(Drawn::Front(who, false));
+        }
+        for kid in of(Rank::Front).chain(of(Rank::Over)) {
+            self.group_in_order(kid, children, showing, order, deep + 1);
+        }
+        order.extend(of(Rank::Around).filter(|kid| showing(*kid)).map(|kid| Drawn::Front(kid, true)));
     }
 
     /// A node's own rank, if it was told one.
@@ -392,11 +419,12 @@ impl Stage {
                 Sheet::Bodies => {
                     // (Those drawn with someone at its rank, but for one
                     // told its own.)
-                    for (who, _) in self.in_drawing_order(&flat) {
+                    for one in self.bodies_in_order(&flat) {
+                        let (Drawn::Body(who) | Drawn::Back(who) | Drawn::Front(who, _)) = one else { continue };
                         let root = self.drawn_root(who);
                         let layer = self.cast.get(&root).map_or(Layer::Among, |actor| Layer::of(actor.attributes, flat(root)));
                         let z = self.told_z(&NodeRef::Who(who)).or_else(|| self.told_z(&NodeRef::Who(root))).unwrap_or(layer.z());
-                        drawn.push((z, Drawn::Body(who)));
+                        drawn.push((z, one));
                     }
                 }
                 Sheet::Pictures => {
@@ -571,6 +599,24 @@ mod tests {
         // (Of the same rank, the later hung in front.)
         stage.attach(&NodeRef::Who(snorlax), &NodeRef::Who(pikachu), None, Inherit::default(), Rank::Front);
         assert_eq!(order(&stage)[3..], [gun, snorlax, hat]);
+    }
+
+    #[test]
+    fn what_is_inside_is_drawn_between_a_back_and_a_front() {
+        use crate::beat::NodeRef;
+        let mut stage = Stage::default();
+        let (chest, bazooka, driver, tank) = (Who::Character(1), Who::Character(2), Who::Character(3), Who::Character(4));
+        for (who, y) in [(chest, 50.0), (bazooka, 50.0), (driver, 90.0), (tank, 90.0)] {
+            stage.put(who, Vec2::new(0.0, y), 1);
+        }
+        stage.direct(Beat::Body(BodyBeat::InFront { who: bazooka, of: Some(chest), rank: Some(Rank::Inside) }), Vec2::ZERO);
+        assert!(stage.attach(&NodeRef::Who(tank), &NodeRef::Who(driver), None, Inherit::default(), Rank::Around));
+        let drawn = stage.bodies_in_order(|_| false);
+        assert_eq!(
+            drawn,
+            [Drawn::Body(chest), Drawn::Body(bazooka), Drawn::Front(chest, false), Drawn::Back(tank), Drawn::Body(driver), Drawn::Front(tank, true)]
+        );
+        assert_eq!(stage.in_drawing_order(|_| false).into_iter().map(|(who, _)| who).collect::<Vec<Who>>(), [chest, bazooka, tank, driver]);
     }
 
     #[test]
