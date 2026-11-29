@@ -169,3 +169,29 @@ fn events_are_watched_from_where_they_are_written() {
     let read = read(&format!("{SCENE}when meowth sees pikachu : log seen\nwhenever meowth near pikachu 40px\n  log near\nend\n"));
     assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
 }
+
+/// What the tools are told: each value's type where it is, each property
+/// read as the registry has it, each name given, each recipe's form.
+#[test]
+fn the_typing_tells_the_tools_what_is_where() {
+    let text = format!("define way who:pokemon -> point\n  return who.feet\nend\n{SCENE}let h = meowth.head_x\nlet plan = [target: pikachu, shots: 3]\nlet n = plan.shots\n");
+    let typed = types::check(&language::parse(&text).file, &crate::verbs::BARE);
+    let at = |word: &str| text.find(word).expect("written");
+    let prop = typed.property_at(at("head_x")).expect("head_x");
+    assert_eq!((prop.ty, prop.ready), ("distance", engine::props::Ready::Played));
+    assert_eq!(typed.value_at(at("head_x")).map(|(_, ty)| ty.written()), Some("distance (px)".to_string()));
+    assert_eq!(typed.name_before("plan", text.len()).map(types::Ty::written), Some("[target: pokemon, shots: number]".to_string()));
+    assert_eq!(typed.value_at(at("plan.shots") + 6).map(|(_, ty)| ty.clone()), Some(types::Ty::Number));
+    let way = typed.signatures.get("way").expect("way");
+    assert_eq!((way.returns.clone(), way.timing), (Some(types::Ty::Point), types::Timing::Instant));
+    assert_eq!(way.params[0].0, "who");
+}
+
+/// The marks a call adds to names are taken off when they are shown.
+#[test]
+fn a_call_s_own_names_are_shown_as_written() {
+    assert_eq!(shown_name("stroll__3"), "stroll");
+    assert_eq!(shown_name(&call_task(4, "pace_about")), "pace_about(…)");
+    assert_eq!(shown_name("wave_1"), "wave_1");
+    assert_eq!(shown_names("wait stroll__12: no task, _call2_lookout."), "wait stroll: no task, lookout(…).");
+}

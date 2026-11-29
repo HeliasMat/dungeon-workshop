@@ -9,7 +9,10 @@ use language::ast::{Arg, ArgKind, Block, Call, Expr, ExprKind, File, Kind, Openi
 use language::{Source, Span};
 
 use film_core::lines::holds;
-use film_core::text::front::internal;
+use film_core::text::front::{internal, shown_names};
+
+mod typed;
+pub use typed::{inlay_hints, played, signature};
 
 /// A place in the text (lines and columns from 1).
 pub use language::Position as Spot;
@@ -100,6 +103,10 @@ pub fn diagnostics(text: &str, tables: std::sync::Arc<film_core::tables::Tables>
             problem.fixes = fixes;
         }
         told.push(problem);
+    }
+    // (A call's own names shown as the film writes them: `stroll`, not `stroll__3`.)
+    for one in &mut told {
+        one.message = shown_names(&one.message);
     }
     told.sort_by_key(|one| (one.span.start, !one.is_error()));
     told
@@ -329,6 +336,18 @@ fn stmts(stmts_in: &[Stmt], into: &mut Vec<(Span, String, Role)>) {
             }
             Kind::Return(Some(value)) => expr(value, into),
             Kind::Block(block) => self_block(block, into),
+            // (`wait until a near b 30px as caught`: a race's branch named.)
+            Kind::Until { line, named, .. } => {
+                stmts(std::slice::from_ref(&**line), into);
+                if let Some(named) = named {
+                    into.push((named.span, named.text.clone(), Role::Names));
+                }
+            }
+            Kind::Within { line, limit } => {
+                stmts(std::slice::from_ref(&**line), into);
+                expr(limit, into);
+            }
+            Kind::Stop(name) => into.push((name.span, name.text.clone(), Role::Named)),
             _ => {}
         }
     }
@@ -337,18 +356,27 @@ fn stmts(stmts_in: &[Stmt], into: &mut Vec<(Span, String, Role)>) {
 fn self_call(call: &Call, into: &mut Vec<(Span, String, Role)>) {
     into.push((call.word.span, call.word.text.clone(), Role::Word));
     let marks = matches!(call.word.text.as_str(), "mark");
-    let waits = matches!(call.word.text.as_str(), "wait" | "cease");
-    for arg in &call.args {
+    let waits = matches!(call.word.text.as_str(), "wait" | "cease" | "stop");
+    for (rank, arg) in call.args.iter().enumerate() {
         args(arg, into);
-        if matches!(arg.kind, ArgKind::Word) && (marks || waits) {
-            into.push((arg.span, arg.text.clone(), if marks { Role::Names } else { Role::Named }));
+        // (A race's branch, `agent run to exit as escape`: its name given.)
+        let named = rank > 0 && rank + 1 == call.args.len() && call.args[rank - 1].text == "as";
+        if matches!(arg.kind, ArgKind::Word) && (marks || waits || named) {
+            into.push((arg.span, arg.text.clone(), if marks || named { Role::Names } else { Role::Named }));
         }
     }
 }
 
 fn args(arg: &Arg, into: &mut Vec<(Span, String, Role)>) {
-    if let ArgKind::Value(value) = &arg.kind {
-        expr(value, into);
+    match &arg.kind {
+        ArgKind::Value(value) => expr(value, into),
+        // (A path alone, `walk to caught.feet`: its first name read.)
+        ArgKind::Word if arg.text.contains('.') => {
+            if let Some(path) = language::expr::bare_path(&arg.text, arg.span.start) {
+                expr(&path, into);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -423,14 +451,14 @@ pub fn definition(text: &str, at: Spot, project: &assets::project::Project) -> O
     let (_, name, role) = name_at(text, at)?;
     let source = Source::new(text);
     let file = parsed(text);
-    let given = names(&file).into_iter().find(|(_, other, other_role)| {
-        *other == name
-            && match role {
-                Role::Word | Role::Recipe => *other_role == Role::Recipe,
-                Role::Value | Role::Gives => *other_role == Role::Gives,
-                Role::Named | Role::Names => *other_role == Role::Names,
-            }
-    });
+    let all = names(&file);
+    let given_as = |wanted: Role| all.iter().find(|(_, other, other_role)| *other == name && *other_role == wanted);
+    // (A value read may be a task: `caught.done`, given by its `as caught`.)
+    let given = match role {
+        Role::Word | Role::Recipe => given_as(Role::Recipe),
+        Role::Value | Role::Gives => given_as(Role::Gives).or_else(|| given_as(Role::Names)),
+        Role::Named | Role::Names => given_as(Role::Names),
+    };
     if let Some((span, ..)) = given {
         return Some((None, source.position(span.start).line));
     }
@@ -489,6 +517,17 @@ pub fn hover(text: &str, at: Spot, project: &assets::project::Project) -> Option
             },
         };
     }
+    // (A property read, a name given, a record's field: its type, as typing
+    // reads it; a name given by `let`, its line too.)
+    if let Some(told) = typed::hover(text, at) {
+        let given = name_at(text, at).and_then(|(_, name, _)| {
+            outline(text).into_iter().find(|symbol| matches!(symbol.kind, "value" | "kept") && symbol.name == name && !told.contains('\n'))
+        });
+        return Some(match given {
+            Some(symbol) => format!("{told}\n{} {} = {} (line {})", if symbol.kind == "kept" { "keep" } else { "let" }, symbol.name, symbol.detail, symbol.line),
+            None => told,
+        });
+    }
     let Some((_, name, role)) = name_at(text, at) else {
         // (A value of a word's line: what its form wants there.)
         return match wanted_at(text, at).into_iter().next()? {
@@ -513,7 +552,10 @@ fn word_help(name: &str, text: &str, project: &assets::project::Project) -> Opti
     if let Some(recipe) = crate::recipes_for(project, text).into_iter().find(|recipe| recipe.name == name) {
         let from = if recipe.from.is_empty() { format!("line {}", recipe.line) } else { recipe.from.clone() };
         let uses = if recipe.not_used { format!("\nA word of your library: write “uses {}” at the top of the film.", recipe.from) } else { String::new() };
-        return Some(format!("{} — {} ({from}){uses}", recipe.shape, recipe.doc));
+        let returns = recipe.returns.as_ref().map_or(String::new(), |ty| format!(" -> {ty}"));
+        // (Its signature as typing reads it: its names' types, instant or lasting.)
+        let signature = typed::signature_of(&typed::typed(text), name).map_or(String::new(), |(label, _)| format!("\n{label}"));
+        return Some(format!("{}{returns} — {} ({from}){uses}{signature}", recipe.shape, recipe.doc));
     }
     let word = film_core::words::plain(name);
     let shown = |known: &str, forms: &[&str], writes: &str, family: &str| {
@@ -623,18 +665,26 @@ fn wanted_of(word: &str, before: &[String]) -> Vec<Wanted> {
     if forms.is_empty() {
         return Vec::new();
     }
-    fn flat(pieces: Vec<FormPiece>, into: &mut Vec<FormPiece>) {
+    // (Each piece, whether it may be left out, whether it opens what may be.)
+    fn flat(pieces: Vec<FormPiece>, maybe: bool, into: &mut Vec<(FormPiece, bool, bool)>) {
         for piece in pieces {
             match piece {
-                FormPiece::Maybe(inner) => flat(inner, into),
-                other => into.push(other),
+                FormPiece::Maybe(inner) => {
+                    let first = into.len();
+                    flat(inner, true, into);
+                    if let Some(opening) = into.get_mut(first) {
+                        opening.2 = true;
+                    }
+                }
+                other => into.push((other, maybe, false)),
             }
         }
     }
     let mut wanted = Vec::new();
     for form in forms.iter() {
-        let mut pieces = Vec::new();
-        flat(film_core::grammar::read(form), &mut pieces);
+        let mut flattened = Vec::new();
+        flat(film_core::grammar::read(form), false, &mut flattened);
+        let pieces: Vec<FormPiece> = flattened.iter().map(|(piece, ..)| piece.clone()).collect();
         let fits = before.iter().zip(&pieces).all(|(said, piece)| !matches!(piece, FormPiece::Choice(words) if !words.contains(said)));
         if !fits {
             continue;
@@ -646,6 +696,18 @@ fn wanted_of(word: &str, before: &[String]) -> Vec<Wanted> {
             Some(FormPiece::Choice(words)) => Some(Wanted::Choice(words)),
             _ => None,
         });
+        // (What may be left out there, the words that open what follows may
+        // be written too: `run to b ` then `close`, `in`…)
+        if flattened.get(before.len()).is_some_and(|(_, maybe, _)| *maybe) {
+            for (piece, maybe, opens) in flattened.iter().skip(before.len() + 1) {
+                if !maybe {
+                    break;
+                }
+                if let (FormPiece::Choice(words), true) = (piece, opens) {
+                    wanted.push(Wanted::Choice(words.clone()));
+                }
+            }
+        }
     }
     wanted
 }
@@ -732,7 +794,10 @@ pub fn completions(text: &str, at: Spot, project: &assets::project::Project) -> 
         || ["if ", "while ", "let ", "keep ", "return ", "repeat ", "when "].iter().any(|word| before.trim_start().starts_with(word));
     let typed: String = before.chars().rev().take_while(|letter| letter.is_alphanumeric() || *letter == '_').collect::<String>().chars().rev().collect();
     let mut offered: Vec<(String, String)> = Vec::new();
-    if in_a_value {
+    // (After a `.`: the properties of what is before it, by its type.)
+    if let Some(properties) = typed::after_dot(text, at, &before, &named_in_scenes(text)) {
+        offered = properties;
+    } else if in_a_value {
         for symbol in outline(text).into_iter().filter(|symbol| matches!(symbol.kind, "value" | "kept")) {
             offered.push((symbol.name, format!("{} = {}", symbol.kind, symbol.detail)));
         }

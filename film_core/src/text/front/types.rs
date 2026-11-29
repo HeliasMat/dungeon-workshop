@@ -111,8 +111,36 @@ impl Ty {
         }
     }
 
+    /// As the language writes types (`point`, `list<pokemon>`, a record's
+    /// fields), its unit after a distance (`distance (px)`).
+    pub fn written(&self) -> String {
+        match self {
+            Ty::Number => "number".to_string(),
+            Ty::Distance => "distance (px)".to_string(),
+            Ty::Duration => "duration".to_string(),
+            Ty::Angle => "angle".to_string(),
+            Ty::Bool => "bool".to_string(),
+            Ty::Text => "text".to_string(),
+            Ty::Point => "point".to_string(),
+            Ty::Vector => "vector".to_string(),
+            Ty::Direction => "direction".to_string(),
+            Ty::Area => "area".to_string(),
+            Ty::Colour => "colour".to_string(),
+            Ty::Face => "face".to_string(),
+            Ty::Of(owner) => owner.name().to_string(),
+            Ty::List(of) => format!("list<{}>", of.written()),
+            Ty::Record(fields) => {
+                let fields: Vec<String> = fields.iter().map(|(name, ty)| format!("{name}: {}", ty.written())).collect();
+                format!("[{}]", fields.join(", "))
+            }
+            Ty::Maybe(of) => format!("{}?", of.written()),
+            Ty::Someone => "pokemon".to_string(),
+            Ty::Unknown => "?".to_string(),
+        }
+    }
+
     /// What its properties are read on.
-    fn owner(&self) -> Option<Owner> {
+    pub fn owner(&self) -> Option<Owner> {
         match self {
             Ty::Of(owner) => Some(*owner),
             Ty::Someone => Some(Owner::Pokemon),
@@ -150,10 +178,46 @@ pub enum Timing {
     Lasts,
 }
 
-/// A film's text typed: what is wrong, and each recipe's timing.
+/// A film's text typed: what is wrong, and each recipe's timing; for the
+/// tools, what was seen where (each value's type, each property read, each
+/// name given) and each recipe's form.
 pub struct Typed {
     pub diagnostics: Vec<Diagnostic>,
     pub recipes: HashMap<String, Timing>,
+    /// Each value of the text and its type, by its span.
+    pub values: Vec<(Span, Ty)>,
+    /// Each property read, by the span of its name (`head_x` in
+    /// `pikachu.head_x`), as the registry has it.
+    pub properties: Vec<(Span, &'static engine::props::Readable)>,
+    /// Each name given (`let`, `for each`, a recipe's names), where, its type.
+    pub names: Vec<(String, Span, Ty)>,
+    /// Each recipe's names and their types, what it gives back.
+    pub signatures: HashMap<String, Signature>,
+}
+
+/// A recipe's form as typing reads it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Signature {
+    pub params: Vec<(String, Ty)>,
+    pub returns: Option<Ty>,
+    pub timing: Timing,
+}
+
+impl Typed {
+    /// The smallest value of the text over that byte, and its type.
+    pub fn value_at(&self, byte: usize) -> Option<&(Span, Ty)> {
+        self.values.iter().filter(|(span, _)| span.start <= byte && byte <= span.end).min_by_key(|(span, _)| span.end - span.start)
+    }
+
+    /// The property read whose name is over that byte.
+    pub fn property_at(&self, byte: usize) -> Option<&'static engine::props::Readable> {
+        self.properties.iter().find(|(span, _)| span.start <= byte && byte <= span.end).map(|(_, prop)| *prop)
+    }
+
+    /// The type of the last name of that name given before that byte.
+    pub fn name_before(&self, name: &str, byte: usize) -> Option<&Ty> {
+        self.names.iter().filter(|(given, span, _)| given == name && span.start <= byte).max_by_key(|(_, span, _)| span.start).map(|(_, _, ty)| ty)
+    }
 }
 
 /// A recipe of the text, as typing sees it.
@@ -198,14 +262,25 @@ fn builtin(name: &str, args: &[Ty]) -> Option<Ty> {
 
 /// Types a film's text read by the language.
 pub fn check(file: &File, lexicon: &'static Lexicon) -> Typed {
-    let mut checker = Checker { lexicon, recipes: HashMap::new(), scopes: vec![HashMap::new()], its: Vec::new(), in_recipe: false, wrong: Vec::new() };
+    let mut checker = Checker {
+        lexicon,
+        recipes: HashMap::new(),
+        scopes: vec![HashMap::new()],
+        its: Vec::new(),
+        in_recipe: false,
+        wrong: Vec::new(),
+        values: Vec::new(),
+        properties: Vec::new(),
+        names: Vec::new(),
+    };
     let mut defined = Vec::new();
     gather(&file.head, &mut defined);
     file.scenes.iter().for_each(|scene| gather(&scene.body, &mut defined));
     checker.timings(&defined);
     // (The tasks named by `as name`, wherever: their `.done` is read.)
     for name in super::gathered_tasks(file) {
-        checker.bind(&name, Ty::Of(Owner::Task));
+        // (Kept for the tools as given before any line: an empty span.)
+        checker.give(&name, Span::new(0, 0), Ty::Of(Owner::Task));
     }
     for stmt in &file.head {
         checker.stmt(stmt);
@@ -213,13 +288,19 @@ pub fn check(file: &File, lexicon: &'static Lexicon) -> Typed {
     for scene in &file.scenes {
         checker.scopes.push(HashMap::new());
         for arg in scene.args.iter().skip(1) {
-            checker.bind(&arg.text, Ty::Someone);
+            checker.give(&arg.text, arg.span, Ty::Someone);
         }
         checker.stmts(&scene.body);
         checker.scopes.pop();
     }
-    let recipes = checker.recipes.iter().map(|(name, recipe)| (name.clone(), if recipe.lasting.is_some() { Timing::Lasts } else { Timing::Instant })).collect();
-    Typed { diagnostics: checker.wrong, recipes }
+    let timing = |recipe: &RecipeOf| if recipe.lasting.is_some() { Timing::Lasts } else { Timing::Instant };
+    let recipes = checker.recipes.iter().map(|(name, recipe)| (name.clone(), timing(recipe))).collect();
+    let signatures = checker
+        .recipes
+        .iter()
+        .map(|(name, recipe)| (name.clone(), Signature { params: recipe.params.clone(), returns: recipe.returns.clone(), timing: timing(recipe) }))
+        .collect();
+    Typed { diagnostics: checker.wrong, recipes, values: checker.values, properties: checker.properties, names: checker.names, signatures }
 }
 
 /// The recipes a text defines, wherever.
@@ -242,9 +323,19 @@ struct Checker {
     its: Vec<Ty>,
     in_recipe: bool,
     wrong: Vec<Diagnostic>,
+    /// What the tools are told (see `Typed`).
+    values: Vec<(Span, Ty)>,
+    properties: Vec<(Span, &'static engine::props::Readable)>,
+    names: Vec<(String, Span, Ty)>,
 }
 
 impl Checker {
+    /// A name given there: bound, and kept for the tools.
+    fn give(&mut self, name: &str, span: Span, ty: Ty) {
+        self.names.push((name.to_string(), span, ty.clone()));
+        self.bind(name, ty);
+    }
+
     fn bind(&mut self, name: &str, ty: Ty) {
         if let Some(scope) = self.scopes.last_mut() {
             scope.insert(name.to_string(), ty);
@@ -356,10 +447,10 @@ impl Checker {
 
     fn stmt(&mut self, stmt: &Stmt) {
         match &stmt.kind {
-            Kind::Naming { name, .. } => self.bind(&name.text, Ty::Someone),
+            Kind::Naming { name, .. } => self.give(&name.text, name.span, Ty::Someone),
             Kind::Let { name, value, .. } => {
                 let ty = self.infer(value, true);
-                self.bind(&name.text, ty);
+                self.give(&name.text, name.span, ty);
             }
             Kind::Set { value, .. } => {
                 self.infer(value, true);
@@ -455,9 +546,9 @@ impl Checker {
                         Ty::Unknown
                     }
                 };
-                self.bind(&name.text, element);
+                self.give(&name.text, name.span, element);
                 if let Some(rank) = rank {
-                    self.bind(&rank.text, Ty::Number);
+                    self.give(&rank.text, rank.span, Ty::Number);
                 }
             }
             Opening::When(event) | Opening::Whenever(event) => self.event(event),
@@ -567,6 +658,12 @@ impl Checker {
     /// A value's type (`top`: the whole of a `let`'s value, where a recipe
     /// that lasts may be called).
     fn infer(&mut self, value: &Expr, top: bool) -> Ty {
+        let ty = self.inferred(value, top);
+        self.values.push((value.span, ty.clone()));
+        ty
+    }
+
+    fn inferred(&mut self, value: &Expr, top: bool) -> Ty {
         match &value.kind {
             ExprKind::Number(_) => Ty::Number,
             ExprKind::Duration(_) => Ty::Duration,
@@ -747,6 +844,7 @@ impl Checker {
             self.wrong.push(told);
             return Ty::Unknown;
         };
+        self.properties.push((field.span, prop));
         let takes = if prop.takes.is_empty() { 0 } else { prop.takes.split_whitespace().count() };
         match given {
             Some(count) if count != takes => {

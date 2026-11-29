@@ -44,6 +44,7 @@ mod events;
 mod helpers;
 mod live;
 mod own_names;
+pub use own_names::{call_task, shown_name, shown_names};
 mod said;
 pub mod types;
 mod v3;

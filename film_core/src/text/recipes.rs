@@ -219,6 +219,8 @@ pub struct Told {
     /// A recipe file of the user's library the film does not use yet: it
     /// needs `uses <from>` to be called.
     pub not_used: bool,
+    /// The type of what it gives back (`-> point`), as written.
+    pub returns: Option<String>,
 }
 
 /// The recipes a film has to call: its own (`define`, from its text),
@@ -233,6 +235,7 @@ pub fn recipes_for(lexicon: &'static Lexicon, project: &Project, text: &str) -> 
         line: recipe.text.number,
         of_someone: recipe.said_of_someone(),
         not_used: false,
+        returns: recipe.text.returns.clone(),
     };
     let mut all: Vec<Told> = recipes_of(lexicon, text, "film").iter().map(|recipe| told(recipe, "")).collect();
     let mut used = Vec::new();
@@ -849,7 +852,7 @@ fn play_recipe(call: &Called, recipe: &Recipe, given: &[Given], depth: usize, re
     } else if owned {
         let mut held = Vec::new();
         play(&lines, depth + 1, recipes, film, &mut held);
-        let task = format!("_call{id}");
+        let task = crate::text::front::call_task(id, &recipe.name);
         out.push(beside_block(number, &Some(task.clone()), held));
         out.push(Instr::word(number, "wait", &[task], true));
     } else {

@@ -46,6 +46,12 @@ pub struct Rehearsal {
     pub remarks: Vec<Diagnostic>,
     /// The frames it took to the end.
     pub frames: u32,
+    /// The film's lines of the `when`s whose event never happened in their
+    /// scene (`R-NEVER`), and of the tasks cut at their scene's end while
+    /// they moved someone on the screen (`R-CUT-TASK`), as the first way
+    /// played them.
+    pub never: Vec<i32>,
+    pub cut: Vec<i32>,
 }
 
 /// The frames a scene is played at most before it is said not to end.
@@ -132,6 +138,8 @@ fn play_way(events: Vec<StoryEvent>, most: u32, way: usize, rehearsal: &mut Rehe
                 Call::Over => {
                     if way == 0 {
                         rehearsal.frames = frame;
+                        rehearsal.never = director.never_happened().to_vec();
+                        rehearsal.cut = director.cut_tasks().to_vec();
                     }
                     return answers_most;
                 }
