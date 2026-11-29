@@ -225,7 +225,7 @@ impl Default for Hung {
 
 /// How many nodes up a chain of parents is followed: past it (a loop the
 /// checks did not see), no further.
-const DEEPEST: usize = 64;
+pub(super) const DEEPEST: usize = 64;
 
 /// Something the stage shows, as one model.
 #[derive(Clone, Debug, PartialEq)]
@@ -244,6 +244,10 @@ pub struct Node {
     pub parent: Option<NodeRef>,
     pub inherit: Inherit,
     pub offset: Vec2,
+    /// Where it is drawn about its parent (`attach a b behind`), and
+    /// when it was hung there: of the same rank, the later in front.
+    pub rank: Rank,
+    pub order: u32,
 }
 
 impl Node {
@@ -259,6 +263,8 @@ impl Node {
             parent: None,
             inherit: Inherit::default(),
             offset: Vec2::ZERO,
+            rank: Rank::Front,
+            order: 0,
         }
     }
 }
@@ -588,8 +594,8 @@ impl Stage {
     /// is now), taking from it what `inherit` says; false if it cannot (one
     /// of them is not there, it would hang on itself, a caption or an
     /// emitter does not move by itself). One carried or riding is let go
-    /// of: it hangs now.
-    pub fn attach(&mut self, node: &NodeRef, to: &NodeRef, offset: Option<Vec2>, inherit: Inherit) -> bool {
+    /// of: it hangs now, drawn about it as `rank` says.
+    pub fn attach(&mut self, node: &NodeRef, to: &NodeRef, offset: Option<Vec2>, inherit: Inherit, rank: Rank) -> bool {
         let (Some(kind), Some(_)) = (self.kind_of(node), self.kind_of(to)) else {
             return false;
         };
@@ -603,7 +609,8 @@ impl Stage {
         let pivot = kept.transform.pivot;
         let here = self.node_alone(node).map_or(Vec2::ZERO, |alone| alone.transform.pos);
         kept.offset = offset.unwrap_or_else(|| map.inverse().transform_point2(here + pivot) - pivot);
-        (kept.parent, kept.inherit) = (Some(to.clone()), inherit);
+        (kept.parent, kept.inherit, kept.rank) = (Some(to.clone()), inherit, rank);
+        kept.order = self.nodes.values().map(|other| other.order).max().unwrap_or(0) + 1;
         self.nodes.insert(node.clone(), kept);
         if let NodeRef::Who(who) = node {
             self.with(*who, |actor| (actor.habits.carried_by, actor.habits.held, actor.habits.rides) = (None, false, None));
@@ -861,7 +868,7 @@ impl Stage {
                 self.nodes.remove(&NodeRef::Named(name));
             }
             // (What cannot hang is told by the checks, before it plays.)
-            NodeBeat::Attach { node, to, offset, inherit } => _ = self.attach(&node, &to, offset.map(|at| at.vec2()), inherit),
+            NodeBeat::Attach { node, to, offset, inherit, rank } => _ = self.attach(&node, &to, offset.map(|at| at.vec2()), inherit, rank),
             NodeBeat::Detach(node) => self.detach(&node),
             track @ (NodeBeat::Animate { .. } | NodeBeat::Path { .. } | NodeBeat::Stop { .. }) => self.direct_track(track),
         }

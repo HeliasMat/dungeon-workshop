@@ -20,8 +20,8 @@ pub fn unmake(name: impl Into<String>) -> Beat {
 }
 
 /// `attach a b [dx dy] [inherit ...]`.
-pub fn attach(node: NodeRef, to: NodeRef, offset: Option<engine::Point>, inherit: engine::node::Inherit) -> Beat {
-    Beat::Node(NodeBeat::Attach { node, to, offset, inherit })
+pub fn attach(node: NodeRef, to: NodeRef, offset: Option<engine::Point>, inherit: engine::node::Inherit, rank: engine::Rank) -> Beat {
+    Beat::Node(NodeBeat::Attach { node, to, offset, inherit, rank })
 }
 
 /// A track of a node's property (`anim`, `keys`).

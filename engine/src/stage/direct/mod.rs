@@ -147,7 +147,7 @@ impl Stage {
                     && let Some((at, flipped)) = self.cast.get(&what).map(|vehicle| (vehicle.position, vehicle.flipped))
                 {
                     let side = if flipped { -1.0 } else { 1.0 };
-                    let seat = at - Vec2::new(side * ahead, if inside { 1.0 } else { -1.0 });
+                    let seat = at - Vec2::new(side * ahead, 0.0);
                     self.with(rider, |actor| {
                         (actor.position, actor.way.to, actor.way.left, actor.habits.drives) = (seat, seat, 0.0, true);
                         actor.direction = if flipped { Direction::Left as u16 } else { Direction::Right as u16 };

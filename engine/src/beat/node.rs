@@ -12,7 +12,7 @@ use std::fmt;
 use super::parse::Fields;
 use super::*;
 use crate::base::Ease;
-use crate::base::Inherit;
+use crate::base::{Inherit, Rank};
 use crate::props::{self, Given, PropId};
 
 /// A node of the stage, as a beat names it: someone or something of the
@@ -203,8 +203,9 @@ pub enum NodeBeat {
     Unmake(String),
     /// A node hung on another (`attach a b [dx dy] [inherit ...]`): it
     /// goes with it, so far from its position (none: where it is now), in
-    /// its turned and sized frame, taking from it what `inherit` says.
-    Attach { node: NodeRef, to: NodeRef, offset: Option<Point>, inherit: Inherit },
+    /// its turned and sized frame, taking from it what `inherit` says,
+    /// drawn about it as `rank` says (`behind`, `inside`, `front`, `over`).
+    Attach { node: NodeRef, to: NodeRef, offset: Option<Point>, inherit: Inherit, rank: Rank },
     /// A node let go of (`detach a`): it stays where it is.
     Detach(NodeRef),
 }
@@ -227,8 +228,8 @@ declare! {
 pub(in crate::beat) const FORMS: &[Form] = &[
     Form::new(
         "attach",
-        &["node:word parent:word [dx:number dy:number] [inherit pos angle:number scale:number opacity colour:word]"],
-        "the node hangs from its parent: it goes where the parent puts it, at dx dy from its position in its turned and scaled frame (without dx dy: where it is), its pivot kept; it takes from it what `inherit` says (without: everything); a parent's parent counts too; neither the caption nor an emitter; a body carried or on a back is let go; a body attached to a body is drawn just in front of it (without a `z` of its own)",
+        &["node:word parent:word [dx:number dy:number] [behind|inside|front|over|around] [inherit pos angle:number scale:number opacity colour:word]"],
+        "the node hangs from its parent: it goes where the parent puts it, at dx dy from its position in its turned and scaled frame (without dx dy: where it is), its pivot kept; it takes from it what `inherit` says (without: everything); a parent's parent counts too; neither the caption nor an emitter; a body carried or on a back is let go; the two are drawn as one at the parent's feet, the node `behind` it, `inside` it (between its back and its front part), in `front` (by default), `over` it and what is in front, or `around` it (its own back behind the parent, its front part in front); of the same rank, the later attached in front; a node with a `z` of its own is drawn at its own",
     ),
     Form::new("detach", &["node:word"], "it no longer hangs from anything and stays where it is"),
     Form::new(
@@ -287,11 +288,18 @@ pub(super) fn read(fields: &Fields) -> Option<NodeBeat> {
                 _ => return None,
             }
         }
-        // (`attach <node> <to> [dx dy] [inherit pos angle scale opacity colour]`.)
+        // (`attach <node> <to> [dx dy] [behind|inside|front|over|around] [inherit pos angle scale opacity colour]`.)
         "attach" => {
             let (node, to) = (NodeRef::parse(line.get(1)?)?, NodeRef::parse(line.get(2)?)?);
             let flags = line.iter().position(|word| word == "inherit");
-            let numbers = &line[3..flags.unwrap_or(line.len())];
+            let mut numbers = line.get(3..flags.unwrap_or(line.len()))?;
+            let rank = match numbers.last().and_then(|word| Rank::named(word)) {
+                Some(rank) => {
+                    numbers = &numbers[..numbers.len() - 1];
+                    rank
+                }
+                None => Rank::Front,
+            };
             let offset = match numbers {
                 [] => None,
                 [x, y] => Some(Point { x: Num::read(x)?, y: Num::read(y)? }),
@@ -301,7 +309,7 @@ pub(super) fn read(fields: &Fields) -> Option<NodeBeat> {
                 Some(at) => Inherit::of_words(&line[at + 1..])?,
                 None => Inherit::default(),
             };
-            NodeBeat::Attach { node, to, offset, inherit }
+            NodeBeat::Attach { node, to, offset, inherit, rank }
         }
         "detach" if line.len() == 2 => NodeBeat::Detach(NodeRef::parse(line.get(1)?)?),
         // (`track <node> <prop> [loop|pingpong] [relative] [exact] / <at> <value> <ease> / ...`.)

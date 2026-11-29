@@ -275,7 +275,7 @@ impl Stage {
         if self.over_place_upper(one) {
             return false;
         }
-        let feet = actor.position.y;
+        let feet = self.sorted_feet(one);
         [BodyPart::Head, BodyPart::Middle].into_iter().all(|part| upper.covers(self.body_point(one, part).unwrap_or(actor.position), feet))
     }
 }

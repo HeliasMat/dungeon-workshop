@@ -937,7 +937,8 @@ fn a_rider_goes_on_the_back_of_its_mount() {
     let (on, under) = (&stage.cast[&rider], &stage.cast[&mount]);
     assert_eq!(under.position, Vec2::new(160.0, 60.0));
     // (Its mount facing us: behind its neck, drawn behind it, higher on it.)
-    assert_eq!(on.position, under.shown_at() + Vec2::new(0.0, -1.0));
+    assert_eq!(on.position, under.shown_at());
+    assert_eq!(stage.drawn_with(rider), Some((mount, Rank::Behind)));
     assert!((on.air.height - 14.0 - super::thing::BEHIND_THE_NECK).abs() < 0.01, "{}", on.air.height);
     // (Off its back: left where it is, on the ground.)
     stage.direct(Beat::Body(BodyBeat::Ride { who: rider, on: None, high: 0.0, beside: 0.0 }), Vec2::ZERO);
@@ -1072,9 +1073,10 @@ fn a_vehicle_goes_under_its_rider() {
     stage.direct(Beat::Body(BodyBeat::Vehicle { what: moto, by: Some(rider), ahead: 4.0, inside: false }), Vec2::ZERO);
     stage.direct(Beat::Body(BodyBeat::Rise { who: rider, height: 9.0, frames: Frames(1.0) }), Vec2::ZERO);
     run(&mut stage, 2);
-    assert_eq!(stage.cast[&rider].position, Vec2::new(36.0, 11.0));
+    assert_eq!(stage.cast[&rider].position, Vec2::new(36.0, 10.0));
+    assert_eq!(stage.drawn_with(moto), Some((rider, Rank::Behind)), "drawn behind him");
     assert_eq!((stage.cast[&moto].position, stage.cast[&moto].air.height), (Vec2::new(40.0, 10.0), 0.0));
-    stage.direct(Beat::Motion(MotionBeat::Walk { who: rider, at: Vec2::new(-40.0, 11.0).into(), run: false }), Vec2::ZERO);
+    stage.direct(Beat::Motion(MotionBeat::Walk { who: rider, at: Vec2::new(-40.0, 10.0).into(), run: false }), Vec2::ZERO);
     stage.direct(Beat::Body(BodyBeat::Turn { who: rider, direction: Direction::Left }), Vec2::ZERO);
     run(&mut stage, 3);
     assert!(!stage.cast[&rider].walks(), "a rider slides");
@@ -1132,8 +1134,8 @@ fn no_bar_shows_over_one_gone() {
     assert_eq!(stage.cast[&who].bar, None, "faded: no bar");
 }
 
-/// A thing big for who holds it is held by its side, a pixel behind it,
-/// not over it; a small one before it, held by its middle.
+/// A thing big for who holds it is held by its side, behind it, not over
+/// it; a small one in front of it, held by its middle.
 #[test]
 fn a_big_thing_held_goes_by_the_side_of_a_small_holder() {
     let mut stage = Stage::default();
@@ -1151,9 +1153,9 @@ fn a_big_thing_held_goes_by_the_side_of_a_small_holder() {
         (held.position - Vec2::new(100.0, 100.0), held.position.y - held.air.height)
     };
     let (small, small_top) = hold(&mut stage, Vec2::new(6.0, 6.0));
-    assert!(small.y > 0.0 && small.x.abs() < 1.0, "small: before it, {small}");
+    assert!(small.x.abs() < 1.0 && stage.drawn_with(thing) == Some((who, Rank::Front)), "small: in front of it, {small}");
     assert!((small_top - (100.0 - 8.0 + 3.0)).abs() < 0.01, "held by its middle: {small_top}");
     let (big, big_top) = hold(&mut stage, Vec2::new(16.0, 16.0));
-    assert!(big.y < 0.0 && big.x >= 15.0, "big: by its side, behind: {big}");
+    assert!(big.x >= 15.0 && stage.drawn_with(thing) == Some((who, Rank::Behind)), "big: by its side, behind: {big}");
     assert!((big_top - (100.0 - 8.0 + 8.0)).abs() < 0.01, "held by its middle: {big_top}");
 }

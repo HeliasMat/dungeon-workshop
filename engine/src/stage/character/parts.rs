@@ -197,6 +197,9 @@ pub(crate) struct Habits {
     /// Going round a point (see [`Orbit`]).
     pub(crate) orbit: Option<Orbit>,
     pub(crate) fidgets: bool,
+    /// Where it is drawn about who carries it, as it carries it now (see
+    /// `Stage::carried_along`).
+    pub(crate) rank: Rank,
 }
 
 /// A jump: its height at the top, the frames of the whole jump, those gone,
@@ -302,7 +305,7 @@ pub struct Orbit {
 
 /// The bits of how someone is drawn (see `BodyBeat::Attr`).
 pub mod attribute {
-    /// A little before the others standing at the same height.
+    /// A little before the others standing at the same height: drawn after them.
     pub const FRONT: u16 = 1;
     /// Under everyone.
     pub(crate) const UNDER: u16 = 2;

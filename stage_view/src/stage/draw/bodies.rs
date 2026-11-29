@@ -76,10 +76,11 @@ impl Play {
             let way = way_of(actor.direction);
             let at = actor.shown_at();
             // (A thing in the air has a shadow, whatever it is; one in someone's
-            // hands has none.)
+            // hands has none, nor one drawn with someone: it would fall on them.)
             let thrown = (who.is_thing() && actor.shown_height() > 2.0).then_some(0);
+            let with_someone = self.sim.stage.drawn_with(who).is_some();
             // (Sunk in the water: no shadow on it.)
-            if let (Some(size), false) = (shown.shadow.or(thrown).filter(|_| !actor.shadowless && !actor.carried() && actor.sunk <= 0.0), shown.flat) {
+            if let (Some(size), false) = (shown.shadow.or(thrown).filter(|_| !actor.shadowless && !with_someone && actor.sunk <= 0.0), shown.flat) {
                 let lies = shown.picture(way).map_or((0, 0), |frame| frame.shadow);
                 let (x, y) = at_pixel(view, at + Vec2::new(lies.0 as f32, lies.1 as f32 + 3.0));
                 // (A smaller shape the higher it goes.)
@@ -159,12 +160,12 @@ impl Play {
             if self.sim.stage.thing(who).is_some_and(|thing| thing.shines) {
                 glint(world, centre, frame, close, clock);
             }
-            // (Behind a roof, it is what is seen; but for one told a rank
-            // over it, who peeks out of the foliage.)
-            let over_upper = actor.attributes & attribute::OVER_MAP != 0 || self.sim.stage.over_place_upper(who);
-            if let Some(ground) = self.ground().filter(|ground| !ground.upper.is_empty() && !over_upper) {
+            // (Behind a roof, it is what is seen, as its group stands; but
+            // for one told over it, who peeks out of the foliage.)
+            if let Some(ground) = self.ground().filter(|ground| !ground.upper.is_empty() && !self.sim.stage.over_place_upper(who)) {
                 let shown = (seconds / ground.frame_seconds.max(0.01)) as usize % ground.upper.len();
-                world.cover(&ground.upper[shown], (ground.wide, ground.high), &ground.cover, view.centre, close, at.y, around, light);
+                let feet = self.sim.stage.sorted_feet(who);
+                world.cover(&ground.upper[shown], (ground.wide, ground.high), &ground.cover, view.centre, close, feet, around, light);
             }
         }
     }

@@ -9,6 +9,7 @@
 //! today's order; a node told a `z` (`prop a z 400`) goes where its number
 //! puts it, over the dialogue box if it is higher ([`Sheet::Box`]).
 
+use super::node::DEEPEST;
 use super::*;
 
 /// A sheet of a scene's picture. Whoever draws goes through [`SHEETS`] in
@@ -256,32 +257,105 @@ impl Layer {
 }
 
 impl Stage {
-    /// Those who show, in the order to draw them (`flat`: whose picture
-    /// lies on the ground).
-    pub fn in_drawing_order(&self, flat: impl Fn(Who) -> bool) -> Vec<(Who, &Actor)> {
-        let showing = self.cast.iter().filter(|(_, actor)| actor.attributes & attribute::HIDDEN == 0);
-        let mut order: Vec<(Layer, Who, &Actor)> = showing.map(|(who, actor)| (Layer::of(actor.attributes, flat(*who)), *who, actor)).collect();
-        order.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.drawn_at().total_cmp(&b.2.drawn_at())));
-        // (Who was told to be in front of someone: just after them; one
-        // hung on someone with no `z` of its own too.)
-        let hung = |who: Who| {
-            let kept = self.nodes.get(&crate::beat::NodeRef::Who(who)).filter(|kept| kept.z.is_none())?;
-            match kept.parent {
-                Some(crate::beat::NodeRef::Who(parent)) => Some(parent),
-                _ => None,
+    /// Whom someone is drawn with, and where about them: the body it hangs
+    /// on (`attach`, going where it goes, with no `z` of its own), or who
+    /// carries it, holds it, has it on its back or under it.
+    pub fn drawn_with(&self, who: Who) -> Option<(Who, Rank)> {
+        use crate::beat::NodeRef;
+        let hung = self.nodes.get(&NodeRef::Who(who)).filter(|kept| kept.z.is_none() && kept.inherit.pos);
+        if let Some(kept) = hung
+            && let Some(NodeRef::Who(parent)) = kept.parent
+            && self.cast.contains_key(&parent)
+        {
+            return Some((parent, kept.rank));
+        }
+        let actor = self.cast.get(&who)?;
+        let by = actor.habits.carried_by.filter(|by| *by != who && self.cast.contains_key(by))?;
+        Some((by, actor.habits.rank))
+    }
+
+    /// The first of those someone is drawn with: itself if it is with no
+    /// one. Its group is sorted at its feet.
+    pub fn drawn_root(&self, who: Who) -> Who {
+        // (A loop, one carrying who hangs on it: each alone.)
+        let mut chain = vec![who];
+        while let Some((parent, _)) = self.drawn_with(*chain.last().unwrap_or(&who)) {
+            if chain.contains(&parent) || chain.len() > DEEPEST {
+                return who;
             }
-        };
-        let told: Vec<(Who, Who)> = order.iter().filter_map(|(_, who, actor)| Some((*who, actor.in_front_of().or_else(|| hung(*who))?))).collect();
-        for (who, other) in told {
-            let at = |order: &[(Layer, Who, &Actor)], one: Who| order.iter().position(|(_, shown, _)| *shown == one);
-            if let (Some(mine), Some(theirs)) = (at(&order, who), at(&order, other))
-                && mine < theirs
-            {
-                let moved = order.remove(mine);
-                order.insert(theirs, moved);
+            chain.push(parent);
+        }
+        chain.last().copied().unwrap_or(who)
+    }
+
+    /// Where someone is sorted among the others: its group's feet (with
+    /// their depth), however high or low it shows on them.
+    pub fn sorted_feet(&self, who: Who) -> f32 {
+        let root = self.drawn_root(who);
+        self.cast.get(&root).or_else(|| self.cast.get(&who)).map_or(0.0, Actor::drawn_at)
+    }
+
+    /// Those who show, in the order to draw them (`flat`: whose picture
+    /// lies on the ground). Each group (one, and those drawn with it: see
+    /// [`Stage::drawn_with`]) by its layer, then its feet (a little before
+    /// at the same feet with `FRONT`); in it, each by its rank about its
+    /// parent, those of the same rank as they were hung there.
+    pub fn in_drawing_order(&self, flat: impl Fn(Who) -> bool) -> Vec<(Who, &Actor)> {
+        let showing = |who: Who| self.cast.get(&who).is_some_and(|actor| actor.attributes & attribute::HIDDEN == 0);
+        // (Each one's parent, with its rank and when it was hung: a loop
+        // left as it is, each alone.)
+        let mut children: BTreeMap<Who, Vec<(Rank, u32, Who)>> = BTreeMap::new();
+        let mut roots: Vec<(Layer, f32, bool, Who)> = Vec::new();
+        for (who, actor) in &self.cast {
+            let root = self.drawn_root(*who);
+            match self.drawn_with(*who) {
+                Some((parent, rank)) if root != *who => {
+                    let order = self.nodes.get(&crate::beat::NodeRef::Who(*who)).map_or(0, |kept| kept.order);
+                    children.entry(parent).or_default().push((rank, order, *who));
+                }
+                _ => roots.push((Layer::of(actor.attributes, flat(*who)), actor.drawn_at(), actor.attributes & attribute::FRONT != 0, *who)),
             }
         }
-        order.into_iter().map(|(_, who, actor)| (who, actor)).collect()
+        roots.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)).then(a.3.cmp(&b.3)));
+        let mut roots: Vec<Who> = roots.into_iter().map(|(.., who)| who).collect();
+        // (Who was told to be in front of someone: just after them, with
+        // those drawn with it.)
+        let told: Vec<(Who, Who)> = roots.iter().filter_map(|who| Some((*who, self.drawn_root(self.cast.get(who)?.in_front_of()?)))).collect();
+        for (who, other) in told {
+            let at = |roots: &[Who], one: Who| roots.iter().position(|shown| *shown == one);
+            if let (Some(mine), Some(theirs)) = (at(&roots, who), at(&roots, other))
+                && mine < theirs
+            {
+                let moved = roots.remove(mine);
+                roots.insert(theirs, moved);
+            }
+        }
+        for kids in children.values_mut() {
+            kids.sort();
+        }
+        let mut order = Vec::new();
+        for root in roots {
+            self.group_in_order(root, &children, &showing, &mut order, 0);
+        }
+        order.into_iter().filter_map(|who| Some((who, self.cast.get(&who)?))).collect()
+    }
+
+    /// One and those drawn with it, in their order: those behind it, it,
+    /// those inside it, in front of it, over it, around it.
+    fn group_in_order(&self, who: Who, children: &BTreeMap<Who, Vec<(Rank, u32, Who)>>, showing: &dyn Fn(Who) -> bool, order: &mut Vec<Who>, deep: usize) {
+        if deep > DEEPEST {
+            return;
+        }
+        let kids = children.get(&who).map_or(&[][..], Vec::as_slice);
+        for (_, _, kid) in kids.iter().filter(|(rank, ..)| *rank == Rank::Behind) {
+            self.group_in_order(*kid, children, showing, order, deep + 1);
+        }
+        if showing(who) {
+            order.push(who);
+        }
+        for (_, _, kid) in kids.iter().filter(|(rank, ..)| *rank != Rank::Behind) {
+            self.group_in_order(*kid, children, showing, order, deep + 1);
+        }
     }
 
     /// A node's own rank, if it was told one.
@@ -289,12 +363,17 @@ impl Stage {
         self.nodes.get(node).and_then(|kept| kept.z)
     }
 
-    /// Whether someone was told a rank over the place's upper layer (tree
-    /// crowns, roofs: `prop a z 1`, `front_of_leaves a`): whoever draws
+    /// Whether someone is drawn over the place's upper layer (tree crowns,
+    /// roofs): told a rank over it (`prop a z 1`), or over everyone
+    /// (`layer a over`), it or the one it is drawn with. Whoever draws
     /// does not cover it again with that layer when it stands behind it.
     /// Told one under it (`prop a z -25`), it is under that layer whole.
     pub fn over_place_upper(&self, who: Who) -> bool {
-        self.told_z(&crate::beat::NodeRef::Who(who)).is_some_and(|z| z > Sheet::PlaceUpper.z())
+        use crate::beat::NodeRef;
+        let root = self.drawn_root(who);
+        let told = self.told_z(&NodeRef::Who(who)).or_else(|| self.told_z(&NodeRef::Who(root)));
+        let over = self.cast.get(&root).is_some_and(|actor| Layer::of(actor.attributes, false) == Layer::Over);
+        told.map_or(over, |z| z > Sheet::PlaceUpper.z())
     }
 
     /// Everything drawn, at its rank, from the furthest back (`flat`: whose
@@ -308,9 +387,13 @@ impl Stage {
         for sheet in SHEETS {
             match sheet {
                 Sheet::Bodies => {
-                    for (who, actor) in self.in_drawing_order(&flat) {
-                        let layer = Layer::of(actor.attributes, flat(who));
-                        drawn.push((self.told_z(&NodeRef::Who(who)).unwrap_or(layer.z()), Drawn::Body(who)));
+                    // (Those drawn with someone at its rank, but for one
+                    // told its own.)
+                    for (who, _) in self.in_drawing_order(&flat) {
+                        let root = self.drawn_root(who);
+                        let layer = self.cast.get(&root).map_or(Layer::Among, |actor| Layer::of(actor.attributes, flat(root)));
+                        let z = self.told_z(&NodeRef::Who(who)).or_else(|| self.told_z(&NodeRef::Who(root))).unwrap_or(layer.z());
+                        drawn.push((z, Drawn::Body(who)));
                     }
                 }
                 Sheet::Pictures => {
@@ -335,6 +418,7 @@ impl Stage {
 
 #[cfg(test)]
 mod tests {
+    use super::super::node::Inherit;
     use super::*;
 
     #[test]
@@ -452,6 +536,50 @@ mod tests {
         assert_eq!(order(&stage), [b, a]);
         stage.direct(Beat::Body(BodyBeat::InFront { who: a, of: None }), Vec2::ZERO);
         assert_eq!(order(&stage), [a, b]);
+    }
+
+    #[test]
+    fn a_group_is_sorted_at_its_parent_s_feet_each_by_its_rank() {
+        use crate::beat::NodeRef;
+        use crate::props::{Given, PropId, Value};
+        let mut stage = Stage::default();
+        let (pikachu, moto, hat, gun, meowth, snorlax) =
+            (Who::Character(1), Who::Character(2), Who::Character(3), Who::Character(4), Who::Character(5), Who::Character(6));
+        stage.put(pikachu, Vec2::new(0.0, 50.0), 1);
+        stage.put(moto, Vec2::new(0.0, 54.0), 1);
+        stage.put(hat, Vec2::new(0.0, 30.0), 1);
+        stage.put(gun, Vec2::new(0.0, 40.0), 1);
+        stage.put(meowth, Vec2::new(0.0, 52.0), 1);
+        stage.put(snorlax, Vec2::new(0.0, 49.0), 1);
+        let hang = |stage: &mut Stage, who: Who, rank: Rank| assert!(stage.attach(&NodeRef::Who(who), &NodeRef::Who(pikachu), None, Inherit::default(), rank));
+        hang(&mut stage, hat, Rank::Over);
+        hang(&mut stage, moto, Rank::Behind);
+        hang(&mut stage, gun, Rank::Front);
+        let order = |stage: &Stage| stage.in_drawing_order(|_| false).into_iter().map(|(who, _)| who).collect::<Vec<Who>>();
+        // (All at Pikachu's feet: the moto lower behind him, Meowth lower in front of all.)
+        assert_eq!(order(&stage), [snorlax, moto, pikachu, gun, hat, meowth]);
+        // (His depth and his rank are the group's.)
+        stage.set(&NodeRef::Who(pikachu), PropId::Depth, &Given::Is(Value::Number(10.0))).expect("set");
+        assert_eq!(order(&stage), [snorlax, meowth, moto, pikachu, gun, hat]);
+        stage.set(&NodeRef::Who(pikachu), PropId::Z, &Given::Is(Value::Number(5.0))).expect("set");
+        let drawn: Vec<Drawn> = stage.drawing_order(|_| false).into_iter().map(|(_, drawn)| drawn).collect();
+        let at = |one: Who| drawn.iter().position(|drawn| *drawn == Drawn::Body(one)).expect("drawn");
+        assert!(at(meowth) < at(moto) && at(moto) + 1 == at(pikachu) && at(pikachu) + 2 == at(hat), "{drawn:?}");
+        // (Of the same rank, the later hung in front.)
+        stage.attach(&NodeRef::Who(snorlax), &NodeRef::Who(pikachu), None, Inherit::default(), Rank::Front);
+        assert_eq!(order(&stage)[3..], [gun, snorlax, hat]);
+    }
+
+    #[test]
+    fn one_told_over_everyone_is_over_the_place_s_upper_layer_with_what_it_carries() {
+        let mut stage = Stage::default();
+        let (meowth, apple) = (Who::Character(1), Who::Character(2));
+        stage.put(meowth, Vec2::new(0.0, 50.0), 1);
+        stage.put(apple, Vec2::new(0.0, 50.0), 1);
+        assert!(!stage.over_place_upper(meowth));
+        stage.cast.get_mut(&meowth).expect("put").attributes = attribute::OVER;
+        stage.cast.get_mut(&apple).expect("put").habits.carried_by = Some(meowth);
+        assert!(stage.over_place_upper(meowth) && stage.over_place_upper(apple));
     }
 
     #[test]

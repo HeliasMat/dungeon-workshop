@@ -1264,7 +1264,7 @@ Tests (`film/src/tests/docs.rs`) check that this table is the code's, that each 
 | `together` | `together` | `timing` | until | together … end: each line starts at the same time (task), and the film waits for the longest (waituntil) |
 | `prop` | `prop who:word rest:text...` | `nodes` | by the line | prop: prop <who> <property> <value>…, a property of the registry or several on the line (prop a angle 45 scale 1.5 opacity 50%) |
 | `node` | `node name:word kind:word [file:word] [x:coordinate y:coordinate]` | `nodes` | by the line | node: node <name> group [x y], node <name> image <file> [x y], node <name> off; a node of one's own, set afterwards by prop |
-| `attach` | `who:word attach parent:word [dx:number dy:number] [inherit flags...]` | `nodes` | by the line | attach: attach <who> <parent> [dx dy] [inherit pos angle scale opacity colour]; it follows its parent (turned, grown, faded with it), at dx dy from its position (else where it is) |
+| `attach` | `who:word attach parent:word [dx:number dy:number] [behind\|under\|inside\|in\|front\|over\|around] [inherit flags...]` | `nodes` | by the line | attach: attach <who> <parent> [dx dy] [behind|inside|front|over|around] [inherit pos angle scale opacity colour]; it follows its parent (turned, grown, faded with it), at dx dy from its position (else where it is); drawn with it at its feet: behind (under) it, inside it (between its back and its front part), in front (by default), over it, or around it |
 | `detach` | `who:word detach` | `nodes` | by the line | detach: detach <who>; it stays where it is |
 | `hug` |  | `gestures` | by the line | `hug who:pokemon other:pokemon`:  |
 | `whisper` |  | `gestures` | by the line | `whisper who:pokemon other:pokemon`:  |

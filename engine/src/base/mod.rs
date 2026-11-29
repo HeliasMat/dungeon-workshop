@@ -48,6 +48,49 @@ impl From<[f32; 4]> for Rect {
     }
 }
 
+/// Where something hung on, carried by or riding with another is drawn
+/// about it: the two are one group, sorted at the parent's feet, and in it
+/// each by its rank (see `Stage::in_drawing_order`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Rank {
+    /// Behind it (a moto under its rider, a gun on the far shoulder).
+    Behind,
+    /// Between its back and its front (a chest's, a cockpit's): in it. A
+    /// picture with no front part: in front of it.
+    Inside,
+    /// In front of it, as most are.
+    #[default]
+    Front,
+    /// Over it and over what is in front of it (a hat, a rotor).
+    Over,
+    /// Around it: the child's back behind the parent, its front in front
+    /// (a tank's turret with its driver in it). No front part: in front.
+    Around,
+}
+
+impl Rank {
+    /// The words a film says it by, its own first (`under` is behind, `in`
+    /// inside).
+    pub const WORDS: [(&'static str, Rank); 7] = [
+        ("behind", Rank::Behind),
+        ("under", Rank::Behind),
+        ("inside", Rank::Inside),
+        ("in", Rank::Inside),
+        ("front", Rank::Front),
+        ("over", Rank::Over),
+        ("around", Rank::Around),
+    ];
+
+    pub fn named(word: &str) -> Option<Rank> {
+        Rank::WORDS.iter().find(|(known, _)| *known == word).map(|(_, rank)| *rank)
+    }
+
+    /// Its own word.
+    pub fn word(self) -> &'static str {
+        Rank::WORDS.iter().find(|(_, rank)| *rank == self).map_or("front", |(word, _)| word)
+    }
+}
+
 /// What a node takes from the one it hangs on (see `Node::parent`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inherit {

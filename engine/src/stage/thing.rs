@@ -202,7 +202,8 @@ impl Stage {
     /// What is carried goes with who carries it, up and down with it, shown
     /// and hidden with it: over its head, or in its hands, on the side it
     /// faces (behind it when it looks away), several side by side; who
-    /// rides, on its back, just before it.
+    /// rides, on its back. It is drawn with its carrier, at its feet, by
+    /// its rank ([`Rank`]).
     pub(super) fn carried_along(&mut self) {
         let carried: Vec<(Who, Who)> = self.cast.iter().filter_map(|(what, actor)| Some((*what, actor.habits.carried_by?))).collect();
         let mut in_hands: HashMap<Who, usize> = HashMap::new();
@@ -225,14 +226,10 @@ impl Stage {
             *slot += usize::from(held);
             self.with(what, |actor| {
                 let facing = facing(direction);
-                let (there, high) = match (actor.habits.rides, actor.habits.held) {
-                    // (On its far shoulder, its grips by its hands, pointing the
-                    // way it faces, turned over to the left: drawn behind it, its
-                    // face seen; facing us, across its shoulders behind its head;
-                    // looking away, over its back.)
+                let (there, high, rank) = match (actor.habits.rides, actor.habits.held) {
                     // (Under him on the ground, so far ahead of him, turned
                     // over when he faces left; facing us or away, on the side
-                    // it was: drawn just behind him, or in front (`in`).)
+                    // it was: behind him, or around him (`in`, a turret).)
                     _ if let Some((ahead, inside)) = actor.habits.vehicle => {
                         let side = if facing.x > 0.3 {
                             1.0
@@ -242,8 +239,12 @@ impl Stage {
                             1.0
                         };
                         actor.flipped = side < 0.0;
-                        (at + Vec2::new(side * ahead, if inside { 1.0 } else { -1.0 }), -lift)
+                        (at + Vec2::new(side * ahead, 0.0), -lift, if inside { Rank::Around } else { Rank::Behind })
                     }
+                    // (On its far shoulder, its grips by its hands, pointing the
+                    // way it faces, turned over to the left: behind it, its
+                    // face seen; facing us, across its shoulders behind its head;
+                    // looking away, over its back, in front.)
                     _ if actor.habits.wielded => {
                         let side = if facing.x > 0.3 {
                             1.0
@@ -254,12 +255,12 @@ impl Stage {
                         };
                         actor.flipped = side < 0.0;
                         let grips = body.map_or(SHOULDER, |body| -body.hands().y - GRIPS_BELOW).max(0.0);
-                        let behind = if facing.y > -0.3 { -1.0 } else { 1.0 };
-                        (at + Vec2::new(side * WIELDED_AHEAD, behind), grips)
+                        let rank = if facing.y > -0.3 { Rank::Behind } else { Rank::Front };
+                        (at + Vec2::new(side * WIELDED_AHEAD, 0.0), grips, rank)
                     }
                     // (On its back, so far behind its middle, on whichever side it
                     // faces. Facing us, its back is behind its
-                    // neck: drawn behind it, higher on it; facing away, before it.)
+                    // neck: behind it, higher on it; facing away, in front.)
                     (Some((back, behind)), _) => {
                         // (Turned with it as it goes, all the while it flies, and when it
                         // turns on the spot; else, still on the ground or the water, he
@@ -277,38 +278,39 @@ impl Stage {
                             body.moved(if off(Body::HEAD, ON_HEAD) < off(Body::MIDDLE, 0.0) { Body::HEAD } else { Body::MIDDLE })
                         });
                         match facing.y > 0.3 {
-                            true => (at + Vec2::new(away.x + seat.x, -1.0), back + BEHIND_THE_NECK - seat.y),
-                            false => (at + Vec2::new(away.x + seat.x, 1.0 + away.y.max(0.0) * DEPTH_ON_BACK), back - seat.y),
+                            true => (at + Vec2::new(away.x + seat.x, 0.0), back + BEHIND_THE_NECK - seat.y, Rank::Behind),
+                            false => (at + Vec2::new(away.x + seat.x, away.y.max(0.0) * DEPTH_ON_BACK), back - seat.y, Rank::Front),
                         }
                     }
-                    // (Its middle between its hands as they go, a little before
-                    // or behind it.)
-                    (None, true) => match body {
-                        Some(body) => {
-                            let item = actor.drawn.map(|drawn| drawn * actor.looks.scale);
-                            let hands = body.hands() + Vec2::new(0.0, item.map_or(HELD_BELOW, |item| item.y / 2.0));
-                            match (item, holder) {
-                                // (Big for who holds it: by its side, a pixel
-                                // behind it, never grown smaller; the side it
-                                // faces, its right facing us or away.)
-                                (Some(item), Some(holder)) if item.x * item.y > BIG_HELD * holder.x * holder.y => {
-                                    let side = if facing.x.abs() > 0.3 { facing.x.signum() } else { 1.0 };
-                                    let aside = (holder.x + item.x) / 2.0 - HELD_OVERLAP;
-                                    (at + Vec2::new(side * (aside + beside * APART), -1.0), -hands.y - 1.0)
-                                }
-                                _ => {
-                                    let before = (facing.y * BEFORE).max(hands.y);
-                                    (at + Vec2::new(hands.x, before) + facing.perp() * beside * APART, before - hands.y)
+                    // (Its middle between its hands as they go: in front of
+                    // it, behind it when it looks away.)
+                    (None, true) => {
+                        let rank = if facing.y < -0.3 { Rank::Behind } else { Rank::Front };
+                        match body {
+                            Some(body) => {
+                                let item = actor.drawn.map(|drawn| drawn * actor.looks.scale);
+                                let hands = body.hands() + Vec2::new(0.0, item.map_or(HELD_BELOW, |item| item.y / 2.0));
+                                match (item, holder) {
+                                    // (Big for who holds it: by its side, behind
+                                    // it, never grown smaller; the side it
+                                    // faces, its right facing us or away.)
+                                    (Some(item), Some(holder)) if item.x * item.y > BIG_HELD * holder.x * holder.y => {
+                                        let side = if facing.x.abs() > 0.3 { facing.x.signum() } else { 1.0 };
+                                        let aside = (holder.x + item.x) / 2.0 - HELD_OVERLAP;
+                                        (at + Vec2::new(side * (aside + beside * APART), 0.0), -hands.y, Rank::Behind)
+                                    }
+                                    _ => (at + Vec2::new(hands.x, 0.0) + facing.perp() * beside * APART, -hands.y, rank),
                                 }
                             }
+                            None => (at + facing * BEFORE + facing.perp() * beside * APART, IN_HANDS, rank),
                         }
-                        None => (at + facing * BEFORE + facing.perp() * beside * APART, IN_HANDS),
-                    },
+                    }
                     (None, false) => {
                         let head = body.map_or(Vec2::ZERO, |body| body.moved(Body::HEAD));
-                        (at + Vec2::new(head.x, 1.0), OVER_HEAD - head.y)
+                        (at + Vec2::new(head.x, 0.0), OVER_HEAD - head.y, Rank::Over)
                     }
                 };
+                actor.habits.rank = rank;
                 (actor.position, actor.way.to, actor.way.left, actor.air.height) = (there, there, 0.0, high + lift);
                 actor.attributes = (actor.attributes & !attribute::HIDDEN) | hidden;
                 actor.looks.opacity = opacity;

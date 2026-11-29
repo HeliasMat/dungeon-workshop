@@ -29,8 +29,8 @@ pub const WORDS: &[Word] = &[
     .does(node_said),
     Word::new(
         "attach",
-        &["who:word parent:word [dx:number dy:number] [inherit flags...]"],
-        "attach: attach <who> <parent> [dx dy] [inherit pos angle scale opacity colour]; it follows its parent (turned, grown, faded with it), at dx dy from its position (else where it is)",
+        &["who:word parent:word [dx:number dy:number] [behind|under|inside|in|front|over|around] [inherit flags...]"],
+        "attach: attach <who> <parent> [dx dy] [behind|inside|front|over|around] [inherit pos angle scale opacity colour]; it follows its parent (turned, grown, faded with it), at dx dy from its position (else where it is); drawn with it at its feet: behind (under) it, inside it (between its back and its front part), in front (by default), over it, or around it",
     ).family("Advanced").ds_none("the engine's own nodes: Sky has none")
     .does(attach_said),
     Word::new("detach", &["who:word"], "detach: detach <who>; it stays where it is").family("Advanced").ds_none("the engine's own nodes: Sky has none").does(detach_said),
@@ -187,11 +187,12 @@ fn attach_said(film: &mut Film, line: &Line) {
     } else {
         engine::node::Inherit::default()
     };
+    let rank = engine::Rank::WORDS.iter().find(|(word, _)| line.args.has(word)).map_or(engine::Rank::Front, |(_, rank)| *rank);
     // (Who it hangs on, all the way up: for a loop to be seen before it plays.)
     let mut chain = film.staging.parents.get(&parent).cloned().unwrap_or_default();
     chain.push(parent.clone());
     film.staging.parents.insert(who, chain);
-    film.beat(emit::attach(node, to, offset, inherit));
+    film.beat(emit::attach(node, to, offset, inherit, rank));
 }
 
 /// `detach pikachu`.

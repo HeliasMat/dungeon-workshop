@@ -44,9 +44,12 @@ impl NodeBeat {
                 line("node", [name.clone(), "picture".to_string(), file.clone()].into_iter().chain(at.fields()).collect())
             }
             NodeBeat::Unmake(name) => line("node", vec![name.clone(), "off".to_string()]),
-            NodeBeat::Attach { node, to, offset, inherit } => {
+            NodeBeat::Attach { node, to, offset, inherit, rank } => {
                 let mut rest = vec![node.to_string(), to.to_string()];
                 rest.extend(offset.iter().flat_map(|at| [at.x.to_string(), at.y.to_string()]));
+                if *rank != crate::base::Rank::Front {
+                    rest.push(rank.word().to_string());
+                }
                 if *inherit != crate::base::Inherit::default() {
                     rest.push("inherit".to_string());
                     rest.extend(inherit.words().into_iter().map(str::to_string));
@@ -62,8 +65,8 @@ impl NodeBeat {
 mod tests {
     use glam::Vec2;
 
-    use crate::base::Inherit;
     use crate::base::{Ease, EaseFamily};
+    use crate::base::{Inherit, Rank};
     use crate::beat::{Beat, Frames, Key, KeyTime, NodeBeat, NodeRef, Num, PathShape, Point, Sort, TrackMode};
     use crate::props::{Given, PropId, Value};
     use crate::vocabulary::SAMPLE;
@@ -96,14 +99,15 @@ mod tests {
             },
             NodeBeat::Unmake("moon".to_string()),
             NodeBeat::Make { name: "robot.bras".to_string(), sort: Sort::Group, at: Point::at(Vec2::ZERO) },
-            NodeBeat::Attach { node: pika.clone(), to: NodeRef::Named("raft".to_string()), offset: None, inherit: Inherit::default() },
+            NodeBeat::Attach { node: pika.clone(), to: NodeRef::Named("raft".to_string()), offset: None, inherit: Inherit::default(), rank: Rank::Behind },
             NodeBeat::Attach {
                 node: NodeRef::Named("robot.bras".to_string()),
                 to: NodeRef::Named("robot".to_string()),
                 offset: Some(Vec2::new(4.0, -12.5).into()),
                 inherit: Inherit { scale: false, opacity: false, colour: false, ..Inherit::default() },
+                rank: Rank::Front,
             },
-            NodeBeat::Attach { node: NodeRef::Halo(0), to: pika.clone(), offset: Some(Vec2::ZERO.into()), inherit: Inherit::NONE },
+            NodeBeat::Attach { node: NodeRef::Halo(0), to: pika.clone(), offset: Some(Vec2::ZERO.into()), inherit: Inherit::NONE, rank: Rank::Over },
             NodeBeat::Detach(NodeRef::Named("robot.bras".to_string())),
             NodeBeat::Animate {
                 node: pika.clone(),
@@ -188,6 +192,7 @@ mod tests {
                 to: NodeRef::Named("raft".to_string()),
                 offset: Some(Vec2::new(0.0, -8.0).into()),
                 inherit: Inherit { pos: true, angle: true, scale: false, opacity: false, colour: false },
+                rank: Rank::Front,
             }))
         );
         for wrong in [

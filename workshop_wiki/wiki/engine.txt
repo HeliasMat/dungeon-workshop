@@ -14,10 +14,11 @@ node moon image letter.png 200 60
 prop moon opacity 0.5
 
 == attach
-> Something hangs from a parent and follows it (turns and fades with it), at dx dy; inherit says what it takes.
+> Something hangs from a parent and follows it (turns and fades with it), at dx dy; inherit says what it takes. Drawn with it at its feet: behind (under) it, inside it, in front (by default), over it, or around it.
 scene: beach pikachu piplup
 node raft group 320 200
 pikachu attach raft 0 -8
+piplup attach pikachu -6 0 behind
 prop raft x 300
 
 == detach

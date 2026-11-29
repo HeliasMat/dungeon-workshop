@@ -117,6 +117,7 @@ impl Actor {
                 wander: None,
                 orbit: None,
                 fidgets: false,
+                rank: Rank::Front,
             },
             looks: Looks {
                 looks_like: None,

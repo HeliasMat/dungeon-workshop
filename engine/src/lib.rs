@@ -40,7 +40,7 @@ mod stage;
 mod vocabulary;
 mod who;
 
-pub use base::{AnimId, Colour, Direction, Ease, EaseFamily, EmoteId, Frames, Ground, MoveId, Rect, SongId, SoundId, TILE, colour_named};
+pub use base::{AnimId, Colour, Direction, Ease, EaseFamily, EmoteId, Frames, Ground, MoveId, Rank, Rect, SongId, SoundId, TILE, colour_named};
 pub use beat::{
     Arg, Beat, BodyBeat, Cam, Compare, Condition, Course, CrowdForm, CrowdShape, DataBeat, Daylight, Edge, Exit, FlowBeat, Formation, Gait, GaugeOf, Halo, Key,
     KeyTime, LineEnd, Lit, Miss, MotionBeat, NodeBeat, NodeRef, Num, Pace, ParticleKind, PathShape, Pitch, PlaceBeat, Play, PlayBeat, Played, Point, Pose,

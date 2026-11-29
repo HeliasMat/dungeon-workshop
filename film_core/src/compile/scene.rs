@@ -85,7 +85,7 @@ fn setting_lines(lines: &[Instr]) -> usize {
         // (Who is in the water from the start, `lapras swim`; who walks
         // whatever his kind, `lapras walk`.)
         Some("swim" | "walk") => item.words().len() == 1,
-        Some("look" | "ambient" | "prop" | "anim" | "front_of_leaves" | "under_leaves" | "in_leaves") => true,
+        Some("look" | "ambient" | "prop" | "anim") => true,
         _ => false,
     };
     let head = lines.iter().take_while(|item| sets(item) || as_it_is(item)).count();
