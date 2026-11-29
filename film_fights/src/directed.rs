@@ -171,6 +171,31 @@ fn block_line(film: &mut Film, head: &str, words: &[String], number: usize, line
     None
 }
 
+/// Whether a line of the block reads as a blow or a thing used: a fighter,
+/// then a move of the game (or of one's own), its targets and how it went.
+fn blow_like(film: &Film, words: &[String]) -> bool {
+    let Some(rest) = words.get(1..).filter(|rest| !rest.is_empty() && film.actors.contains_key(&plain(&words[0]))) else {
+        return false;
+    };
+    if ["uses", "eats", "throws"].contains(&plain(&rest[0]).as_str()) {
+        return true;
+    }
+    let (mut blow, _, _) = options_read(rest);
+    while blow.len() > 1 && (plain(&blow[blow.len() - 1]) == "all" || film.actors.contains_key(&plain(&blow[blow.len() - 1]))) {
+        blow.pop();
+    }
+    blow.first().is_some_and(|first| first.starts_with("own:")) || film.tables.moves.contains_key(&plain(&blow.concat()))
+}
+
+/// Whether a line of the block is an ordinary line of the film: its first
+/// word one of the language (`sound hit`), or its second, said of whoever
+/// comes first (`ditto transform into lucario`, `lucario emote question`).
+fn ordinary(film: &Film, words: &[String]) -> bool {
+    let lexicon = film.lexicon;
+    let first = words.first().map_or("", String::as_str);
+    lexicon.is_word(first, &film.source) || lexicon.subject_first(first, words.get(1).map(String::as_str), &film.source)
+}
+
 /// What a directed fight's block says, as fields of its line; the winner.
 fn directed_block(film: &mut Film, sides: &mut Sides, lines: &[Instr]) -> (Vec<String>, Option<String>) {
     let (mut fields, mut winner, mut down, mut acts, mut slowing) = (Vec::new(), None, BTreeSet::new(), Vec::new(), Vec::new());
@@ -206,6 +231,21 @@ fn directed_block(film: &mut Film, sides: &mut Sides, lines: &[Instr]) -> (Vec<S
         }
         // (A line of its own word, or one that begins with a fighter: read by its form.)
         let known = FIGHT_LINES.iter().any(|(word, _)| *word == head);
+        // (An ordinary line of the film, not a blow: played between the
+        // blows, as a line said is.)
+        let written: Vec<String> = line.split_whitespace().filter(|word| *word != "&").map(str::to_string).collect();
+        if !known && item.inner.is_none() && !blow_like(film, &written) && ordinary(film, &written) {
+            // (As the film reads it: its word first, who after it.)
+            let wait = !line.trim_end().ends_with('&');
+            let read = match film.lexicon.is_word(&written[0], &film.source) {
+                true => Instr::word(number, &written[0], &written[1..], wait),
+                false => Instr::word(number, &written[1], &std::iter::once(written[0].clone()).chain(written[2..].iter().cloned()).collect::<Vec<_>>(), wait),
+            };
+            let label = format!("fight{}_said{}", film.kept::<Combat>().written + 1, film.kept::<Combat>().asides.len());
+            film.kept::<Combat>().asides.push((label.clone(), number, vec![read]));
+            acts.extend(fields!["scene", label]);
+            continue;
+        }
         let (form, words) = if known { (head.as_str(), &words[1..]) } else { ("*", &words[..]) };
         let Some(args) = block_line(film, form, words, number, line) else {
             continue;
