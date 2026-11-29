@@ -10,10 +10,25 @@
 
 # He draws a gun of ours (a picture drawn pointing right): in his hands, pointing the way he faces; a click, a little start.
 define draw who:pokemon what:thing
-  who hold what
+  who _grip 1 9
   sound click
   who jump 2 6f &
   wait 12f
+end
+
+# The pistol held out at arm's length, before him at his chest's height, pointing to that side (1: right, -1: left), so far out: never behind his body.
+define _grip who:pokemon side:number reach:number
+  who hold pistol
+  wield pistol off
+  pistol shadow off
+  let middle = who.centre - who.feet
+  let ahead = side * reach
+  pistol attach who (ahead) (middle.y + 9)
+  if side < 0
+    pistol flip on
+  else
+    pistol flip off
+  end
 end
 
 # He shoots at the target: the muzzle's flash, a bullet's streak, the target flinches.
@@ -39,13 +54,17 @@ end
 
 # One shot of his pistol (drawn now if it is not yet): turned to the target, the gun's crack, a crisp flash at the muzzle, the bullet flies to the target, a streak of sparks behind it; it flinches (or, missed, hops aside).
 define _shot who:pokemon target:pokemon missed:number
-  who hold pistol
   who face target
   let side = _side(who, target.x)
+  who _grip side 9
   let mx = pistol.x + side * 10
   let my = pistol.y - pistol.height - 3
   sound pistol_shot or jolt
   _flash mx my
+  # (The kick: the gun jumps back in his hand, and comes forward again.)
+  who _grip side 6
+  wait 2f
+  who _grip side 9
   if missed > 0
     target jump 8 8f &
     target go (target.x) (target.y + 14) 8f 1 &
@@ -84,6 +103,14 @@ define snipe who:pokemon target:pokemon
   wield sniper who
   who face target
   let side = _side(who, target.x)
+  # (The rifle as long as his body suits: smaller in small hands.)
+  let body = who.feet - who.centre
+  let size = _rifle_size(body.y)
+  if size < 1
+    prop sniper scale 0.6
+  end
+  # (He brings the rifle up to his eye: his firing pose, held.)
+  who pose Shoot image 2
   who hold crosshair
   wield crosshair off
   crosshair shadow off
@@ -100,7 +127,7 @@ define snipe who:pokemon target:pokemon
   crosshair attach target (middle.x) (middle.y)
   sound click
   wait 40f
-  let mx = sniper.x + side * 21
+  let mx = sniper.x + side * 21 * size
   let my = sniper.y - sniper.height - 2
   sound sniper_shot or jolt
   flash white 2f
@@ -110,4 +137,13 @@ define snipe who:pokemon target:pokemon
   gone crosshair
   target faint
   wait 30f
+  who pose idle
+end
+
+# How big the rifle is for a body so tall from its feet to its middle: 0.6 for a small one (Chimchar, Pikachu), its full size for a bigger one.
+define _rifle_size half:number -> number
+  if half < 18
+    return 0.6
+  end
+  return 1
 end
