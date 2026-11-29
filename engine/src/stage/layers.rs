@@ -174,7 +174,7 @@ impl Sheet {
             Sheet::Weather => "the weather",
             Sheet::Lights => "the spotlight, the lights",
             Sheet::Halos => "halos",
-            Sheet::Pictures => "pictures (node … picture)",
+            Sheet::Pictures => "pictures (node … picture) told a z, or at no point; the others among the bodies, by their feet",
             Sheet::Bolts => "lightning bolts",
             Sheet::Ripples => "ripples",
             Sheet::Particles => "particles over everyone (smoke, dust, strands, rings: among the bodies, at their source's feet)",
@@ -373,8 +373,15 @@ impl Stage {
             let behind = Stage::swirled(particle).1;
             Some((if behind { feet - 0.5 } else { feet + 0.5 }, at))
         });
+        // (The film's pictures, told no rank, among them by their feet as
+        // things: the bottom of the picture.)
+        let pictures = self.words.pictures.iter().enumerate().filter(|(_, picture)| self.sorted_picture(picture)).map(|(at, picture)| {
+            let node = self.node(&crate::beat::NodeRef::Named(picture.name.clone()));
+            let (pos, scale) = node.map_or((picture.at, 1.0), |node| (node.transform.pos, node.transform.scale.y.abs()));
+            (pos.y + picture.high * scale / 2.0, Drawn::Picture(at))
+        });
         let mut pieces: Vec<(f32, Drawn)> =
-            pieces.into_iter().map(|(feet, at)| (feet, Drawn::Decor(at))).chain(dust.map(|(feet, at)| (feet, Drawn::Particle(at)))).collect();
+            pieces.into_iter().map(|(feet, at)| (feet, Drawn::Decor(at))).chain(dust.map(|(feet, at)| (feet, Drawn::Particle(at)))).chain(pictures).collect();
         pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut pieces = pieces.into_iter().peekable();
         let mut order = Vec::new();
@@ -419,6 +426,13 @@ impl Stage {
         order.extend(of(Rank::Around).filter(|kid| showing(*kid)).map(|kid| Drawn::Front(kid, true)));
     }
 
+    /// Whether a picture of the film's is sorted among the bodies by its
+    /// feet: put at a point of the scene, told no rank (`prop moon z 200`,
+    /// or no point, keeps it for the interface).
+    pub(crate) fn sorted_picture(&self, picture: &super::words::PlacedPicture) -> bool {
+        picture.at != Vec2::ZERO && self.told_z(&crate::beat::NodeRef::Named(picture.name.clone())).is_none()
+    }
+
     /// A node's own rank, if it was told one.
     fn told_z(&self, node: &crate::beat::NodeRef) -> Option<f32> {
         self.nodes.get(node).and_then(|kept| kept.z)
@@ -461,8 +475,10 @@ impl Stage {
                         drawn.push((z, one));
                     }
                 }
+                // (Those of the interface, at their rank; the others are
+                // among the bodies.)
                 Sheet::Pictures => {
-                    for (at, picture) in self.words.pictures.iter().enumerate() {
+                    for (at, picture) in self.words.pictures.iter().enumerate().filter(|(_, picture)| !self.sorted_picture(picture)) {
                         drawn.push((self.told_z(&NodeRef::Named(picture.name.clone())).unwrap_or(sheet.z()), Drawn::Picture(at)));
                     }
                 }
@@ -504,14 +520,15 @@ mod tests {
         stage.put(b, Vec2::new(0.0, 10.0), 1);
         stage.put(low, Vec2::new(0.0, 90.0), 1);
         stage.cast.get_mut(&low).expect("put").attributes = attribute::UNDER;
-        stage.words.pictures.push(PlacedPicture { name: "moon".to_string(), file: "moon.png".to_string(), at: Vec2::ZERO });
+        stage.words.pictures.push(PlacedPicture { name: "moon".to_string(), file: "moon.png".to_string(), at: Vec2::new(0.0, 5.0), high: 0.0 });
         let order: Vec<Drawn> = stage.drawing_order(|_| false).into_iter().map(|(_, drawn)| drawn).collect();
-        // (The sheets as they are, the bodies in the place of theirs, the picture in that of the pictures.)
+        // (The sheets as they are, the bodies and the picture in the place of theirs.)
         let mut today = Vec::new();
         for sheet in SHEETS {
             match sheet {
-                Sheet::Bodies => today.extend([Drawn::Body(low), Drawn::Body(b), Drawn::Body(a)]),
-                Sheet::Pictures => today.push(Drawn::Picture(0)),
+                // (The picture, told no rank, among them by its feet.)
+                Sheet::Bodies => today.extend([Drawn::Body(low), Drawn::Picture(0), Drawn::Body(b), Drawn::Body(a)]),
+                Sheet::Pictures => {}
                 Sheet::Halos => {}
                 sheet => today.push(Drawn::Sheet(sheet)),
             }
@@ -545,7 +562,7 @@ mod tests {
         z(&mut stage, b, 0.0);
         assert!(at(&stage, Drawn::Body(b)) < at(&stage, Drawn::Body(c)) && at(&stage, Drawn::Body(c)) < at(&stage, Drawn::Body(a)));
         // (A picture told under the bodies.)
-        stage.words.pictures.push(PlacedPicture { name: "moon".to_string(), file: "moon.png".to_string(), at: Vec2::ZERO });
+        stage.words.pictures.push(PlacedPicture { name: "moon".to_string(), file: "moon.png".to_string(), at: Vec2::ZERO, high: 0.0 });
         stage.set(&NodeRef::Named("moon".to_string()), PropId::Z, &Given::Is(Value::Number(-5.0))).expect("set");
         assert!(at(&stage, Drawn::Picture(0)) < at(&stage, Drawn::Body(b)));
     }

@@ -858,7 +858,7 @@ impl Stage {
                         self.nodes.insert(node, made);
                     }
                     Sort::Picture(file) => {
-                        self.words.pictures.push(PlacedPicture { name: name.clone(), file, at: at.vec2() });
+                        self.words.pictures.push(PlacedPicture { name: name.clone(), file, at: at.vec2(), high: 0.0 });
                         self.nodes.insert(node, Node::new(name, NodeKind::Picture));
                     }
                 }

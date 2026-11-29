@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn a_picture_is_its_size_about_its_point() {
         let mut stage = Stage::default();
-        stage.words.pictures.push(PlacedPicture { name: "moon".to_string(), file: "moon.png".to_string(), at: Vec2::new(50.0, 40.0) });
+        stage.words.pictures.push(PlacedPicture { name: "moon".to_string(), file: "moon.png".to_string(), at: Vec2::new(50.0, 40.0), high: 0.0 });
         let framed = stage.on_screen(&view(), false, &|_| Some(Vec2::new(20.0, 10.0)));
         let moon = framed.iter().find(|one| one.node == NodeRef::Named("moon".to_string())).expect("the picture");
         assert_eq!((moon.kind, moon.rect), (NodeKind::Picture, Some(ScreenRect { x: 40.0, y: 35.0, w: 20.0, h: 10.0 })));

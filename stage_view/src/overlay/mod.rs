@@ -92,6 +92,12 @@ pub(crate) fn draw_over(sheet: Sheet, over: &mut Over) {
     }
 }
 
+/// How tall a picture of the film's is, from its file: none if it cannot
+/// be read.
+pub(crate) fn picture_high(file: &str) -> Option<f32> {
+    picture_file(file).map(|picture| picture.1 as f32)
+}
+
 /// Draws one of those drawn each at its own rank (a picture, a halo; see
 /// `Stage::drawing_order`).
 pub(crate) fn draw_one_over(drawn: Drawn, over: &mut Over) {

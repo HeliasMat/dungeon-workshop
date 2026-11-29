@@ -57,6 +57,9 @@ pub struct PlacedPicture {
     pub name: String,
     pub file: String,
     pub at: Vec2,
+    /// How tall it is drawn, once whoever draws it has read its file (0:
+    /// not yet): its feet are half of it under its point.
+    pub high: f32,
 }
 
 /// A bubble over someone's head: whose, the frames it still stays, its

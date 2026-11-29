@@ -385,6 +385,10 @@ impl Sim {
                 actor.lacks = Some(shown.showing());
             }
         }
+        // (How tall the film's pictures are: their feet, to sort them.)
+        for picture in self.stage.words.pictures.iter_mut().filter(|picture| picture.high <= 0.0) {
+            picture.high = crate::overlay::picture_high(&picture.file).unwrap_or(0.0);
+        }
         // (How big the pixels that show are: what is big for its holder is
         // held by its side; a film reads the top of one.)
         for (who, shown) in &self.shown {

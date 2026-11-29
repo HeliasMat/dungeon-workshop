@@ -120,7 +120,7 @@ impl Stage {
             ScreenBeat::Picture { name, file, at } => {
                 self.words.pictures.retain(|shown| shown.name != name);
                 if let Some(file) = file {
-                    self.words.pictures.push(PlacedPicture { name, file, at: at.vec2() });
+                    self.words.pictures.push(PlacedPicture { name, file, at: at.vec2(), high: 0.0 });
                 }
             }
             ScreenBeat::Halo(None) => self.light.halos.clear(),
