@@ -37,6 +37,9 @@ pub(super) struct Shown {
     pub(super) shadow: Option<u8>,
     /// Its front part, drawn again over what is inside it.
     pub(super) front: Option<Rc<shell::art::Front>>,
+    /// The pixels that show of the step it showed last, by where that
+    /// step's picture is: read again only when the step changes.
+    pub(super) part: Option<(usize, Option<[usize; 4]>)>,
 }
 
 impl Shown {

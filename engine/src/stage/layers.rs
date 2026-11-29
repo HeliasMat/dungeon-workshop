@@ -378,7 +378,7 @@ impl Stage {
         let pictures = self.words.pictures.iter().enumerate().filter(|(_, picture)| self.sorted_picture(picture)).map(|(at, picture)| {
             let node = self.node(&crate::beat::NodeRef::Named(picture.name.clone()));
             let (pos, scale) = node.map_or((picture.at, 1.0), |node| (node.transform.pos, node.transform.scale.y.abs()));
-            (pos.y + picture.high * scale / 2.0, Drawn::Picture(at))
+            (pos.y + picture.high.max(0.0) * scale / 2.0, Drawn::Picture(at))
         });
         let mut pieces: Vec<(f32, Drawn)> =
             pieces.into_iter().map(|(feet, at)| (feet, Drawn::Decor(at))).chain(dust.map(|(feet, at)| (feet, Drawn::Particle(at)))).chain(pictures).collect();

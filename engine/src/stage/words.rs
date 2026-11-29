@@ -58,7 +58,8 @@ pub struct PlacedPicture {
     pub file: String,
     pub at: Vec2,
     /// How tall it is drawn, once whoever draws it has read its file (0:
-    /// not yet): its feet are half of it under its point.
+    /// not yet; -1: no file to read): its feet are half of it under its
+    /// point.
     pub high: f32,
 }
 

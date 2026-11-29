@@ -112,6 +112,11 @@ impl Play {
     /// The same, the dialogue box drawn by `the_box` on the canvas at its
     /// rank (`Sheet::Box`): under what is told a higher `z`.
     pub fn draw_with_box(&mut self, canvas: &mut Canvas, world: &mut Screen, art: &Art, ui: &UiArt, clear: Clear, the_box: &mut dyn FnMut(&mut Canvas)) {
+        // (The place's colours as they are now: painted only when drawn,
+        // not at each frame a film is checked without pictures.)
+        if let Some((_, ground)) = &mut self.ground {
+            ground.advance(self.sim.clock);
+        }
         // (The one picture read as it is drawn, kept: then nothing changes.)
         if let Some(who) = self.sim.stage.words.large {
             let cast = &self.sim.cast;

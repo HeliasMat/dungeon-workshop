@@ -283,13 +283,17 @@ pub struct SheetRow {
 
 /// The sheets a list tells (`sprites.txt`, `props.txt`).
 pub fn sheets(folder: &str, file: &str) -> Vec<SheetRow> {
-    let sheet = |row: Vec<String>| {
+    let sheet = |line: &str| {
+        let row: Vec<&str> = line.split('\t').collect();
         let field = |at: usize| row.get(at).and_then(|field| field.parse::<i32>().ok());
         let durations = row.get(4)?.split(',').filter_map(|ticks| ticks.parse().ok()).collect();
         let sheet = Sheet { wide: field(2)? as u32, high: field(3)? as u32, durations, shadow: (field(5).unwrap_or(0), field(6).unwrap_or(0)) };
-        Some(SheetRow { number: field(0)? as u16, animation: field(1)? as u8, sheet, flat: row.get(7).is_some_and(|flat| flat == "1") })
+        Some(SheetRow { number: field(0)? as u16, animation: field(1)? as u8, sheet, flat: row.get(7).is_some_and(|flat| *flat == "1") })
     };
-    rows_of(folder, file).into_iter().filter_map(sheet).collect()
+    // (Tens of thousands of rows, merged once for whoever reads them: the
+    // tables of the films and the art that draws them.)
+    let text = data::text_kept(folder, file);
+    text.lines().filter(|line| !line.trim().is_empty() && !line.starts_with('#')).filter_map(sheet).collect()
 }
 
 /// An effect of the game (`effects.txt`): its pictures' size, each step's

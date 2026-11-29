@@ -173,9 +173,6 @@ impl Play {
             self.pictures.entry(level).or_insert_with(|| means.art.backdrop(level));
         }
         self.place(means.art);
-        if let Some((_, ground)) = &mut self.ground {
-            ground.advance(self.sim.clock);
-        }
         self.hear(means);
     }
 

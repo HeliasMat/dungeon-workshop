@@ -238,7 +238,21 @@ impl Sim {
         let front = self.cast.front(facts.art, looks);
         self.shown.insert(
             who,
-            Shown { sprite, animation: IDLE, frame, elapsed: 0.0, once: false, staged: false, looped: true, frozen: false, again: 0, flat, shadow, front },
+            Shown {
+                sprite,
+                animation: IDLE,
+                frame,
+                elapsed: 0.0,
+                once: false,
+                staged: false,
+                looped: true,
+                frozen: false,
+                again: 0,
+                flat,
+                shadow,
+                front,
+                part: None,
+            },
         );
     }
 
@@ -386,17 +400,27 @@ impl Sim {
             }
         }
         // (How tall the film's pictures are: their feet, to sort them.)
-        for picture in self.stage.words.pictures.iter_mut().filter(|picture| picture.high <= 0.0) {
-            picture.high = crate::overlay::picture_high(&picture.file).unwrap_or(0.0);
+        // (Read once: -1, a file that cannot be read.)
+        for picture in self.stage.words.pictures.iter_mut().filter(|picture| picture.high == 0.0) {
+            picture.high = crate::overlay::picture_high(&picture.file).unwrap_or(-1.0);
         }
         // (How big the pixels that show are: what is big for its holder is
         // held by its side; a film reads the top of one.)
-        for (who, shown) in &self.shown {
+        for (who, shown) in &mut self.shown {
             let Some(actor) = self.stage.cast.get_mut(who) else {
                 continue;
             };
+            // (The same step as last time: its pixels as they were.)
+            let (key, known) = (shown.picture(way_of(actor.direction)).map_or(0, |frame| frame.rgba.as_ptr() as usize), shown.part);
+            let part = match known {
+                Some((at, part)) if at == key => part,
+                _ => {
+                    let part = shown.picture(way_of(actor.direction)).and_then(super::draw::drawn_part);
+                    shown.part = Some((key, part));
+                    part
+                }
+            };
             let frame = shown.picture(way_of(actor.direction));
-            let part = frame.and_then(super::draw::drawn_part);
             actor.drawn = part.map(|[left, top, right, bottom]| Vec2::new((right - left) as f32, (bottom - top) as f32));
             // (Its picture's middle is so far over its feet: see `draw_body`.)
             actor.drawn_box = frame.zip(part).map(|(frame, [left, top, right, bottom])| {
