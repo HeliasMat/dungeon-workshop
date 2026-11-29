@@ -71,13 +71,21 @@ fn names_taken(film: &mut Film, defined: &[Defined]) {
         let name = &one.recipe.name;
         if film.lexicon.is_word(name, "") && !film.lexicon.library().iter().any(|recipe| recipe.name == *name) {
             let file = &one.recipe.file;
-            film.remark_coded(one.uses.unwrap_or(0), crate::codes::HIDES, format!("“{name}” of {file} is already a word of the language: the recipe hides it in this film; give it another name"));
+            film.remark_coded(
+                one.uses.unwrap_or(0),
+                crate::codes::HIDES,
+                format!("“{name}” of {file} is already a word of the language: the recipe hides it in this film; give it another name"),
+            );
         }
     }
     for one in defined.iter().filter(|one| one.uses.is_none() && one.recipe.file.is_empty()) {
         let (name, number) = (&one.recipe.name, one.recipe.text.number);
         if film.lexicon.is_word(name, "") {
-            film.remark_coded(number, crate::codes::HIDES, format!("“{name}” is already a word of the language: this recipe hides it in this film; give it another name"));
+            film.remark_coded(
+                number,
+                crate::codes::HIDES,
+                format!("“{name}” is already a word of the language: this recipe hides it in this film; give it another name"),
+            );
         }
         let defines = |text: &str| text.lines().any(|line| line.split_whitespace().take(2).eq(["define", name.as_str()]));
         for (file, _) in own_files.iter().filter(|(_, text)| **text != *source && defines(text)) {

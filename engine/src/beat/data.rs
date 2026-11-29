@@ -176,7 +176,7 @@ pub(in crate::beat) const FORMS: &[Form] = &[
     Form::new(
         "watch",
         &["n:number rest..."],
-        "an event watched from now on, tested each frame after the stage moved, in the order of its number (`once`: waited for once): `near a b 40`, `sees a b 120 [could]`, `hits a b`, `strikes a`, `goes_off a`, `ko a`, `arrives a`, `leaves a`, `after 30` (frames), several with `or`; each time one goes from false to true, `_ev<n>` and `_ev<n>_count` count it, `_ev<n>_who`, `_ev<n>_other`, `_ev<n>_at_x`, `_ev<n>_at_y`, `_ev<n>_time` tell it. A film writes `when a sees b`, `whenever a hits b`, `until a near b 40px`",
+        "an event watched from now on, tested each frame after the stage moved, in the order of its number (`once`: waited for once; `now`: waited for by a line, a state that holds already — near, sees, hits, ko — counted at the first test): `near a b 40`, `sees a b 120 [could]`, `hits a b`, `strikes a`, `goes_off a`, `ko a`, `arrives a`, `leaves a`, `after 30` (frames), several with `or`; each time one goes from false to true, `_ev<n>` and `_ev<n>_count` count it, `_ev<n>_who`, `_ev<n>_other`, `_ev<n>_at_x`, `_ev<n>_at_y`, `_ev<n>_time` tell it. A film writes `when a sees b`, `whenever a hits b`, `until a near b 40px`",
     ),
     Form::new("unwatch", &["n:number"], "the event of that number watched no more"),
     Form::new(

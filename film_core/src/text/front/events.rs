@@ -98,7 +98,10 @@ impl Lower<'_> {
                     return Some(vec![format!("after {}", self.measured(measure.as_ref(), 0.0, true, number)?)]);
                 }
                 // (`any grenade goes_off`: each thing of that kind, `grenade2`, one made `new`.)
-                if *any && verb == "goes_off" && !matches!(self.live(&Expr { kind: ExprKind::Name(who.text.clone()), span: who.span }, number), Some(Val::Team(..))) {
+                if *any
+                    && verb == "goes_off"
+                    && !matches!(self.live(&Expr { kind: ExprKind::Name(who.text.clone()), span: who.span }, number), Some(Val::Team(..)))
+                {
                     let kind = self.put.get(&who.text).cloned().unwrap_or_else(|| who.text.clone());
                     return Some(vec![format!("goes_off {kind} any")]);
                 }

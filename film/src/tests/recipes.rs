@@ -86,7 +86,11 @@ fn every_shared_recipe_is_checked_alone() {
 fn the_aim_locks_on_the_body_as_it_is() {
     use crate::tests::{clean, notes, played, starts};
     let lines = clean("scene: beach pikachu meowth\npikachu aim at meowth\nwait 1s\n");
-    assert!(lines.iter().any(|fields| starts(fields, &["bodypoint", "meowth", "middle"]) || (fields[0] == "get" && fields.get(2).is_some_and(|who| who == "meowth") && fields.get(3).is_some_and(|prop| prop == "centre"))), "{lines:?}");
+    assert!(
+        lines.iter().any(|fields| starts(fields, &["bodypoint", "meowth", "middle"])
+            || (fields[0] == "get" && fields.get(2).is_some_and(|who| who == "meowth") && fields.get(3).is_some_and(|prop| prop == "centre"))),
+        "{lines:?}"
+    );
     let played = played("scene: beach pikachu meowth\npikachu aim at meowth\nwait 1s\n");
     let wrong: Vec<String> = notes(&played).into_iter().filter(|note| !note.contains("remark")).collect();
     assert!(wrong.is_empty(), "{wrong:?}");

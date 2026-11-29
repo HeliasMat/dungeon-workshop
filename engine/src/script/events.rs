@@ -189,7 +189,14 @@ impl Leaf {
     /// number holding him), `hidden` whether someone hides (`hide`),
     /// `speaking` whether his line shows, `since` the frames from the
     /// arming. (`AnyGoesOff` is the director's, who keeps who was there.)
-    pub fn test_with(&self, stage: &Stage, who: &dyn Fn(&str) -> Option<Who>, hidden: &dyn Fn(Who) -> bool, speaking: &dyn Fn(Who) -> bool, since: f32) -> Found {
+    pub fn test_with(
+        &self,
+        stage: &Stage,
+        who: &dyn Fn(&str) -> Option<Who>,
+        hidden: &dyn Fn(Who) -> bool,
+        speaking: &dyn Fn(Who) -> bool,
+        since: f32,
+    ) -> Found {
         let feet = |one: Who| stage.cast.get(&one).map(|actor| actor.position);
         let two = |a: &str, b: &str| Some((who(a)?, who(b)?));
         let found = |holds: bool, a: Option<Who>, b: Option<Who>| Found { holds, who: a, other: b, at: a.and_then(feet) };
@@ -274,7 +281,7 @@ impl Stage {
 }
 
 impl Stage {
-    /// Whether b is in a's gaze (a cone of [`GAZE`] round where a faces,
+    /// Whether b is in a's gaze (a cone of `GAZE` round where a faces,
     /// from a's head, so far), its head or its middle, with no wall between:
     /// the place's grid (8 pixels) and the walls of a place one walks in,
     /// a step every 4 pixels.

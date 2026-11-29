@@ -524,7 +524,9 @@ pub fn hover(text: &str, at: Spot, project: &assets::project::Project) -> Option
             outline(text).into_iter().find(|symbol| matches!(symbol.kind, "value" | "kept") && symbol.name == name && !told.contains('\n'))
         });
         return Some(match given {
-            Some(symbol) => format!("{told}\n{} {} = {} (line {})", if symbol.kind == "kept" { "keep" } else { "let" }, symbol.name, symbol.detail, symbol.line),
+            Some(symbol) => {
+                format!("{told}\n{} {} = {} (line {})", if symbol.kind == "kept" { "keep" } else { "let" }, symbol.name, symbol.detail, symbol.line)
+            }
             None => told,
         });
     }

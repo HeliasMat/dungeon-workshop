@@ -107,7 +107,8 @@ impl Lower<'_> {
             // (Any task named by `as name`: a block, a line beside, an `every`, a branch.)
             Kind::Stop(name) => self.flow(number, crate::emit::cancel(crate::words::plain(&name.text))),
             // (`wait until test`: until it holds.)
-            Kind::Until { line, event: Event::Becomes(test), .. } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) => {
+            Kind::Until { line, event: Event::Becomes(test), .. } if matches!(&line.kind, Kind::Call(call) if call.word.text == "wait" && call.args.is_empty()) =>
+            {
                 self.wait_until(test, number);
             }
             // (`wait until e`: until the event happens.)
@@ -333,7 +334,8 @@ impl Lower<'_> {
 }
 
 /// The events the engine watches (`engine::script::events`).
-const PLAYED_EVENTS: [&str; 15] = ["near", "sees", "could_see", "hits", "touches", "strikes", "goes_off", "ko", "arrives", "leaves", "after", "ends", "lands", "says", "said"];
+const PLAYED_EVENTS: [&str; 15] =
+    ["near", "sees", "could_see", "hits", "touches", "strikes", "goes_off", "ko", "arrives", "leaves", "after", "ends", "lands", "says", "said"];
 
 /// Where an event is written.
 fn event_span(event: &Event) -> Span {

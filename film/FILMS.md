@@ -1078,6 +1078,9 @@ Every problem has its code, a stable one: `E-…` an error (the film does not pl
 | `R-PLAY-BAR` | a bar of life shows over one fainted, fading out or gone |
 | `R-PLAY-COVERED` | a thing held covers most of who holds it |
 | `R-PLAY-UNANIMATED` | an animation its sprite does not have, or a way with no steps: its idle shows |
+| `R-OVERTAKEN` | two tasks order the same channel of one actor in the same frame (moving, looking, a pose, speaking): the first is overtaken at once |
+| `R-NEVER` | a `when` whose event never happened in its scene, as it played: its lines never played |
+| `R-CUT-TASK` | a task cut at its scene's end while it moved someone on the screen: its move stopped where it was |
 | `E-PLAY-PLACE` | a place the scene does not find as written |
 | `R-PLAY-OTHER` | what the game sees, of another kind |
 <!-- end of codes -->

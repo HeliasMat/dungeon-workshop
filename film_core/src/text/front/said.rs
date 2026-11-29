@@ -186,7 +186,10 @@ impl Lower<'_> {
                         self.put.insert(key, who);
                         continue;
                     }
-                    let one = Stmt { kind: Kind::Let { kept: false, name: language::ast::Name { text: key, span: field.span }, value: value.clone() }, ..stmt.clone() };
+                    let one = Stmt {
+                        kind: Kind::Let { kept: false, name: language::ast::Name { text: key, span: field.span }, value: value.clone() },
+                        ..stmt.clone()
+                    };
                     self.statement(&one);
                 }
             }

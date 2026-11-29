@@ -263,6 +263,7 @@ fn a_film_reads_and_plays_with_no_text_between() {
     assert!(written.text().contains(&format!("say\tm{krabby}\t")), "{}", written.text());
 }
 
+mod calls;
 mod cast;
 mod doc;
 mod docs;
@@ -271,7 +272,6 @@ mod fights;
 mod gaps;
 mod grammar;
 mod hostile;
-mod calls;
 mod language;
 mod lines;
 mod nodes;

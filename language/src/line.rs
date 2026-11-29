@@ -337,12 +337,11 @@ fn words_line(text: &str, start: usize, diagnostics: &mut Vec<Diagnostic>, modif
     let plain = |arg: &Arg, said: &str| matches!(arg.kind, ArgKind::Word) && arg.text == said;
     if let Some(at) = found.iter().position(|arg| plain(arg, "until")).filter(|at| modifiers && *at + 1 < found.len()) {
         // (`… until e as name`: a race's branch, named.)
-        let named = (found.len() >= at + 4 && plain(&found[found.len() - 2], "as") && matches!(found[found.len() - 1].kind, ArgKind::Word))
-            .then(|| {
-                let name = found.pop().expect("a name");
-                found.pop();
-                Name { text: name.text, span: name.span }
-            });
+        let named = (found.len() >= at + 4 && plain(&found[found.len() - 2], "as") && matches!(found[found.len() - 1].kind, ArgKind::Word)).then(|| {
+            let name = found.pop().expect("a name");
+            found.pop();
+            Name { text: name.text, span: name.span }
+        });
         let from = found[at + 1].span.start;
         let event_text = &text[from - start..found[found.len() - 1].span.end - start];
         let event = event(event_text, from, diagnostics)?;

@@ -909,6 +909,6 @@ impl Lower<'_> {
         let ExprKind::Field(base, field) = &value.kind else { return None };
         let ExprKind::Name(name) = &base.kind else { return None };
         let key = format!("{name}.{}", field.text);
-        (self.variable(&key).is_some() || self.put.contains_key(&key)).then(|| Expr { kind: ExprKind::Name(key), span: value.span })
+        (self.variable(&key).is_some() || self.put.contains_key(&key)).then_some(Expr { kind: ExprKind::Name(key), span: value.span })
     }
 }

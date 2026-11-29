@@ -301,7 +301,8 @@ impl Director {
     /// (those that never end of themselves too: a wander, a whenever), told
     /// once each by their line (`R-CUT-TASK`).
     pub(super) fn note_cut_tasks(&mut self, stage: &Stage) {
-        let moving = |who: &Who| stage.cast.get(who).is_some_and(|actor| (actor.way.left > 0.0 || !actor.way.route.is_empty()) && stage.in_view(actor.position));
+        let moving =
+            |who: &Who| stage.cast.get(who).is_some_and(|actor| (actor.way.left > 0.0 || !actor.way.route.is_empty()) && stage.in_view(actor.position));
         let cut: Vec<i32> = self
             .schedule
             .tasks

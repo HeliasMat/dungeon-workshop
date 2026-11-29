@@ -21,13 +21,7 @@ fn property_told(read: &str, prop: &engine::props::Readable) -> String {
         Some(of) => format!("{} (also `{of}`)", prop.doc),
         None => prop.doc.to_string(),
     };
-    format!(
-        "{read}: {}\n{doc}\nsource: {} · live: {} · in a line: {}",
-        Ty::parse(prop.ty).written(),
-        prop.source.said(),
-        prop.live.said(),
-        prop.ready.said()
-    )
+    format!("{read}: {}\n{doc}\nsource: {} · live: {} · in a line: {}", Ty::parse(prop.ty).written(), prop.source.said(), prop.live.said(), prop.ready.said())
 }
 
 /// What the typing says of the value at that place: a property read (its
@@ -41,7 +35,8 @@ pub(super) fn hover(text: &str, at: Spot) -> Option<String> {
         let read = typed.value_at(byte).map_or_else(|| prop.written(), |(span, _)| slice(*span));
         return Some(property_told(&read, prop));
     }
-    if let Some((name, _, ty)) = typed.names.iter().find(|(_, span, ty)| span.start < span.end && span.start <= byte && byte <= span.end && *ty != Ty::Unknown) {
+    if let Some((name, _, ty)) = typed.names.iter().find(|(_, span, ty)| span.start < span.end && span.start <= byte && byte <= span.end && *ty != Ty::Unknown)
+    {
         return Some(format!("{name}: {}", ty.written()));
     }
     let (span, ty) = typed.value_at(byte)?;
@@ -102,7 +97,8 @@ fn property(owner: engine::props::Owner, name: &str, someone: bool) -> Option<&'
 /// Pokémon's, a point's, a task's `.done`…), a record's fields. None when
 /// the place is not after a path and a `.`.
 pub(super) fn after_dot(text: &str, at: Spot, before: &str, scene_names: &[String]) -> Option<Vec<(String, String)>> {
-    let path: String = before.chars().rev().take_while(|letter| letter.is_alphanumeric() || matches!(letter, '_' | '.')).collect::<String>().chars().rev().collect();
+    let path: String =
+        before.chars().rev().take_while(|letter| letter.is_alphanumeric() || matches!(letter, '_' | '.')).collect::<String>().chars().rev().collect();
     let (base, _) = path.rsplit_once('.')?;
     // (Not in a line said, `pikachu: Hello.`, but in its braces.)
     if before.contains(':') && before.matches('{').count() <= before.matches('}').count() {
@@ -117,7 +113,9 @@ pub(super) fn after_dot(text: &str, at: Spot, before: &str, scene_names: &[Strin
     let offered = match &ty {
         Ty::Record(fields) => fields.iter().map(|(name, ty)| (name.clone(), format!("field: {}", ty.written()))).collect(),
         _ => match ty.owner() {
-            Some(owner) => engine::props::readables(owner).map(|prop| (prop.written(), format!("{}: {} — {}", owner.name(), Ty::parse(prop.ty).written(), prop.doc))).collect(),
+            Some(owner) => engine::props::readables(owner)
+                .map(|prop| (prop.written(), format!("{}: {} — {}", owner.name(), Ty::parse(prop.ty).written(), prop.doc)))
+                .collect(),
             None => Vec::new(),
         },
     };
@@ -149,7 +147,8 @@ pub fn signature(text: &str, at: Spot, project: &assets::project::Project) -> Op
             '(' if depth > 0 => depth -= 1,
             ',' if depth == 0 => commas += 1,
             '(' => {
-                let name: String = before[..at_byte].chars().rev().take_while(|letter| letter.is_alphanumeric() || *letter == '_').collect::<String>().chars().rev().collect();
+                let name: String =
+                    before[..at_byte].chars().rev().take_while(|letter| letter.is_alphanumeric() || *letter == '_').collect::<String>().chars().rev().collect();
                 if name.is_empty() {
                     return None;
                 }
@@ -163,7 +162,8 @@ pub fn signature(text: &str, at: Spot, project: &assets::project::Project) -> Op
     // (A word's line: its recipe, who first or not; the names given so far.)
     let words: Vec<&str> = before.split_whitespace().collect();
     let typing = !before.ends_with(char::is_whitespace);
-    let (word_at, recipe) = words.iter().enumerate().take(2).find_map(|(rank, word)| recipes.iter().find(|recipe| recipe.name == *word).map(|recipe| (rank, recipe)))?;
+    let (word_at, recipe) =
+        words.iter().enumerate().take(2).find_map(|(rank, word)| recipes.iter().find(|recipe| recipe.name == *word).map(|recipe| (rank, recipe)))?;
     let (label, params) = signature_of(&typed, &recipe.name).map_or_else(|| of_shape(&recipe.name), Some)?;
     let shape: Vec<&str> = recipe.shape.split_whitespace().skip(1).collect();
     let mut given: Vec<&str> = words.iter().enumerate().filter(|(rank, _)| *rank != word_at).map(|(_, word)| *word).collect();
@@ -231,7 +231,11 @@ pub fn played(text: &str, tables: std::sync::Arc<film_core::tables::Tables>) -> 
         (*line, engine::SeenKind::Never, "its event never happened in its scene, as it played: its lines never played (who, how near, which way he looks?)")
     });
     let cut = rehearsal.cut.iter().map(|line| {
-        (*line, engine::SeenKind::CutTask, "its task was cut at its scene's end while it moved someone on the screen: wait for it (wait name), or end it before the scene does")
+        (
+            *line,
+            engine::SeenKind::CutTask,
+            "its task was cut at its scene's end while it moved someone on the screen: wait for it (wait name), or end it before the scene does",
+        )
     });
     let mut told = Vec::new();
     for (line, kind, message) in never.chain(cut) {

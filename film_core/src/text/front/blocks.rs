@@ -26,7 +26,12 @@ impl Lower<'_> {
             Opening::Choice => self.choice(block, number, end),
             Opening::Fight(args) => self.fight(block, args, number),
             Opening::Word(call) => self.word_block(block, call, number, end),
-            Opening::Race | Opening::Do | Opening::Track(_) | Opening::Whenever(_) | Opening::OnStop | Opening::When(Event::Happens(_) | Event::Either(..) | Event::Knocked(_)) => {
+            Opening::Race
+            | Opening::Do
+            | Opening::Track(_)
+            | Opening::Whenever(_)
+            | Opening::OnStop
+            | Opening::When(Event::Happens(_) | Event::Either(..) | Event::Knocked(_)) => {
                 self.v3_block(stmt, block, number, end);
             }
             Opening::Recipe(recipe) => {

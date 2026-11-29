@@ -112,7 +112,9 @@ impl SeenKind {
                 "two tasks order the same channel of one actor in the same frame (moving, looking, a pose, speaking): the first is overtaken at once",
             ),
             SeenKind::Never => ("never", "R-NEVER", "a `when` whose event never happened in its scene, as it played: its lines never played"),
-            SeenKind::CutTask => ("cut_task", "R-CUT-TASK", "a task cut at its scene's end while it moved someone on the screen: its move stopped where it was"),
+            SeenKind::CutTask => {
+                ("cut_task", "R-CUT-TASK", "a task cut at its scene's end while it moved someone on the screen: its move stopped where it was")
+            }
             SeenKind::Other => ("other", "R-PLAY-OTHER", "what the game sees, of another kind"),
         }
     }

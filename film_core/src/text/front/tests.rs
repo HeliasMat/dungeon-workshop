@@ -175,7 +175,9 @@ fn events_are_watched_from_where_they_are_written() {
 /// read as the registry has it, each name given, each recipe's form.
 #[test]
 fn the_typing_tells_the_tools_what_is_where() {
-    let text = format!("define way who:pokemon -> point\n  return who.feet\nend\n{SCENE}let h = meowth.head_x\nlet plan = [target: pikachu, shots: 3]\nlet n = plan.shots\n");
+    let text = format!(
+        "define way who:pokemon -> point\n  return who.feet\nend\n{SCENE}let h = meowth.head_x\nlet plan = [target: pikachu, shots: 3]\nlet n = plan.shots\n"
+    );
     let typed = types::check(&language::parse(&text).file, &crate::verbs::BARE);
     let at = |word: &str| text.find(word).expect("written");
     let prop = typed.property_at(at("head_x")).expect("head_x");

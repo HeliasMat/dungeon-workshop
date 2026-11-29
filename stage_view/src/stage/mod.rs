@@ -115,10 +115,10 @@ impl Play {
         let found = waiting.into_iter().find(|(read, _)| *read == level).map(|(_, ground)| ground).or_else(|| art.ground(level));
         self.ground = found.map(|ground| (level, ground));
         // (Where its upper layer covers who stands behind: what `sees` reads.)
-        self.sim.stage.place.upper = self.ground().filter(|ground| !ground.upper.is_empty()).map(|ground| engine::UpperLayer {
-            tiles_wide: ground.cover.tiles_wide,
-            ground_line: std::sync::Arc::new(ground.cover.ground_line.clone()),
-        });
+        self.sim.stage.place.upper = self
+            .ground()
+            .filter(|ground| !ground.upper.is_empty())
+            .map(|ground| engine::UpperLayer { tiles_wide: ground.cover.tiles_wide, ground_line: std::sync::Arc::new(ground.cover.ground_line.clone()) });
     }
 
     /// The place shown, read.

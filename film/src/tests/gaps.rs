@@ -21,7 +21,8 @@ fn a_race_of_events_plays_in_a_recipe_too() {
 
 #[test]
 fn could_see_is_a_value_read_as_the_film_plays() {
-    let film = "scene: beach murkrow pikachu\nwait until not murkrow could_see pikachu\npikachu run to 300 200\nif murkrow near pikachu 30px\n  murkrow jump\nend\n";
+    let film =
+        "scene: beach murkrow pikachu\nwait until not murkrow could_see pikachu\npikachu run to 300 200\nif murkrow near pikachu 30px\n  murkrow jump\nend\n";
     let (lines, problems) = engine_lines(film);
     assert!(problems.is_empty(), "{problems:?}");
     let holds: Vec<&Vec<String>> = lines.iter().filter(|fields| fields[0] == "holds").collect();
@@ -37,7 +38,8 @@ fn each_call_names_its_own_tasks() {
     let film = "define pace_about who:pokemon\n  who walk to 300 200 & as stroll\n  wait 0.5s\n  stop stroll\n  if stroll.stopped\n    who jump\n  end\nend\nscene: beach pikachu piplup\npikachu pace_about &\npiplup pace_about &\nwait 1s\n";
     let (lines, problems) = engine_lines(film);
     assert!(problems.is_empty(), "{problems:?}");
-    let named: Vec<&String> = lines.iter().filter(|fields| fields[0] == "task").filter_map(|fields| fields.iter().find(|field| field.starts_with("stroll"))).collect();
+    let named: Vec<&String> =
+        lines.iter().filter(|fields| fields[0] == "task").filter_map(|fields| fields.iter().find(|field| field.starts_with("stroll"))).collect();
     assert!(named.len() == 2 && named[0] != named[1], "{lines:?}");
     let stops: Vec<&String> = lines.iter().filter(|fields| fields[0] == "cancel").map(|fields| &fields[1]).collect();
     assert!(stops.len() == 2 && stops[0] != stops[1] && named.contains(&stops[0]), "{stops:?} {named:?}");
@@ -52,7 +54,6 @@ fn a_recipe_gives_back_a_point_someone_or_words() {
     assert!(lines.iter().any(|fields| fields[0] == "settext" && fields[1] == "_return_greeting"), "{lines:?}");
     assert!(lines.iter().any(|fields| fields[0] == "jump"), "{lines:?}");
 }
-
 
 #[test]
 fn a_move_goes_to_a_point_known_as_the_film_plays() {
@@ -117,7 +118,11 @@ fn who_one_is_and_his_life_are_read() {
     let texts: Vec<&Vec<String>> = lines.iter().filter(|fields| fields[0] == "settext").collect();
     assert!(texts.iter().any(|fields| fields[2] == "Floe") && texts.iter().filter(|fields| fields[2] == "prinplup").count() == 2, "{texts:?}");
     let raw = super::compile(film);
-    assert!(raw.lines.iter().any(|(_, fields)| fields.first().is_some_and(|first| first == "settext") && fields.get(2).is_some_and(|said| said == "floe")), "{:?}", raw.lines);
+    assert!(
+        raw.lines.iter().any(|(_, fields)| fields.first().is_some_and(|first| first == "settext") && fields.get(2).is_some_and(|said| said == "floe")),
+        "{:?}",
+        raw.lines
+    );
     assert!(lines.iter().any(|fields| fields[0] == "get" && fields[3] == "life"), "{lines:?}");
 }
 
@@ -137,7 +142,10 @@ fn landing_speaking_and_any_of_a_kind_are_events() {
     assert!(wrong.is_empty(), "{wrong:?}");
     let watches: Vec<&Vec<String>> = raw.lines.iter().map(|(_, fields)| fields).filter(|fields| fields[0] == "watch").collect();
     assert!(watches.iter().any(|fields| fields.ends_with(&["any".to_string()])), "{watches:?}");
-    assert!(watches.iter().any(|fields| fields.contains(&"lands".to_string())) && watches.iter().any(|fields| fields.contains(&"said".to_string())), "{watches:?}");
+    assert!(
+        watches.iter().any(|fields| fields.contains(&"lands".to_string())) && watches.iter().any(|fields| fields.contains(&"said".to_string())),
+        "{watches:?}"
+    );
     let drawn: Vec<&Vec<String>> = raw.lines.iter().map(|(_, fields)| fields).filter(|fields| fields[0] == "drawing").collect();
     let any = watches.iter().find(|fields| fields.ends_with(&["any".to_string()])).expect("any");
     assert!(drawn.iter().all(|fields| fields[1].split('.').next() == Some(any[any.len() - 2].as_str())), "{drawn:?} {any:?}");
@@ -169,13 +177,16 @@ fn a_recipe_called_in_a_line_s_place_gives_its_value() {
     assert!(problems.is_empty(), "{problems:?}");
 }
 
-
 #[test]
 fn a_turn_at_once_tidies_up_in_on_stop() {
     // (`face down fast` takes no time; `face down` does.)
     let typed = |line: &str| {
         let text = format!("scene: beach pikachu\ndo\n  on stop\n    {line}\n  end\n  pikachu wander\nend & as roam\nstop roam\n");
-        film_core::text::front::internal(&crate::LEXICON, &text, 0, film_core::tables::ENGLISH).diagnostics.iter().filter_map(|(_, told)| told.code).collect::<Vec<_>>()
+        film_core::text::front::internal(&crate::LEXICON, &text, 0, film_core::tables::ENGLISH)
+            .diagnostics
+            .iter()
+            .filter_map(|(_, told)| told.code)
+            .collect::<Vec<_>>()
     };
     assert!(!typed("pikachu face down fast").contains(&film_core::codes::STOP_TIME));
     assert!(typed("pikachu face down").contains(&film_core::codes::STOP_TIME));

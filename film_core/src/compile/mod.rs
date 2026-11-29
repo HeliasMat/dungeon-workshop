@@ -339,7 +339,11 @@ fn any_of_a_kind(film: &mut Film) {
             _ => None,
         })
         .flat_map(|(at, leaves)| {
-            leaves.iter().enumerate().filter(|(_, leaf)| leaf.len() == 3 && leaf[0] == "goes_off" && leaf[2] == "any").map(move |(place, leaf)| (at, place, leaf[1].clone()))
+            leaves
+                .iter()
+                .enumerate()
+                .filter(|(_, leaf)| leaf.len() == 3 && leaf[0] == "goes_off" && leaf[2] == "any")
+                .map(move |(place, leaf)| (at, place, leaf[1].clone()))
         })
         .filter_map(|(at, place, word)| Some((at, place, kind_of(film, &word)?)))
         .collect();

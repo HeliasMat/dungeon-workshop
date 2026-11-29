@@ -174,7 +174,6 @@ impl Watch {
         self.never_told = director.never_happened().len();
     }
 
-
     /// A task cut at its scene's end while it moved someone on the screen.
     fn cut_tasks(&mut self, director: &Director) {
         for line in director.cut_tasks().iter().skip(self.cut_told) {

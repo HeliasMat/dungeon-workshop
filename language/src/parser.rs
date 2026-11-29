@@ -164,8 +164,14 @@ pub fn parse_with(text: &str, holds: &dyn Fn(&crate::ast::Call) -> bool) -> Pars
                     }
                     Some(open) => {
                         let word = open.block.opening.word();
-                        let said = if open.block.named.is_some() { format!("“{word}” is named already") } else { format!("“end as name” names a “do” or a “race”, not a “{word}”") };
-                        builder.diagnostics.push(Diagnostic::error(codes::EXTRA, span, said).note("a block is named at its opening (do as name) or at its end (end as name)"));
+                        let said = if open.block.named.is_some() {
+                            format!("“{word}” is named already")
+                        } else {
+                            format!("“end as name” names a “do” or a “race”, not a “{word}”")
+                        };
+                        builder
+                            .diagnostics
+                            .push(Diagnostic::error(codes::EXTRA, span, said).note("a block is named at its opening (do as name) or at its end (end as name)"));
                     }
                     None => {}
                 }
