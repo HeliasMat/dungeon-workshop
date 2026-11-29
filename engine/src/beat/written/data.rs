@@ -30,10 +30,15 @@ impl DataBeat {
             DataBeat::Random { .. } => return None,
             DataBeat::Calc { var, a, op, b } => line(&["calc", var, &value(a)?, op, &value(b)?]),
             DataBeat::SetText { var, text } => line(&["settext", var, text]),
-            DataBeat::Watch { id, once, leaves } => {
+            // (Once and now never both: a `when`, or a line that waits.)
+            DataBeat::Watch { once: true, now: true, .. } => return None,
+            DataBeat::Watch { id, once, now, leaves } => {
                 let mut words = vec!["watch".to_string(), id.to_string()];
                 if *once {
                     words.push("once".to_string());
+                }
+                if *now {
+                    words.push("now".to_string());
                 }
                 for (at, leaf) in leaves.iter().enumerate() {
                     if at > 0 {

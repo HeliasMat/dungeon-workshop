@@ -166,13 +166,13 @@ impl Lower<'_> {
         Some(made)
     }
 
-    /// An event watched from here on: its number (`once`: a `when`'s).
-    fn watch(&mut self, event: &Event, once: bool, number: usize) -> Option<u32> {
+    /// An event watched from here on: its number (` once`: a `when`'s;
+    /// ` now`: a line's that waits, a state that holds already happening).
+    fn watch(&mut self, event: &Event, how: &str, number: usize) -> Option<u32> {
         let leaves = self.leaves(event, number)?;
         self.watches += 1;
         let id = self.watches;
-        let once = if once { " once" } else { "" };
-        self.engine(number, format!("watch {id}{once} {}", leaves.join(" or ")));
+        self.engine(number, format!("watch {id}{how} {}", leaves.join(" or ")));
         Some(id)
     }
 
@@ -197,7 +197,7 @@ impl Lower<'_> {
             self.flow(number, FlowBeat::WaitUntil(ends));
             return;
         }
-        if let Some(id) = self.watch(event, false, number) {
+        if let Some(id) = self.watch(event, " now", number) {
             self.flow(number, FlowBeat::WaitUntil(compared(&pending_var(id), Compare::Greater, "0")));
         }
     }
@@ -215,7 +215,7 @@ impl Lower<'_> {
             self.close();
             return;
         }
-        let Some(id) = self.watch(event, true, number) else { return };
+        let Some(id) = self.watch(event, " once", number) else { return };
         // (Never waited for: one whose event did not happen is stopped at its block's end.)
         let name = block.named.as_ref().map_or_else(|| format!("when{id}"), |name| name.text.clone());
         self.open(number, format!("_endless {name}"));
@@ -240,7 +240,7 @@ impl Lower<'_> {
             self.close();
             return;
         }
-        let Some(id) = self.watch(event, false, number) else { return };
+        let Some(id) = self.watch(event, "", number) else { return };
         let name = block.named.as_ref().map_or_else(|| format!("whenever{id}"), |name| name.text.clone());
         self.open(number, format!("_endless {name}"));
         self.flow(number, FlowBeat::While(compared("1", Compare::Equal, "1")));

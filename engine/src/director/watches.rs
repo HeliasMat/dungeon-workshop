@@ -32,8 +32,10 @@ impl Director {
     }
 
     /// An event watched from now on: each of its conditions read as it is
-    /// now, so that one already true waits to be false first.
-    pub(super) fn arm(&mut self, id: u32, once: bool, leaves: &[Vec<String>], stage: &Stage) {
+    /// now, so that one already true waits to be false first; waited for by
+    /// a line (`now`), a state that holds already (near, sees, hits, ko)
+    /// happens at the first test, what only happens (lands, said) does not.
+    pub(super) fn arm(&mut self, id: u32, once: bool, now: bool, leaves: &[Vec<String>], stage: &Stage) {
         let leaves: Vec<Leaf> = leaves.iter().filter_map(|leaf| Leaf::read(leaf)).collect();
         let who = |word: &str| self.who_of(word);
         let hidden = |one: Who| self.hiding(one);
@@ -47,7 +49,7 @@ impl Director {
             })
             .collect();
         let watch = Watch {
-            was: found.iter().map(|found| found.holds).collect(),
+            was: found.iter().zip(&leaves).map(|(found, leaf)| found.holds && !(now && leaf.is_state())).collect(),
             last: found.iter().map(|found| found.at.or_else(|| found.who.and_then(|one| stage.cast.get(&one).map(|actor| actor.position)))).collect(),
             leaves,
             armed: self.clocks.scene_clock,

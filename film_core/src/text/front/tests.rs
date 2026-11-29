@@ -162,10 +162,11 @@ fn events_are_watched_from_where_they_are_written() {
     let made = texts(&format!("{SCENE}whenever meowth near pikachu 40px as close\n  log {{close.count}}\nend\n"));
     assert!(made.iter().any(|line| line == ">watch 1 near meowth pikachu 40") && made.iter().any(|line| line == "_endless close"), "{made:?}");
     assert!(made.iter().any(|line| line == ">set _ev1 0") && made.iter().any(|line| line == "log {_ev1_count}"), "{made:?}");
-    // (`until`, `or`, `any`, `wait until`: one watch each, its conditions all.)
+    // (`until`, `or`, `any`, `wait until`: one watch each, its conditions all;
+    // a state that holds already lets the line go on, `now`.)
     let made = texts(&format!("{SCENE}let squad = [meowth, pikachu]\nmeowth wander until meowth hits pikachu or after 2s\nwait until any squad strikes\n"));
-    assert!(made.iter().any(|line| line == ">watch 1 hits meowth pikachu or after 120"), "{made:?}");
-    assert!(made.iter().any(|line| line == ">watch 2 strikes meowth or strikes pikachu"), "{made:?}");
+    assert!(made.iter().any(|line| line == ">watch 1 now hits meowth pikachu or after 120"), "{made:?}");
+    assert!(made.iter().any(|line| line == ">watch 2 now strikes meowth or strikes pikachu"), "{made:?}");
     let read = read(&format!("{SCENE}when meowth sees pikachu : log seen\nwhenever meowth near pikachu 40px\n  log near\nend\n"));
     assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
 }

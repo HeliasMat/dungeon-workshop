@@ -1116,6 +1116,16 @@ fn an_event_happens_each_time_its_condition_becomes_true_and_not_while_it_stays(
 }
 
 #[test]
+fn a_line_waiting_for_a_state_that_holds_already_goes_on() {
+    // (`wait until a near b`, near already: on at once; `a when` waits.)
+    let text = "event\t0\tE\nscene\t1\ta\nput\t0\t0\t100\tdown\nput\t10\t20\t100\tdown\n\
+                watch\t1\tnow\tnear\t0\t10\t30\nwaituntil\t_ev1\t>\t0\nset\tpast\t1\nwatch\t2\tonce\tnear\t0\t10\t30\nwait\t20\nend\n";
+    let (director, _) = played(text, 10);
+    assert_eq!(director.vars.get("past"), Some(&1.0));
+    assert_eq!(event_of(&director, 2).1, Some(0.0));
+}
+
+#[test]
 fn a_when_never_set_off_in_its_scene_is_told() {
     let text = "event\t0\tE\nscene\t1\ta\nput\t0\t0\t100\tdown\nput\t10\t200\t100\tdown\nfilmline\t7\nwatch\t1\tonce\tsees\t0\t10\t120\nwait\t10\n";
     let (director, _) = played(text, 30);

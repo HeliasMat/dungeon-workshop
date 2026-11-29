@@ -121,6 +121,13 @@ impl Watch {
 }
 
 impl Leaf {
+    /// Whether it is a state that holds for a while (near, sees, hits, ko,
+    /// gone), not a change that only happens (arrives, lands, said): a line
+    /// waiting for a state that holds already goes on.
+    pub fn is_state(&self) -> bool {
+        matches!(self, Leaf::Near { .. } | Leaf::Sees { .. } | Leaf::Hits { .. } | Leaf::Ko(_) | Leaf::GoesOff(_) | Leaf::Strikes(_))
+    }
+
     /// The leaves written as the engine's words: `near a b 40`, `sees a b
     /// 120 [could]`, `hits a b`, `strikes a`, `goes_off a`, `ko a`,
     /// `arrives a`, `leaves a`, `after 30`.

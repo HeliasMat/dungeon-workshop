@@ -87,10 +87,13 @@ pub enum DataBeat {
     },
     /// An event watched from now on, by its number (`script::events`):
     /// any of its conditions, each as the engine writes it (`near a b
-    /// 40`, `sees a b 120`…); `once`, waited for once (`when`).
+    /// 40`, `sees a b 120`…); `once`, waited for once (`when`); `now`,
+    /// waited for by a line (`wait until`, `until`, a race's branch): a
+    /// state that holds already (near, sees, hits, ko) happens at once.
     Watch {
         id: u32,
         once: bool,
+        now: bool,
         leaves: Vec<Vec<String>>,
     },
     /// An event watched no more.
@@ -207,17 +210,18 @@ pub(super) fn read(fields: &Fields) -> Option<DataBeat> {
             let (var, of, prop) = (words.get(1)?.clone(), words.get(2)?.clone(), words.get(3)?.clone());
             DataBeat::Get { var, of, prop, args: words[4..].to_vec() }
         }
-        // (`watch 3 once near a b 40 or sees b a 120`.)
+        // (`watch 3 once near a b 40 or sees b a 120`, `watch 4 now sees a b 120`.)
         "watch" => {
             let words = fields.spelled();
             let id = words.get(1)?.parse().ok()?;
             let once = words.get(2).is_some_and(|word| word == "once");
-            let rest = &words[if once { 3 } else { 2 }..];
+            let now = words.get(2).is_some_and(|word| word == "now");
+            let rest = &words[if once || now { 3 } else { 2 }..];
             let leaves: Vec<Vec<String>> = rest.split(|word| word == "or").map(<[String]>::to_vec).collect();
             if leaves.iter().any(|leaf| crate::script::events::Leaf::read(leaf).is_none()) {
                 return None;
             }
-            DataBeat::Watch { id, once, leaves }
+            DataBeat::Watch { id, once, now, leaves }
         }
         "unwatch" => DataBeat::Unwatch(fields.spelled().get(1)?.parse().ok()?),
         "holds" => {
