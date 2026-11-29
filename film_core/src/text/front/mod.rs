@@ -104,12 +104,19 @@ impl Operand {
 /// A number as the language writes it for the engine: a figure, or the
 /// name of one the engine keeps.
 fn operand(field: &str) -> Value {
+    let field = kept_name(field);
     field.parse().map_or_else(|_| Value::Var(field.to_string()), Value::Number)
+}
+
+/// A number kept, by its name: `{_m}` (a recipe given a value worked out
+/// as it plays, `_side(who, meowth.x)`) is `_m`, the engine's name.
+fn kept_name(field: &str) -> &str {
+    field.strip_prefix('{').and_then(|inner| inner.strip_suffix('}')).filter(|inner| !inner.contains(['{', '}', ' '])).unwrap_or(field)
 }
 
 /// A test of one comparison: `left compare right`.
 fn compared(left: &str, compare: Compare, right: &str) -> Test {
-    Test { any: vec![vec![Condition { var: left.to_string(), compare, value: operand(right) }]] }
+    Test { any: vec![vec![Condition { var: kept_name(left).to_string(), compare, value: operand(right) }]] }
 }
 
 /// What the language writes, in order: a line, a block opened (its line),
