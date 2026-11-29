@@ -7,6 +7,9 @@ use super::*;
 mod motion;
 mod screen;
 
+/// The status of one asleep (`status who sleep`): he lies in his sleep.
+const SLEEP: &str = "sleep";
+
 /// Where someone stands, if it is there.
 fn position(stage: &Stage, who: Who) -> Option<Vec2> {
     stage.cast.get(&who).map(|actor| actor.position)
@@ -128,7 +131,15 @@ impl Stage {
             BodyBeat::Reset(who) => self.with(who, |actor| *actor = Actor::at(actor.position, actor.direction)),
             BodyBeat::Status { who, icon, add } => {
                 let here = self.cast.contains_key(&who);
+                let was_asleep = self.emotes.statuses_of(who).contains(&SLEEP);
                 self.emotes.status(who, icon, here, add);
+                // (Asleep, he lies in his sleep, not standing under his Z;
+                // the sleep gone, he stands again.)
+                let asleep = self.emotes.statuses_of(who).contains(&SLEEP);
+                if asleep != was_asleep {
+                    let pose = if asleep { Pose::Sleep } else { Pose::Idle };
+                    self.with(who, |actor| actor.cue(Cue::Pose(pose)));
+                }
             }
             BodyBeat::Carry { what, by, hands } => {
                 self.with(what, |actor| {
