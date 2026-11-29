@@ -14,6 +14,8 @@ pub(crate) use ways::side_of;
 /// The least between two who stand side by side, then two who face each other,
 /// then two in a column.
 const LEAST_GAP: f32 = 28.0;
+/// How far apart the water's edge is looked for along a way.
+const SHORE_STEP: f32 = 2.0;
 const FACING_GAP: f32 = 72.0;
 const COLUMN_GAP: f32 = 36.0;
 /// The smallest ring a formation stands in.
@@ -251,6 +253,26 @@ impl Stage {
             }
             // (Who a crowd had no room for is not told again.)
             Spot::By { of, dx, dy } => there(self, *of)? + Vec2::new(*dx, *dy),
+            Spot::Shore { of, to, wet } => {
+                let (start, goal) = (of!(of), to.vec2());
+                let Some(ground) = self.place.ground.as_ref() else {
+                    return Some(goal);
+                };
+                if ground.blocked(start, 0) {
+                    return Some(start);
+                }
+                let (far, way) = (start.distance(goal), (goal - start).normalize_or_zero());
+                let mut last = start;
+                let mut step = SHORE_STEP;
+                while step < far {
+                    let next = start + way * step;
+                    if ground.blocked(next, 0) {
+                        return Some(if *wet { next + way * SHORE_STEP * 3.0 } else { last });
+                    }
+                    (last, step) = (next, step + SHORE_STEP);
+                }
+                goal
+            }
             Spot::Shape { kind, who: those, at, round } => {
                 let middle = self.point(those.first().copied(), round)?;
                 self.formation(*kind, those, middle).get(*at).copied()?

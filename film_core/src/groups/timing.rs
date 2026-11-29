@@ -126,6 +126,14 @@ fn together(film: &mut Film, number: usize, lines: &[Instr]) {
     }
 }
 
+impl Film {
+    /// These lines played beside the film, as a line ended by `&` whose
+    /// word takes its time in several steps: the film goes on meanwhile.
+    pub fn beside_film(&mut self, number: usize, lines: Vec<Instr>) -> String {
+        meanwhile(self, number, lines)
+    }
+}
+
 /// Waits for what goes on beside the film to be over.
 pub fn wait_meanwhile(film: &mut Film) {
     for name in std::mem::take(&mut film.timing.awaited) {

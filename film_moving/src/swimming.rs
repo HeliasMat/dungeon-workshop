@@ -6,13 +6,14 @@
 //! `flies`), rings on the water where he sets off and stops and in his wake.
 //! Who rides him sinks with him.
 
-use engine::{Colour, ParticleKind};
+use engine::{Colour, ParticleKind, Point, Spot};
 
 use film_core::emit;
 use film_core::film::Film;
 use film_core::spots::routes::{USUAL, found, pace_of};
 use film_core::spots::somewhere;
 use film_core::verbs::{Line, Word};
+use film_core::words::plain;
 
 pub const WORDS: &[Word] = &[
     Word::new(
@@ -22,7 +23,7 @@ pub const WORDS: &[Word] = &[
             "who:pokemon [to] where:place [slow|slowly|fast] [in time:duration]",
             "who:pokemon [here]",
         ],
-        "in the water: sink (a good part of him under it, its line waving), float (a little bob), flies (straight across the water); to a place: turned to it, goes there, rings in his wake and where he stops; from x y: he comes in from there",
+        "in the water: sink (a good part of him under it, its line waving), float (a little bob), flies (straight across the water); to a place: turned to it, goes there, rings in his wake and where he stops (on the ground: he walks to the water's edge on his way, jumps in with a splash); from x y: he comes in from there",
     ).family("Movement").ds_close("a walk across the water, its float routine: Sky cuts no body at the water's line", "drawn whole on the water: Sky sinks no body in it")
     .does(swims)
     .puts(&["who"])
@@ -58,6 +59,9 @@ const STEPS: usize = 3;
 /// A hop out of the water.
 const HOP_HEIGHT: f32 = 24.0;
 const HOP_FRAMES: f32 = 30.0;
+/// A jump into the water from its edge.
+const WADE_HEIGHT: f32 = 12.0;
+const WADE_FRAMES: f32 = 18.0;
 
 /// How deep someone swims (`Film::depth_in_water`).
 fn depth_of(film: &mut Film, who: &str) -> f32 {
@@ -97,23 +101,76 @@ fn swims(film: &mut Film, line: &Line) {
     let args = &line.args;
     if let (Some(x), Some(y)) = (args.number("x0"), args.number("y0")) {
         film.put_at(&who, x, y);
+    } else if let Some(to) = goes_in(film, line, &who) {
+        // (Not waited for: the walk, the jump and the swim beside the film.)
+        if !line.wait {
+            let words: Vec<String> = line.text.split_whitespace().filter(|word| *word != "&" && plain(word) != "swim").map(str::to_string).collect();
+            film.beside_film(line.number, vec![film_core::ir::Instr::word(line.number, "swim", &words, true)]);
+            return;
+        }
+        wades_in(film, &who, to);
     }
     in_the_water(film, &who);
     swim_to(film, line, &who, line.wait);
 }
 
-/// He swims where the line says, if it says somewhere; waited, if told.
-fn swim_to(film: &mut Film, line: &Line, who: &str, wait: bool) {
+/// Where the line sends him, if it says somewhere.
+fn goal_of(film: &mut Film, line: &Line, who: &str) -> Option<Point> {
     let args = &line.args;
-    let who = who.to_string();
-    let at = match (args.number("x"), args.number("y")) {
+    match (args.number("x"), args.number("y")) {
         (Some(x), Some(y)) => film.point_at(x, y),
         _ if args.has("where") => {
             let spot = somewhere(film, args.words("where"), line.number);
-            Some(found(film, &who, spot, &[]))
+            Some(found(film, who, spot, &[]))
+        }
+        _ => None,
+    }
+}
+
+/// Where he swims to, if he is to go into the water first: on the ground
+/// (not swimming yet, not by nature, not flying), sent somewhere.
+fn goes_in(film: &mut Film, line: &Line, who: &str) -> Option<Point> {
+    let staging = &film.staging;
+    if staging.swimming.contains(who) || staging.under.contains(who) || staging.flying.contains_key(who) || staging.mounts.contains_key(who) {
+        return None;
+    }
+    let code = film.actor(who)?;
+    if matches!(film.movement_of(&code), film_core::tables::Movement::Hovers | film_core::tables::Movement::Ghost) {
+        return None;
+    }
+    goal_of(film, line, who)
+}
+
+/// He walks to the water's edge on his way there, and jumps in: a splash;
+/// in it already (put there, one of the water), he only swims.
+fn wades_in(film: &mut Film, who: &str, to: Point) {
+    let Some(one) = film.coded(who) else { return };
+    let into = found(film, who, Spot::Shore { of: one, to: to.clone(), wet: true }, &["exact"]);
+    let here = found(film, who, Spot::Of(one), &["exact"]);
+    // (Where he jumps to is not where he stands: he is on the ground.)
+    let differ = |a: &engine::Num, b: &engine::Num| match (a, b) {
+        (engine::Num::Var(a), engine::Num::Var(b)) => {
+            Some(vec![engine::Condition { var: a.clone(), compare: engine::Compare::Unequal, value: engine::Value::Var(b.clone()) }])
         }
         _ => None,
     };
+    let (Some(across), Some(down)) = (differ(&into.x, &here.x), differ(&into.y, &here.y)) else { return };
+    film.beat(engine::Beat::Flow(engine::FlowBeat::If(engine::Test { any: vec![across, down] })));
+    let edge = found(film, who, Spot::Shore { of: one, to, wet: false }, &["exact"]);
+    film.goes_through(who, "walk", USUAL, vec![edge]);
+    film.on(who, emit::wait_for);
+    film.on(who, |one| emit::hop_point(one, into.clone(), WADE_HEIGHT, WADE_FRAMES));
+    film.wait(WADE_FRAMES as i64);
+    film.sound("splash");
+    splash(film, who, 14, 2);
+    film.beat(engine::Beat::Flow(engine::FlowBeat::EndIf));
+}
+
+/// He swims where the line says, if it says somewhere; waited, if told.
+fn swim_to(film: &mut Film, line: &Line, who: &str, wait: bool) {
+    let who = who.to_string();
+    let args = &line.args;
+    let at = goal_of(film, line, &who);
     let Some(at) = at else {
         film.wait_frames(10, wait);
         return;

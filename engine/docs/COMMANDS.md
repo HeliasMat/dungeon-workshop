@@ -540,7 +540,7 @@ Kept because the story taken from the game (`data/rom/story.txt`) uses them; in 
 
 ## What is on the stage
 
-What `film/` writes for what depends on the stage at the moment the line plays (`beat/place.rs`, `stage/placing/`). A place (`<spot>`) is one field: `w:x:y` (pixels, put on free ground and told if it is far), `m:x:y` (a word of the place), `x:x:y` (as is), `t:x:y` (a tile), `n:name`, `o:who`, `d:who` (in front), `b:who` (behind), `g:who`, `r:who`, `e:a:b` (between), `c:3:who` (3 tiles away), `p:who` (beside), `y:who:dx:dy`, `f:row:0:a,b:<spot>` (a place in a formation).
+What `film/` writes for what depends on the stage at the moment the line plays (`beat/place.rs`, `stage/placing/`). A place (`<spot>`) is one field: `w:x:y` (pixels, put on free ground and told if it is far), `m:x:y` (a word of the place), `x:x:y` (as is), `t:x:y` (a tile), `n:name`, `o:who`, `d:who` (in front), `b:who` (behind), `g:who`, `r:who`, `e:a:b` (between), `c:3:who` (3 tiles away), `p:who` (beside), `y:who:dx:dy`, `s:who:x:y` (the water's edge on who's way to x y; `u:who:x:y`, a step into the water past it), `f:row:0:a,b:<spot>` (a place in a formation).
 
 | Command | Effect |
 |---|---|

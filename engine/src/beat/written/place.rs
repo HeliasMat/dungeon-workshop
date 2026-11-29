@@ -22,6 +22,7 @@ fn spot(spot: &Spot) -> String {
         Spot::Tiles { of, count } => format!("c:{count}:{of}"),
         Spot::Beside(of) => format!("p:{of}"),
         Spot::By { of, dx, dy } => format!("y:{of}:{dx}:{dy}"),
+        Spot::Shore { of, to, wet } => format!("{}:{of}:{}", if *wet { "u" } else { "s" }, point(to)),
         Spot::Shape { kind, who, at, round } => {
             let kind = match kind {
                 Formation::Line => "row",

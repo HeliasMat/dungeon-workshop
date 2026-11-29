@@ -48,6 +48,15 @@ pub enum Spot {
         dx: f32,
         dy: f32,
     },
+    /// The water's edge on the way from where someone stands to a point:
+    /// the last ground one walks on (`wet`: a step into the water past
+    /// it); where he stands if he is in the water, the point if no water
+    /// lies on the way.
+    Shore {
+        of: Who,
+        to: Point,
+        wet: bool,
+    },
     /// A place in a formation of these round a spot.
     Shape {
         kind: Formation,
@@ -295,6 +304,10 @@ impl Spot {
                 let (of, far) = rest.split_once(':')?;
                 let (dx, dy) = far.split_once(':')?;
                 Spot::By { of: who(of)?, dx: dx.parse().ok()?, dy: dy.parse().ok()? }
+            }
+            "s" | "u" => {
+                let (of, to) = rest.split_once(':')?;
+                Spot::Shore { of: who(of)?, to: point(to)?, wet: kind == "u" }
             }
             "f" => {
                 let mut parts = rest.splitn(4, ':');

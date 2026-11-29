@@ -103,6 +103,7 @@ impl Spot {
         match self {
             Spot::Written(at) | Spot::Word(at) | Spot::Exact(at) | Spot::Near(at) => at.nums_mut().into(),
             Spot::Shape { round, .. } => round.nums_mut(),
+            Spot::Shore { to, .. } => to.nums_mut().into(),
             _ => Vec::new(),
         }
     }
