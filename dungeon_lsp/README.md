@@ -10,11 +10,13 @@ Open the project's root folder in the editor (the server looks for `library/film
 
 | | film | game | decor |
 |---|---|---|---|
-| Problems (errors, remarks, details) | the film service, with line and column | the language's errors; opened or saved, the whole game checked (`game::project_check`, as `scene_player check-game`) | the decor reader's first error, on its line |
+| Problems (errors, remarks, details) | the film service, with line and column; opened or saved, the film played at once: a task its scene's end cuts as it moves someone (`R-CUT-TASK`), a `when` never set off (`R-NEVER`) | the language's errors; opened or saved, the whole game checked (`game::project_check`, as `scene_player check-game`) | the decor reader's first error, on its line |
 | Fixes (code actions) | yes | the language's | |
-| Completion | words, recipes, blocks, values, what a word wants there; places and Pokémon on `scene:`, faces in `who (…)` | | |
-| Hover | a word's forms and what it does, a recipe, a value | | |
-| Go to definition | a recipe (`define`, a shared file, the library), a value, a mark; a `uses` / `include` file | | |
+| Completion | words, recipes, blocks, values, what a word wants there (`close` after `run to b`); after a `.` the properties of what is before it, by its type (a Pokémon's, a point's, a task's `done`, a record's fields); places and Pokémon on `scene:`, faces in `who (…)` | | |
+| Hover | a word's forms and what it does; a recipe, its signature and what it gives back; a value's type, and for a property its source (ROM, derived, scene) and whether it is live | | |
+| Signature help | a recipe being called, `f(a, b)` or as a word, the name being written | | |
+| Inlay hints | the time a line takes, at its end (as `timing --no-play` places it: `≥` after an event) | | |
+| Go to definition | a recipe (`define`, a shared file, the library), a value, a mark, a task (`caught`, `caught.done`: its `as caught`, a race's branch too); a `uses` / `include` file | | |
 | Formatting, outline, folding | yes | | |
 
 A `.game` opened or saved is checked whole: its films, places, dungeons and fights, the names, the flags, the reach of its chapters. What is wrong is told on the line of the file it is in, for the `.game` itself and for the files open in the editor (open a place or a film to see its own); it is checked again when the `.game` is saved. It reads the game's data from `data/` (the items and the Pokémon are only checked with it).

@@ -155,3 +155,22 @@ fn lines_that_made_the_services_fall_over_are_answered() {
         asked(&mut server, "textDocument/completion", at(line, 12));
     }
 }
+
+/// The v3's tools: a recipe's signature as it is called, the time a line
+/// takes at its end, what a play found told as the film is opened.
+#[test]
+fn signatures_hints_and_what_a_play_finds() {
+    let text = "define meet a:pokemon b:pokemon -> number\n  return 1\nend\nscene: beach pikachu piplup\nwhen pikachu near piplup 2px\n  pikachu jump\nend\nwait 1s\n";
+    let (mut server, out) = opened(text);
+    let told: Vec<Value> = out.iter().flat_map(|message| message["params"]["diagnostics"].as_array().cloned().unwrap_or_default()).collect();
+    assert!(told.iter().any(|one| one["code"] == "R-NEVER" && one["range"]["start"]["line"] == 4), "{told:?}");
+    // (Being written: the call not closed yet.)
+    let change = json!({ "textDocument": { "uri": URI, "version": 2 }, "contentChanges": [{ "text": format!("{text}let n = meet(pikachu, \n") }] });
+    server.handle(&json!({ "jsonrpc": "2.0", "method": "textDocument/didChange", "params": change }));
+    let help = asked(&mut server, "textDocument/signatureHelp", at(8, 22));
+    assert_eq!(help["signatures"][0]["label"], "meet(a: pokemon, b: pokemon) -> number (instant)");
+    assert_eq!(help["activeParameter"], 1);
+    let range = json!({ "start": { "line": 0, "character": 0 }, "end": { "line": 20, "character": 0 } });
+    let hints = asked(&mut server, "textDocument/inlayHint", json!({ "textDocument": { "uri": URI }, "range": range }));
+    assert!(hints.as_array().is_some_and(|hints| hints.iter().any(|hint| hint["position"]["line"] == 7 && hint["label"] == " 1s")), "{hints}");
+}

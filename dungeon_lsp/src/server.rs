@@ -46,6 +46,9 @@ struct Doc {
     text: String,
     kind: Kind,
     found: Vec<Found>,
+    /// What a play of the film found (`service::played`: a task its scene
+    /// cuts, a `when` never set off), as it was opened or last saved.
+    played: Vec<Found>,
 }
 
 /// The server: the texts open in the editor; what the whole-game checks
@@ -127,6 +130,8 @@ impl Server {
             }
             "textDocument/completion" => Ok(self.on_doc(params, completion)),
             "textDocument/hover" => Ok(self.on_doc(params, hover)),
+            "textDocument/signatureHelp" => Ok(self.on_doc(params, signature_help)),
+            "textDocument/inlayHint" => Ok(self.on_doc(params, inlay_hints)),
             "textDocument/definition" => Ok(self.on_doc(params, definition)),
             "textDocument/codeAction" => Ok(self.code_actions(params)),
             "textDocument/formatting" => Ok(self.on_doc(params, formatting)),
@@ -148,6 +153,7 @@ impl Server {
             "textDocument/didOpen" => {
                 let text = params["textDocument"]["text"].as_str().unwrap_or("").to_string();
                 self.changed(uri.clone(), text, reply);
+                self.play(&uri, reply);
                 self.whole_game(&uri, reply);
             }
             "textDocument/didChange" => {
@@ -162,6 +168,7 @@ impl Server {
                 if let Some(doc) = self.docs.get(&uri) {
                     let text = doc.text.clone();
                     self.changed(uri.clone(), text, reply);
+                    self.play(&uri, reply);
                     self.whole_game(&uri, reply);
                 }
             }
@@ -176,15 +183,28 @@ impl Server {
     fn changed(&mut self, uri: String, text: String, reply: &mut Reply) {
         let kind = Kind::of(&uri);
         let found = check(&self.context, &text, kind, &uri);
-        self.docs.insert(uri.clone(), Doc { text, kind, found });
+        // (What the last play found stays until the next one, on its lines.)
+        let played = self.docs.remove(&uri).map(|doc| doc.played).unwrap_or_default();
+        self.docs.insert(uri.clone(), Doc { text, kind, found, played });
         reply.out.push(self.told(&uri));
+    }
+
+    /// A film played at once, as it is opened or saved: what its play
+    /// found told with the rest (not at each change: a play takes time).
+    fn play(&mut self, uri: &str, reply: &mut Reply) {
+        let tables = self.context.tables();
+        let Some(doc) = self.docs.get_mut(uri).filter(|doc| doc.kind == Kind::Film) else { return };
+        doc.played = service::played(&doc.text, tables).iter().map(|told| found(&doc.text, told)).collect();
+        if !doc.played.is_empty() {
+            reply.out.push(self.told(uri));
+        }
     }
 
     /// What is wrong with an open document: its own, and what the
     /// whole-game checks found in it (not again on a line its own tells).
     fn told(&self, uri: &str) -> Value {
         let Some(doc) = self.docs.get(uri) else { return published(uri, Vec::new()) };
-        let mut diagnostics: Vec<Value> = doc.found.iter().map(|one| one.diagnostic.clone()).collect();
+        let mut diagnostics: Vec<Value> = doc.found.iter().chain(&doc.played).map(|one| one.diagnostic.clone()).collect();
         let lines: Vec<u64> = diagnostics.iter().filter_map(|one| one["range"]["start"]["line"].as_u64()).collect();
         for (_, line, message) in uri_key(uri).and_then(|key| self.whole.get(&key)).into_iter().flatten() {
             if !lines.contains(&(line.saturating_sub(1) as u64)) {
@@ -266,8 +286,10 @@ fn initialize() -> Value {
     json!({
         "capabilities": {
             "textDocumentSync": 1,
-            "completionProvider": { "triggerCharacters": [" ", "(", ","] },
+            "completionProvider": { "triggerCharacters": [" ", "(", ",", "."] },
             "hoverProvider": true,
+            "signatureHelpProvider": { "triggerCharacters": ["(", ",", " "] },
+            "inlayHintProvider": true,
             "definitionProvider": true,
             "codeActionProvider": true,
             "documentFormattingProvider": true,
@@ -382,6 +404,36 @@ fn hover(context: &Context, text: &str, kind: Kind, _: &str, params: &Value) -> 
         Some(told) => json!({ "contents": { "kind": "plaintext", "value": told } }),
         None => Value::Null,
     }
+}
+
+/// The help on the recipe being called there: its form, its names, the
+/// one being written (`f(a, b)`, or a word's line).
+fn signature_help(context: &Context, text: &str, kind: Kind, _: &str, params: &Value) -> Value {
+    if kind != Kind::Film {
+        return Value::Null;
+    }
+    let at = text::spot(text, &params["position"]);
+    match service::signature(text, at, &context.library) {
+        Some((label, names, active)) => {
+            let parameters: Vec<Value> = names.into_iter().map(|name| json!({ "label": name })).collect();
+            json!({ "signatures": [{ "label": label, "parameters": parameters, "activeParameter": active }], "activeSignature": 0, "activeParameter": active })
+        }
+        None => Value::Null,
+    }
+}
+
+/// The time each line takes, at its end, on the lines asked about.
+fn inlay_hints(context: &Context, text: &str, kind: Kind, _: &str, params: &Value) -> Value {
+    if kind != Kind::Film {
+        return json!([]);
+    }
+    let (first, last) = (params["range"]["start"]["line"].as_u64().unwrap_or(0) as usize, params["range"]["end"]["line"].as_u64().unwrap_or(u64::MAX) as usize);
+    let hints: Vec<Value> = service::inlay_hints(text, context.tables())
+        .into_iter()
+        .filter(|(at, _)| (first..=last).contains(&(at.line - 1)))
+        .map(|(at, label)| json!({ "position": text::position(text, at), "label": label, "paddingLeft": true }))
+        .collect();
+    Value::Array(hints)
 }
 
 /// The file a film uses or takes in, or of a shared recipe, by its name.
