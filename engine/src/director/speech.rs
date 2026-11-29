@@ -126,7 +126,14 @@ impl Director {
         }
         let right = entity.is_some_and(|who| self.manner.right.contains(&who));
         // (Shown as another: its name and its face.)
-        let entity = entity.map(|who| stage.cast.get(&who).and_then(|actor| actor.looks.looks_like).unwrap_or(who));
+        // (With another's picture: its face, its own name.)
+        let mimics = entity
+            .and_then(|who| stage.cast.get(&who).filter(|actor| actor.looks.looks_like.is_none()).and_then(|actor| actor.looks.mimics).map(|like| (who, like)));
+        let name = match mimics {
+            Some((who, _)) => name.or_else(|| Some(format!("{{name:{who}}}"))),
+            None => name,
+        };
+        let entity = entity.map(|who| stage.cast.get(&who).and_then(|actor| actor.looks.looks_like.or(actor.looks.mimics)).unwrap_or(who));
         calls.push(Call::Say { entity, face, text: emphasis(&self.fill(text)), name, voice, right, speed: self.manner.text_speed });
     }
 

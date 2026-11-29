@@ -143,6 +143,13 @@ impl Director {
                 }
                 calls.push(Call::Show(Beat::Body(BodyBeat::Disguise { who, like })));
             }
+            // (Another's picture: its face in what it says, its own name.)
+            BodyBeat::Mimic { who, like } => {
+                if let Some(actor) = stage.cast.get_mut(&who) {
+                    actor.looks.mimics = like;
+                }
+                calls.push(Call::Show(Beat::Body(BodyBeat::Mimic { who, like })));
+            }
             BodyBeat::PutNear { who, other, side } => {
                 if let Some(there) = stage.cast.get(&other).map(|actor| actor.position) {
                     let at = there + crate::stage::step_of(side.number()).normalize_or_zero() * 26.0;

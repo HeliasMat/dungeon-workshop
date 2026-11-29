@@ -272,6 +272,9 @@ pub(crate) struct Wandering {
 pub(crate) struct Looks {
     /// Who it is shown as (see `BodyBeat::Disguise`).
     pub(crate) looks_like: Option<Who>,
+    /// Whose picture it has, itself still (see `BodyBeat::Mimic`): the face
+    /// of what it says.
+    pub(crate) mimics: Option<Who>,
     /// How much of it shows (1 wholly, 0 not at all), and where that goes
     /// and the frames it still takes.
     pub(crate) opacity: f32,

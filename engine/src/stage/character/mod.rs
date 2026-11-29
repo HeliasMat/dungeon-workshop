@@ -125,6 +125,7 @@ impl Actor {
             },
             looks: Looks {
                 looks_like: None,
+                mimics: None,
                 opacity: 1.0,
                 fading: None,
                 colouring: None,
